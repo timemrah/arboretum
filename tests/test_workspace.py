@@ -243,3 +243,22 @@ def test_change_root_refusals_keep_the_old_root(tmp_path, make_remote, monkeypat
         ws.change_root_fresh(tmp_path / "B-root", exclude=["../x"])
     assert ws.cfg.root == str(old) and ws.cfg.exclude == ["PRIVATE"]
     assert set(ws.tree.entries) == entries
+
+
+def test_empty_tree_folder_that_became_a_clone_is_adopted(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "A-root"
+    rems = build_existing_tree(root, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(root, exclude=["PRIVATE"])
+    assert "TEST" in ws.tree.folders and "TEST" not in ws.tree.entries
+    vault = make_remote("vault")
+    git("init", "-q", str(root / "TEST"))                 # the user links the folder by hand
+    git("remote", "add", "origin", vault.url, cwd=root / "TEST")
+    adoption, _ = ws.scan()
+    assert adoption.added == ["TEST"]
+    assert "TEST" in ws.tree.entries and "TEST" not in ws.tree.folders
+    # A folder that holds tree items stays a folder: a repo cannot contain entries.
+    git("init", "-q", str(root / "WEB"))
+    git("remote", "add", "origin", rems["site"].url + "-other", cwd=root / "WEB")
+    adoption, _ = ws.scan()
+    assert "WEB" not in ws.tree.entries and "WEB/site" in ws.tree.entries

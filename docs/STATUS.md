@@ -59,6 +59,8 @@ after the first release.
   Senkron(commit), trigger disabled for Serbest (D44). Downloaded repos get
   a "Remove From Computer" button where Get was. The projects folder can be
   changed from the main menu, carrying the tree or starting over (D45).
+  An empty tree folder that the user turns into a clone by hand is adopted
+  as that repo on the next scan (it used to be reported as a conflict).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

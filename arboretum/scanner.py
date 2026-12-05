@@ -96,6 +96,14 @@ def adopt(tree: Tree, scanned: Tree) -> Adoption:
         if elsewhere:
             out.duplicates.append((p, elsewhere[0]))
             continue
+        if p in tree.folders and not any(paths.is_within(x, p) for x in tree.entries) \
+                and not any(f != p and paths.is_within(f, p) for f in tree.folders):
+            # An empty tree folder that the user turned into a clone on disk
+            # (cloned or git-inited it in place): from now on it is that repo.
+            tree.folders.discard(p)
+            tree.entries[p] = e
+            out.added.append(p)
+            continue
         if p in folders or tree.entry_containing(p):
             out.conflicts.append(p)
             continue
