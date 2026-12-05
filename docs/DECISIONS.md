@@ -1,0 +1,70 @@
+# Decisions
+
+"Maintainer" = decided by the maintainer. "Claude" = proposed by Claude, stands
+until the maintainer says otherwise.
+
+## D1 — Claude does all development (maintainer, 2026-12-05)
+The maintainer never codes or reads code; they only use the app. All docs are
+for Claude.
+
+## D2 — Memory: committed docs + per-machine local.md (maintainer, 2026-12-05)
+Developed on several machines with separate session memory. Shared knowledge
+in committed docs; machine facts in gitignored `local.md`.
+
+## D3 — GitHub first, SSH servers later (maintainer, 2026-12-05)
+
+## D4 — Tree always created, repos fetched on demand (maintainer, 2026-12-05)
+Folders appear automatically and stay empty until the user says Getir.
+Fetch-all exists but is secondary.
+
+## D5 — An existing tree can be taken as is (maintainer, 2026-12-05)
+
+## D6 — Stack: Python + GTK4 + libadwaita via PyGObject (Claude, 2026-12-05)
+All in Debian 13, nothing extra to install; native on GNOME/Wayland. Core
+stays free of GTK so macOS/Windows remain possible (D12).
+
+## D7 — Repo language English (Claude, 2026-12-05)
+Public repo; English is cheaper in tokens than Turkish for Claude's docs and
+matches code. User-facing text: see D18.
+
+## D8 — Public and free on GitHub: timemrah/arboretum (maintainer, 2026-12-05)
+Was private as repo-agaci for an hour; renamed and published the same day.
+
+## D9 — Git through the `git` CLI (Claude, 2026-12-05)
+No GitPython/libgit2: no extra dependency, behaves like the user's terminal,
+reuses their credential helpers and ssh config.
+
+## D10 — JSON for tree, config, state (Claude, 2026-12-05)
+Stdlib read and write; nobody edits these by hand.
+
+## D11 — Safety rules in CLAUDE.md "Non-negotiable" (Claude, 2026-12-05)
+Follow from "help keep repos current" without risking the user's work.
+
+## D12 — Debian 13 only for now; macOS and Windows later (maintainer, 2026-12-05)
+
+## D13 — Name: Arboretum (Claude, at maintainer's request, 2026-12-05)
+Maintainer asked for a modern, elegant English name for app, repo and URL.
+An arboretum is a curated collection of trees: folder trees and git trees.
+No Debian package of that name; no prominent software in this domain uses it.
+Binary/package `arboretum`, app id `io.github.timemrah.Arboretum`, file
+extension `.arboretum`.
+
+## D14 — No online account, no server, no mirror of remotes (maintainer, 2026-12-05)
+
+## D15 — Portable tree file (maintainer, 2026-12-05)
+The user carries a file to another computer, installs the `.deb`, gives the
+file to the app; folder tree and repo links are set up at once. The user only
+supplies remote-host login (GitHub first).
+
+## D16 — License GPL-3.0-or-later (Claude, 2026-12-05)
+Maintainer wants it free; GPL keeps derivatives free and is the norm for GNOME
+apps.
+
+## D17 — Distribution: `.deb` only (maintainer); built with dpkg-deb (Claude), 2026-12-05
+Maintainer: only `.deb` for now, no install script, no Flatpak. Claude: a
+staged-tree `dpkg-deb --build`, `Architecture: all`, needs no debhelper
+toolchain; revisit if the package goes to Debian proper.
+
+## D18 — UI strings via gettext: English source, Turkish shipped (Claude, 2026-12-05)
+Public app needs English; the maintainer's Turkish locale shows Turkish.
+Cheap at the start, costly to retrofit.

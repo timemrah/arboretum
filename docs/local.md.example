@@ -1,0 +1,27 @@
+# local.md — <machine id>
+
+Gitignored. Facts about this machine only. Create by probing; keep current.
+
+## Identity
+- Machine id / hostname:
+- Role (primary dev, laptop, office ...):
+- OS, desktop, session (X11/Wayland):
+
+## Paths
+- This repo:
+- Maintainer's project root (the tree the app manages here):
+
+## Tools
+- Python, PyGObject, GTK, libadwaita, libsecret typelib:
+- git, gh (logged in? account, protocol):
+- Test setup (.venv, pytest), lintian, dpkg-deb:
+
+## Auth / network
+- GitHub over https/ssh, known_hosts state:
+- SSH hosts in ~/.ssh/config (candidates for SSH sources; ask before use):
+
+## Off-limits folders (never read, scan or list)
+
+## Real tree (dogfood data; never copy into committed files)
+
+## Quirks / notes

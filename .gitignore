@@ -1,0 +1,11 @@
+# Machine-specific memory; see docs/local.md.example
+local.md
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
