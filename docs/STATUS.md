@@ -56,7 +56,8 @@ after the first release.
   panel: placed repos tinted, filter All / Not Placed / Placed. Folder bar:
   sync level and trigger as drop-downs at its start (gear button gone; row
   menus keep the settings dialog). Levels cut to Serbest / Senkron /
-  Senkron(commit), trigger disabled for Serbest (D44).
+  Senkron(commit), trigger disabled for Serbest (D44). Downloaded repos get
+  a "Remove From Computer" button where Get was.
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

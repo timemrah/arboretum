@@ -279,6 +279,9 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
+msgid "The folder goes to the trash and an empty folder stays in its place. The repo stays in the tree; Get downloads it again. The repository on GitHub is never touched."
+msgstr ""
+
 msgid "Arboretum tree files"
 msgstr ""
 
@@ -336,7 +339,7 @@ msgstr ""
 msgid "No repos here"
 msgstr ""
 
-msgid "Only This Computer moves the folder to the trash and keeps an empty placeholder. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
+msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
 msgstr ""
 
 msgid "Choose Your Projects Folder"
@@ -413,6 +416,12 @@ msgstr[1] ""
 msgid "The empty folder goes away on every computer. The repository on GitHub is never touched."
 msgstr ""
 
+msgid "Remove “{name}” from this computer?"
+msgstr ""
+
+msgid "Remove From Computer"
+msgstr ""
+
 msgid "This would throw away work"
 msgstr ""
 
@@ -459,9 +468,6 @@ msgid "Download"
 msgstr ""
 
 msgid "Remove “{name}”?"
-msgstr ""
-
-msgid "Only This Computer"
 msgstr ""
 
 msgid "Remove From Tree"

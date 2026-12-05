@@ -171,7 +171,7 @@ class MainWindow(Adw.ApplicationWindow):
     # ---- actions -------------------------------------------------------
 
     def _actions(self, app: Adw.Application) -> None:
-        with_path = {"get": self.on_get, "sync": self.on_sync, "level": self.on_level,
+        with_path = {"get": self.on_get, "free": self.on_free, "sync": self.on_sync, "level": self.on_level,
                      "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
                      "go": self.navigate}
         for name, fn in with_path.items():
@@ -465,6 +465,11 @@ class MainWindow(Adw.ApplicationWindow):
         if item.kind == Kind.REPO and item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
             row.add_suffix(Gtk.Button(label=_("Get"), valign=Gtk.Align.CENTER, action_name="win.get",
                                       action_target=GLib.Variant.new_string(item.path)))
+        elif item.kind == Kind.REPO and item.state == DiskState.FETCHED:
+            # Get's counterpart once downloaded (maintainer, 2026-12-06).
+            row.add_suffix(Gtk.Button(label=_("Remove From Computer"), valign=Gtk.Align.CENTER,
+                                      action_name="win.free",
+                                      action_target=GLib.Variant.new_string(item.path)))
         menu = self._menu(item)
         row.add_suffix(Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu,
                                       valign=Gtk.Align.CENTER, css_classes=["flat"],
@@ -614,10 +619,10 @@ class MainWindow(Adw.ApplicationWindow):
         if item.kind == Kind.REPO and item.state == DiskState.FETCHED:
             dialogs.confirm(
                 self, _("Remove “{name}”?").format(name=name),
-                _("Only This Computer moves the folder to the trash and keeps an empty placeholder. "
-                  "Remove From Tree also takes it out of the tree on every computer. "
-                  "The repository on GitHub is never touched."),
-                [("local", _("Only This Computer"), ""), ("tree", _("Remove From Tree"), "destructive")],
+                _("Remove From Computer moves the folder to the trash and leaves an empty folder; the "
+                  "repo stays in the tree and Get downloads it again. Remove From Tree also takes it "
+                  "out of the tree on every computer. The repository on GitHub is never touched."),
+                [("local", _("Remove From Computer"), ""), ("tree", _("Remove From Tree"), "destructive")],
                 lambda r: self._remove(path, r == "tree"))
         elif item.kind == Kind.REPO:
             dialogs.confirm(
@@ -635,6 +640,13 @@ class MainWindow(Adw.ApplicationWindow):
             dialogs.confirm(self, _("Move “{name}” to the trash?").format(name=name), "",
                             [("trash", _("Move to Trash"), "destructive")],
                             lambda _r: self._remove(path, False))
+
+    def on_free(self, path: str) -> None:
+        dialogs.confirm(
+            self, _("Remove “{name}” from this computer?").format(name=paths.name(path)),
+            _("The folder goes to the trash and an empty folder stays in its place. The repo stays in "
+              "the tree; Get downloads it again. The repository on GitHub is never touched."),
+            [("local", _("Remove From Computer"), "destructive")], lambda _r: self._remove(path, False))
 
     def _remove(self, path: str, from_tree: bool, force: bool = False) -> None:
         def fail(exc):

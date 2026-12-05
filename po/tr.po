@@ -312,9 +312,6 @@ msgstr "Bu klasörün altında henüz indirilmemiş her repo şimdi indirilir."
 msgid "No repos here"
 msgstr "Burada repo yok"
 
-msgid "Only This Computer moves the folder to the trash and keeps an empty placeholder. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
-msgstr "“Yalnız bu bilgisayardan” klasörü çöpe taşır, yerine boş bir yer tutucu bırakır. “Ağaçtan çıkar” ayrıca onu bütün bilgisayarlarda ağaçtan çıkarır. GitHub'daki repoya hiç dokunulmaz."
-
 msgid "Choose Your Projects Folder"
 msgstr "Projeler klasörünüzü seçin"
 
@@ -431,9 +428,6 @@ msgstr "Senkron ayarı kaydedildi"
 msgid "Remove “{name}”?"
 msgstr "“{name}” kaldırılsın mı?"
 
-msgid "Only This Computer"
-msgstr "Yalnız bu bilgisayardan"
-
 msgid "Remove From Tree"
 msgstr "Ağaçtan çıkar"
 
@@ -498,3 +492,15 @@ msgstr "Senkron gibi; ayrıca commit'lenmemiş değişiklikleri önce kendisi co
 
 msgid "Not used at “{level}”"
 msgstr "“{level}” düzeyinde kullanılmaz"
+
+msgid "Remove From Computer"
+msgstr "Bilgisayardan kaldır"
+
+msgid "Remove “{name}” from this computer?"
+msgstr "“{name}” bu bilgisayardan kaldırılsın mı?"
+
+msgid "The folder goes to the trash and an empty folder stays in its place. The repo stays in the tree; Get downloads it again. The repository on GitHub is never touched."
+msgstr "Klasör çöpe taşınır, yerinde boş bir klasör kalır. Repo ağaçta kalır; Getir onu yeniden indirir. GitHub'daki repoya hiç dokunulmaz."
+
+msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
+msgstr "“Bilgisayardan kaldır” klasörü çöpe taşır ve yerinde boş bir klasör bırakır; repo ağaçta kalır, Getir onu yeniden indirir. “Ağaçtan çıkar” ayrıca onu bütün bilgisayarlarda ağaçtan çıkarır. GitHub'daki repoya hiç dokunulmaz."
