@@ -252,6 +252,9 @@ msgstr ""
 msgid "Open in Files"
 msgstr ""
 
+msgid "Change Projects Folder…"
+msgstr ""
+
 msgid "Import Tree File…"
 msgstr ""
 
@@ -280,6 +283,9 @@ msgid "Rename"
 msgstr ""
 
 msgid "The folder goes to the trash and an empty folder stays in its place. The repo stays in the tree; Get downloads it again. The repository on GitHub is never touched."
+msgstr ""
+
+msgid "Carry the Tree builds today's tree in the new folder: its folders are created, repos come as empty folders, and repos already there are recognised. Start Over forgets today's tree and builds a new one from what the new folder holds.\n\nNothing in the old folder is touched, and a copy of today's tree is kept."
 msgstr ""
 
 msgid "Arboretum tree files"
@@ -346,6 +352,12 @@ msgid "Choose Your Projects Folder"
 msgstr ""
 
 msgid "Use This Folder"
+msgstr ""
+
+msgid "Choose the New Projects Folder"
+msgstr ""
+
+msgid "This is already your projects folder"
 msgstr ""
 
 msgid "Open Tree File"
@@ -436,10 +448,22 @@ msgid_plural "{n} repos in the tree"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Use “{name}” as the projects folder?"
+msgstr ""
+
+msgid "Start Over"
+msgstr ""
+
+msgid "Carry the Tree"
+msgstr ""
+
 msgid "Tree imported: {n} repo"
 msgid_plural "Tree imported: {n} repos"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Projects folder changed to “{name}”"
+msgstr ""
 
 msgid "kept this computer’s version"
 msgstr ""

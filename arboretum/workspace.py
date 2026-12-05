@@ -63,6 +63,12 @@ _SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/ro
                 "/sbin", "/sys", "/usr", "/var")
 
 
+def _root_hint(root: Path) -> str:
+    home = os.path.expanduser("~")
+    r = str(root)
+    return "~" + r[len(home):] if r.startswith(home + "/") else r
+
+
 def check_root(root: Path | str) -> Path:
     """A root the app may manage. Refuses the filesystem root, the home folder
     itself and system folders: a mistyped root or a tree file's suggestion must
@@ -183,11 +189,78 @@ class Workspace:
     def _scan_into_tree(self) -> tuple[scanner.Adoption, scanner.ScanResult]:
         result = scanner.scan(self.root, self.cfg.exclude, self.state.orphans)
         if self.tree.root_hint is None:
-            home = os.path.expanduser("~")
-            r = str(self.root)
-            self.tree.root_hint = "~" + r[len(home):] if r.startswith(home + "/") else r
+            self.tree.root_hint = _root_hint(self.root)
         adoption = scanner.adopt(self.tree, result.tree)
         return adoption, result
+
+    # ---- changing the root (maintainer, 2026-12-06, D45) ---------------
+
+    def change_root_carry(self, root: Path, exclude: list[str] = ()) -> ImportReport:
+        """Build the current tree in another root, as an import on a new
+        machine would: folders created, repos as empty folders, repos already
+        there recognised. Levels are kept (they are tree paths)."""
+        def go():
+            new = self._leave_root(root)
+            incoming, self.tree = self.tree.copy(), Tree()
+            incoming.root_hint = None
+            self.add_excluded(list(exclude))
+            report = self._import_tree(incoming, new, frozenset())
+            self.tree.root_hint = _root_hint(new)
+            self.save(stamp=False)
+            return report
+        return self._switching(go)
+
+    def change_root_fresh(self, root: Path, exclude: list[str] = ()
+                          ) -> tuple[scanner.Adoption, scanner.ScanResult, DiskReport]:
+        """Forget the current tree and build a new one from another root."""
+        def go():
+            new = self._leave_root(root)
+            self.tree = Tree()
+            self.cfg.levels = {}
+            config.clear_base()
+            return self.init(new, exclude)
+        return self._switching(go)
+
+    def _leave_root(self, root: Path) -> Path:
+        new = check_root(root)
+        if self.cfg.root and Path(self.cfg.root) == new:
+            raise OpError(f"{new} is already the root")
+        self.backup_tree()
+        # The old root's exclusions, orphans and last results describe that
+        # folder, not the new one. Nothing in the old root is touched.
+        self.cfg.root = None
+        self.cfg.exclude = []
+        self.state.orphans = []
+        self.state.last_sync = {}
+        return new
+
+    def _switching(self, fn):
+        """Run a root change; on failure put the in-memory state back so the
+        app keeps working on the old root."""
+        saved = (self.cfg.root, list(self.cfg.exclude), dict(self.cfg.levels), self.tree,
+                 list(self.state.orphans), dict(self.state.last_sync))
+        try:
+            return fn()
+        except BaseException:
+            (self.cfg.root, self.cfg.exclude, self.cfg.levels, self.tree,
+             self.state.orphans, self.state.last_sync) = saved
+            raise
+
+    def backup_tree(self) -> Path | None:
+        """Keep a copy of the tree in the state dir before it is replaced."""
+        if not self.tree.entries and not self.tree.folders:
+            return None
+        tree = self.tree.copy()
+        if tree.revision is None:
+            tree.stamp(self.cfg.machine_name)
+        folder = config.state_dir() / "backups"
+        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        path, n = folder / f"tree-{stamp}.arboretum", 1
+        while path.exists():
+            n += 1
+            path = folder / f"tree-{stamp}-{n}.arboretum"
+        FileStore(path).save(tree)
+        return path
 
     def scan(self) -> tuple[scanner.Adoption, scanner.ScanResult]:
         adoption, result = self._scan_into_tree()
@@ -445,6 +518,10 @@ class Workspace:
             raise OpError(f"{file}: {exc}") from exc
         if incoming is None:
             raise OpError(f"{file} not found")
+        return self._import_tree(incoming, root, confirmed_moves)
+
+    def _import_tree(self, incoming: Tree, root: Path | None,
+                     confirmed_moves: set[str]) -> ImportReport:
         if not self.cfg.root:
             # The tree file's root_hint is only a suggestion shown to the user;
             # the root is always chosen on this machine.

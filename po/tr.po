@@ -504,3 +504,27 @@ msgstr "Klasör çöpe taşınır, yerinde boş bir klasör kalır. Repo ağaçt
 
 msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
 msgstr "“Bilgisayardan kaldır” klasörü çöpe taşır ve yerinde boş bir klasör bırakır; repo ağaçta kalır, Getir onu yeniden indirir. “Ağaçtan çıkar” ayrıca onu bütün bilgisayarlarda ağaçtan çıkarır. GitHub'daki repoya hiç dokunulmaz."
+
+msgid "Change Projects Folder…"
+msgstr "Projeler klasörünü değiştir…"
+
+msgid "Choose the New Projects Folder"
+msgstr "Yeni projeler klasörünü seçin"
+
+msgid "This is already your projects folder"
+msgstr "Projeler klasörünüz zaten bu"
+
+msgid "Use “{name}” as the projects folder?"
+msgstr "Projeler klasörü “{name}” olsun mu?"
+
+msgid "Carry the Tree builds today's tree in the new folder: its folders are created, repos come as empty folders, and repos already there are recognised. Start Over forgets today's tree and builds a new one from what the new folder holds.\n\nNothing in the old folder is touched, and a copy of today's tree is kept."
+msgstr "“Ağacı taşı” bugünkü ağacı yeni klasörde kurar: klasörleri oluşturulur, repolar boş klasör olarak gelir, orada zaten bulunan repolar tanınır. “Baştan başla” bugünkü ağacı bırakır ve yeni klasörün içindekilerden yeni bir ağaç kurar.\n\nEski klasördeki hiçbir şeye dokunulmaz; bugünkü ağacın bir kopyası saklanır."
+
+msgid "Start Over"
+msgstr "Baştan başla"
+
+msgid "Carry the Tree"
+msgstr "Ağacı taşı"
+
+msgid "Projects folder changed to “{name}”"
+msgstr "Projeler klasörü artık “{name}”"

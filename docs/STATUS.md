@@ -57,7 +57,8 @@ after the first release.
   sync level and trigger as drop-downs at its start (gear button gone; row
   menus keep the settings dialog). Levels cut to Serbest / Senkron /
   Senkron(commit), trigger disabled for Serbest (D44). Downloaded repos get
-  a "Remove From Computer" button where Get was.
+  a "Remove From Computer" button where Get was. The projects folder can be
+  changed from the main menu, carrying the tree or starting over (D45).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

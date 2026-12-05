@@ -70,6 +70,7 @@ class MainWindow(Adw.ApplicationWindow):
         here.append(_("Open in Files"), "win.open-here")
         menu.append_section(None, here)
         tree = Gio.Menu()
+        tree.append(_("Change Projects Folder…"), "win.change-root")
         tree.append(_("Import Tree File…"), "win.import")
         tree.append(_("Export Tree File…"), "win.export")
         tree.append(_("Log In to GitHub…"), "win.login")
@@ -183,6 +184,7 @@ class MainWindow(Adw.ApplicationWindow):
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
                  "import": self.on_import, "export": self.on_export, "login": self.on_login,
+                 "change-root": self.on_change_root,
                  "rename-selected": lambda: self._on_selected(self.on_rename)}
         for name, fn in plain.items():
             a = Gio.SimpleAction.new(name, None)
@@ -693,6 +695,47 @@ class MainWindow(Adw.ApplicationWindow):
         n = len(self.ws.tree.entries)
         self.toast(ngettext("{n} repo in the tree", "{n} repos in the tree", n).format(n=n))
 
+    def on_change_root(self) -> None:
+        d = Gtk.FileDialog(title=_("Choose the New Projects Folder"), accept_label=_("Use This Folder"))
+        current = Path(self.ws.cfg.root) if self.ws.cfg.root else None
+        start = current.parent if current else Path(os.path.expanduser("~"))
+        d.set_initial_folder(Gio.File.new_for_path(str(start)))
+        d.select_folder(self, None, self._new_root_chosen)
+
+    def _new_root_chosen(self, d, res) -> None:
+        try:
+            root = check_root(Path(d.select_folder_finish(res).get_path()))
+        except GLib.Error:
+            return
+        except OpError:
+            self.alert(_("Choose another folder"),
+                       _("Pick a folder for projects inside your home folder, such as Projects. "
+                         "The home folder itself and system folders cannot be used."))
+            return
+        if str(root) == self.ws.cfg.root:
+            self.toast(_("This is already your projects folder"))
+            return
+
+        def mode(r: str) -> None:
+            # Folders this machine already keeps out start switched off, so a
+            # secrets folder is not read by accident in the new root.
+            dialogs.choose_included(self, root, lambda excluded: self._change_root(root, r, excluded),
+                                    off=set(self.ws.cfg.exclude))
+        dialogs.confirm(
+            self, _("Use “{name}” as the projects folder?").format(name=root.name),
+            _("Carry the Tree builds today's tree in the new folder: its folders are created, repos "
+              "come as empty folders, and repos already there are recognised. Start Over forgets "
+              "today's tree and builds a new one from what the new folder holds.\n\nNothing in the "
+              "old folder is touched, and a copy of today's tree is kept."),
+            [("fresh", _("Start Over"), ""), ("carry", _("Carry the Tree"), "suggested")], mode)
+
+    def _change_root(self, root: Path, mode: str, excluded: list[str]) -> None:
+        self.cwd = ""
+        if mode == "carry":
+            self.run_task(lambda: self.ws.change_root_carry(root, excluded), self._carried)
+        else:
+            self.run_task(lambda: self.ws.change_root_fresh(root, excluded), self._initialized)
+
     def on_import(self) -> None:
         d = Gtk.FileDialog(title=_("Open Tree File"))
         f = Gtk.FileFilter()
@@ -752,6 +795,13 @@ class MainWindow(Adw.ApplicationWindow):
             self.show_browser()
         n = len(self.ws.tree.entries)
         self.toast(ngettext("Tree imported: {n} repo", "Tree imported: {n} repos", n).format(n=n))
+        self._import_followups(rep)
+
+    def _carried(self, rep) -> None:
+        self.toast(_("Projects folder changed to “{name}”").format(name=Path(self.ws.cfg.root).name))
+        self._import_followups(rep)
+
+    def _import_followups(self, rep) -> None:
         problems = [f"{c.path}: {_('kept this computer’s version')}" for c in rep.conflicts]
         problems += rep.disk.problems
         if problems:

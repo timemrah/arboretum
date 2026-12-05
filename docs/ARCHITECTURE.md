@@ -79,6 +79,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 | `~/.config/arboretum/tree-base.json` | last tree revision this machine agreed with a store; base for 3-way merge |
 | `~/.config/arboretum/tree.json` | the active tree (same schema as the tree file) |
 | `~/.local/state/arboretum/state.json` | cached status per entry, last fetch times |
+| `~/.local/state/arboretum/backups/tree-<UTC stamp>.arboretum` | copy of the tree taken before a root change replaces it (D45) |
 | libsecret | tokens, keyed by remote host |
 
 JSON: the stdlib reads and writes it and no human edits these files (D10).
@@ -118,6 +119,18 @@ both sides is shown to the user to pick. Write the file atomically (temp name
    of a private repo, or right away if the user wants). Public repos need none.
 
 Re-importing a changed file applies the differences with the rules below.
+
+## Changing the root (D45)
+
+Main menu "Change Projects Folder…": pick a folder (`check_root` rules), then
+**Carry the Tree** (`Workspace.change_root_carry`: the current tree goes
+through the first-import path into the new root, levels kept, D31 relocation
+offers) or **Start Over** (`change_root_fresh`: empty tree, levels and the
+merge base cleared, then `init`). Both: the tree is backed up first; the old
+root is never touched; exclusions, orphans and last results are reset because
+they describe the old folder; the folder choice (D41) opens with the
+machine's current exclusions switched off. A failure restores the in-memory
+state, so the app stays on the old root.
 
 ## Entry state on disk
 

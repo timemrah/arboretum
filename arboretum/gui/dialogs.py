@@ -151,9 +151,11 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     d.present(parent)
 
 
-def choose_included(parent: Gtk.Widget, root: Path, on_done: Callable[[list[str]], None]) -> None:
+def choose_included(parent: Gtk.Widget, root: Path, on_done: Callable[[list[str]], None],
+                    off: set[str] = frozenset()) -> None:
     """First run: which top-level folders the app may read. Only names are
-    listed; nothing inside them is opened."""
+    listed; nothing inside them is opened. *off*: names that start switched
+    off (folders already excluded on this machine)."""
     try:
         with os.scandir(root) as it:
             names = sorted((e.name for e in it if e.is_dir(follow_symlinks=False)
@@ -166,7 +168,7 @@ def choose_included(parent: Gtk.Widget, root: Path, on_done: Callable[[list[str]
     rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     switches = []
     for n in names:
-        row = Adw.SwitchRow(title=n, active=True, use_markup=False)
+        row = Adw.SwitchRow(title=n, active=n not in off, use_markup=False)
         rows.append(row)
         switches.append((n, row))
     scroll = Gtk.ScrolledWindow(child=rows, propagate_natural_height=True, max_content_height=340,

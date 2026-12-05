@@ -116,3 +116,7 @@ def load_base() -> Tree | None:
 
 def save_base(tree: Tree) -> None:
     save_tree(tree, "tree-base.json")
+
+
+def clear_base() -> None:
+    (config_dir() / "tree-base.json").unlink(missing_ok=True)

@@ -191,3 +191,55 @@ def test_off_limits_paths_are_refused(tmp_path, monkeypatch, fake_trash):
         ws.mkdir("PRIVATE/x")
     with pytest.raises(OpError):
         ws.tree_path("/etc")
+
+
+def test_change_root_carrying_the_tree(tmp_path, make_remote, monkeypatch, fake_trash):
+    old = tmp_path / "A-root"
+    rems = build_existing_tree(old, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(old, exclude=["PRIVATE"])
+    ws.set_level("WEB", "L2")
+    before = set(ws.tree.entries)
+    new = tmp_path / "B-root"
+    git("clone", "-q", rems["blog"].url, str(new / "WEB/MY/blog"))   # already there
+    (new / "OTHER").mkdir()
+    ws.change_root_carry(new, exclude=["OTHER"])
+    assert ws.cfg.root == str(new) and ws.cfg.exclude == ["OTHER"]
+    assert set(ws.tree.entries) == before                    # same tree
+    assert ws.cfg.levels == {"WEB": {"level": "L2"}}        # levels follow the paths
+    assert ws.status("WEB/MY/blog")[0].state == DiskState.FETCHED
+    assert ws.status("WEB/site")[0].state == DiskState.PLACEHOLDER
+    assert (old / "WEB/site/.git").is_dir() and (old / "PRIVATE/keys.txt").exists()  # old root untouched
+    assert len(list((tmp_path / "A/state/arboretum/backups").iterdir())) == 1
+    again = Workspace(Config.load(), config.load_tree(), State.load(), trash_fn=fake_trash)
+    assert again.cfg.root == str(new) and set(again.tree.entries) == before
+
+
+def test_change_root_starting_over(tmp_path, make_remote, monkeypatch, fake_trash):
+    old = tmp_path / "A-root"
+    rems = build_existing_tree(old, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(old, exclude=["PRIVATE"])
+    ws.set_level("WEB", "L2")
+    new = tmp_path / "B-root"
+    git("clone", "-q", rems["app"].url, str(new / "CODE/app"))
+    ws.change_root_fresh(new)
+    assert ws.cfg.root == str(new) and ws.cfg.levels == {}
+    assert set(ws.tree.entries) == {"CODE/app"}
+    assert (old / "WEB/site/.git").is_dir()                  # old root untouched
+    backups = list((tmp_path / "A/state/arboretum/backups").iterdir())
+    assert len(backups) == 1 and "WEB/site" in Tree.loads(backups[0].read_text()).entries
+
+
+def test_change_root_refusals_keep_the_old_root(tmp_path, make_remote, monkeypatch, fake_trash):
+    old = tmp_path / "A-root"
+    build_existing_tree(old, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(old, exclude=["PRIVATE"])
+    entries = set(ws.tree.entries)
+    with pytest.raises(OpError):
+        ws.change_root_carry(old)                            # same folder
+    with pytest.raises(OpError):
+        ws.change_root_fresh(tmp_path / "B-root", exclude=["../x"])
+    assert ws.cfg.root == str(old) and ws.cfg.exclude == ["PRIVATE"]
+    assert set(ws.tree.entries) == entries

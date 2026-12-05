@@ -261,3 +261,14 @@ Implementation (Claude): the level numbers stay (L0, L2, L3) so values in
 existing configs keep their meaning. A stored L1 is read as L0, the safe
 direction: automatic work stops instead of pushes starting. L1 can no longer
 be set from the CLI or the GUI.
+
+## D45 — The projects folder can be changed, two ways (maintainer, 2026-12-06, M3)
+Main menu "Change Projects Folder…" (Projeler klasörünü değiştir). After the
+new folder is chosen the user picks **Carry the Tree** (today's tree is built
+in the new folder: folders created, repos as empty folders, repos already
+there recognised) or **Start Over** (a new tree from what the new folder
+holds). The maintainer asked for both. Claude added: nothing in the old
+folder is touched; a copy of the tree is always kept in the state dir; the
+folder choice starts with this machine's excluded folders switched off so a
+secrets folder is not read by accident. Refines D30 (still one root at a
+time).
