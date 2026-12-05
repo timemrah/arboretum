@@ -15,8 +15,9 @@ open question name it (Qn, see OPEN-QUESTIONS.md).
    my-tree.arboretum ── carried by the user (USB, mail, any sync) ──▶ machine B: import
 ```
 
-No account, no server, no mirror (D14). The tree file is the only thing that
-moves between machines, and the user moves it (D15).
+No account, no server, no mirror for now (D14). The tree is the only thing
+that moves between machines: as a file the user carries (D15), through a
+synced folder (D27), later through a hosted account (D28).
 
 ## Components
 
@@ -25,7 +26,7 @@ moves between machines, and the user moves it (D15).
 | 1 | core | tree model, path rules, URL normalization, plan = diff(tree, disk), status model. Pure, unit-tested |
 | 2 | gitops | wrapper over `git` CLI: clone, fetch, `status --porcelain=v2 --branch`, `merge --ff-only`, `rebase`/`rebase --abort`, add/commit, push. Env `GIT_TERMINAL_PROMPT=0`, ssh `BatchMode=yes`, timeouts |
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
-| 4 | treefile | export / import / re-import of `.arboretum` files, validation, merge into the active tree |
+| 4 | treestore | tree storage behind one interface (see "Tree stores"): export / import, synced-folder file, later hosted account; validation; 3-way merge into the active tree |
 | 5 | auth | per remote host: get credentials, store in libsecret, hand them to git without argv or files (Q10) |
 | 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
@@ -42,6 +43,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 {
   "format": "arboretum-tree",
   "version": 1,
+  "revision": {"id": "c1f3...", "parent": "9ab2...", "at": "2026-12-05T14:00:00Z", "by": "desktop"},
   "root_hint": "~/PROJECTS",
   "folders": ["TEST"],
   "entries": [
@@ -59,6 +61,9 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
   created (D21). Ancestors of entries are implied, not listed. Which non-git
   folders count as tree folders: Q12.
 - `root_hint`: suggestion only; the importing machine chooses its root.
+- `revision`: new random id on every change, `parent` = the revision it was
+  based on, `by` = machine display name. Lets any store tell "newer", "same"
+  and "diverged" apart (D28).
 - Written sorted by path, indent 2, trailing newline.
 - Never contains credentials, machine ids, local state, or sync levels (sync
   levels are per machine, D26). It does reveal repo
@@ -70,12 +75,34 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 
 | Path | Holds |
 |---|---|
-| `~/.config/arboretum/config.json` | root, machine display name, sync interval, sync levels per path (D24, D26), settings |
+| `~/.config/arboretum/config.json` | machine id (UUID, generated once), display name, root, sync interval, sync levels per path (D24, D26), configured tree store, settings. Self-contained so a hosted account can store it later (D28) |
+| `~/.config/arboretum/tree-base.json` | last tree revision this machine agreed with a store; base for 3-way merge |
 | `~/.config/arboretum/tree.json` | the active tree (same schema as the tree file) |
 | `~/.local/state/arboretum/state.json` | cached status per entry, last fetch times |
 | libsecret | tokens, keyed by remote host |
 
 JSON: the stdlib reads and writes it and no human edits these files (D10).
+
+## Tree stores (D27, D28)
+
+```python
+class TreeStore(Protocol):
+    def load(self) -> Tree | None: ...          # latest tree in the store
+    def save(self, tree: Tree) -> None: ...     # write; may raise Conflict
+    def watch(self, on_change) -> Cancel: ...   # optional; polling allowed
+```
+
+| Backend | When | Notes |
+|---|---|---|
+| file | manual export / import | one-off; import = merge |
+| synced folder | user picks a folder (cloud drive, Syncthing) | app writes `<name>.arboretum` there on every tree change, watches it (Gio file monitor), offers to apply changes from other machines |
+| hosted account | later (D28) | HTTP API on the maintainer's service; same Tree JSON |
+
+Merge: entry-level 3-way between `tree-base.json`, local tree and store tree.
+Non-overlapping changes merge silently; the same path changed differently on
+both sides is shown to the user to pick. Write the file atomically (temp name
++ rename) so a sync tool never uploads half a file. A sync tool's conflict copy
+(e.g. "name (conflicted copy).arboretum") is detected and merged the same way.
 
 ## Import flow
 

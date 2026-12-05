@@ -50,6 +50,8 @@ Binary/package `arboretum`, app id `io.github.timemrah.Arboretum`, file
 extension `.arboretum`.
 
 ## D14 — No online account, no server, no mirror of remotes (maintainer, 2026-12-05)
+For now. A hosted account is planned for later (D28); no mirror of remotes
+ever.
 
 ## D15 — Portable tree file (maintainer, 2026-12-05)
 The user carries a file to another computer, installs the `.deb`, gives the
@@ -117,3 +119,17 @@ level never removes a clone. Replaces the earlier blanket "never push" rule.
 ## D26 — Sync levels are per machine (maintainer, 2026-12-05, R1)
 E.g. laptop flexible, desktop full sync. Levels live in the machine's config;
 the tree file carries only layout and repo links (D15).
+
+## D27 — Tree file kept current in a user-chosen folder (maintainer, 2026-12-05, R2)
+Besides manual export: optionally the app keeps the tree file up to date in a
+folder the user picks (e.g. one a cloud drive syncs) and watches it; when
+another machine changed it, the app offers to apply the changes.
+
+## D28 — Hosted account later; build for it now (maintainer, 2026-12-05, R2)
+The maintainer plans an online account service (own domain, see local.md)
+where trees and machine configs live. Not now; the structure must allow it:
+- tree storage behind one interface with backends: manual file, synced-folder
+  file (D27), later hosted account;
+- tree carries revision metadata so any backend can detect and merge changes;
+- machine config is self-contained and keyed by a machine id (UUID), so it can
+  later be stored remotely too.

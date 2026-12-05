@@ -17,7 +17,8 @@ systemd user timer running the CLI + desktop notifications, or a resident app
 with a tray icon. Rec: systemd timer; works with the app closed.
 
 ## Q8 — Show other machines' unpushed/dirty work? (later)
-Needs a shared channel, which D14/D15 rule out for now. Revisit with Q18.
+Needs a shared channel: the synced-folder store (D27) or the hosted account
+(D28) could carry per-machine summaries. Revisit after the first release.
 
 ## Q10 — GitHub login for users without `gh` (blocks M2)
 Options: (a) own GitHub OAuth App with device flow: app shows a code, user
@@ -30,7 +31,7 @@ silently when available, (b) as fallback.
 ## Q11 — Full or partial clone (M1, default suffices)
 Rec: full by default; per-entry `--filter=blob:none` option.
 
-## Q12 — Which non-git folders belong to the tree? (M1, default suffices)
+## Q12 — Which non-git folders belong to the tree? (asked 2026-12-05, R2)
 The browser shows everything (D22), but only tree folders travel in the tree
 file. Rec: a folder outside any repo is a tree folder when it holds only
 folders (a category, possibly empty); a folder that directly holds files is a
@@ -43,12 +44,6 @@ Rec: yes for v1; data model allows more.
 ## Q16 — Submodules and nested repos (M1, default suffices)
 Rec: clone with `--recurse-submodules`; a repo nested inside another repo's
 working tree is recorded with a warning.
-
-## Q18 — Automatic tree sharing without an account (asked 2026-12-05, R2)
-Let the user pick a location for the tree file inside a folder they already
-sync (cloud drive, Syncthing). The app rewrites it on change and watches it
-for changes from other machines and offers to apply them. No service of ours
-involved. Manual export stays. Rec: yes, as an option.
 
 ## Q19 — Importing machine already has a repo at a different path (M1, default suffices)
 Rec: recognize by normalized remote; offer "move into place" (clean only) or
