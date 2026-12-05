@@ -41,6 +41,18 @@ class ReposPanel:
         self.search.connect("search-changed", lambda *_a: self.list.invalidate_filter())
         self.view.add_top_bar(self.search)
 
+        # Placed / not placed filter (maintainer, 2026-12-06); counts are set
+        # in remark() because placing changes them.
+        self.show = Adw.ToggleGroup(margin_start=8, margin_end=8, margin_bottom=6)
+        self.toggles = {}
+        for name in ("all", "unplaced", "placed"):
+            self.toggles[name] = Adw.Toggle(name=name)
+            self.show.add(self.toggles[name])
+        self.show.set_active_name("all")
+        self.show.connect("notify::active-name", lambda *_a: self.list.invalidate_filter())
+        self.view.add_top_bar(self.show)
+        self._label_toggles()
+
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         spinner = Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                               width_request=32, height_request=32)
@@ -136,7 +148,6 @@ class ReposPanel:
         self.rows = [self._row(r) for r in data]
         for row in self.rows:
             self.list.append(row)
-        self.title.set_subtitle(ngettext("{n} repo", "{n} repos", len(data)).format(n=len(data)))
         self.stack.set_visible_child_name("list" if data else "empty")
         self.remark()
         return GLib.SOURCE_REMOVE
@@ -171,11 +182,32 @@ class ReposPanel:
             row.go.set_visible(bool(placed))
             if placed:
                 row.check.set_active(False)
+                row.add_css_class("placed")
+            else:
+                row.remove_css_class("placed")
+        self._label_toggles()
+        self.list.invalidate_filter()
         self.update_button()
 
     def _filter(self, row) -> bool:
+        show = self.show.get_active_name()
+        placed = bool(getattr(row, "placed", None))
+        if (show == "placed" and not placed) or (show == "unplaced" and placed):
+            return False
         q = self.search.get_text().strip().casefold()
         return not q or q in row.data.repo.full_name.casefold()
+
+    def _label_toggles(self) -> None:
+        n_placed = sum(1 for row in self.rows if getattr(row, "placed", None))
+        n = {"all": len(self.rows), "unplaced": len(self.rows) - n_placed, "placed": n_placed}
+        text = {"all": _("All"), "unplaced": _("Not Placed"), "placed": _("Placed")}
+        # Counts go in tooltips: in the labels or the title they do not fit
+        # the sidebar width.
+        for name, toggle in self.toggles.items():
+            toggle.set_label(text[name])
+            toggle.set_tooltip(str(n[name]) if self.loaded else "")
+        if self.loaded:
+            self.title.set_subtitle(ngettext("{n} repo", "{n} repos", n["all"]).format(n=n["all"]))
 
     def selected(self) -> list:
         return [row.data.repo for row in self.rows if row.check.get_active()]

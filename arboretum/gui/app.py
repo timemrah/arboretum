@@ -24,6 +24,8 @@ CSS = """
 .addressbar button { min-height: 30px; padding: 2px 8px; font-weight: normal; }
 .crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
 .crumb-here { font-weight: 700; margin: 0 8px; }
+row.placed { background-color: alpha(@success_color, 0.13); }
+row.placed:hover { background-color: alpha(@success_color, 0.19); }
 """
 
 

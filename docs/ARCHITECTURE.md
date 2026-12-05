@@ -235,7 +235,7 @@ normalized remote is a move.
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (level, Get All, Sync Now), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
-| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; auto Getir when the folder's level is L1+ (D23) |
+| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is L1+ (D23) |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
 | `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |
