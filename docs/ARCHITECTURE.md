@@ -143,6 +143,11 @@ a state badge; placeholders look distinct.
 Operations that change the tree (create, rename or move a tree folder or a
 repo folder) update `tree.json` in the same step.
 
+Deleting a fetched repo folder asks (D35): "Yalnız bu bilgisayardan kaldır"
+(trash the folder, recreate the empty placeholder) or "Ağaçtan çıkar" (trash
+it and drop the entry). Unpushed commits or uncommitted changes are warned
+about first. Deleting a placeholder drops the entry.
+
 ## Placing repos (D23)
 
 A side panel lists the user's remote repos (GitHub first). The user selects
@@ -188,7 +193,7 @@ Lowering a level never removes a clone; it only stops syncing.
 7. Detached HEAD, no upstream, rebase/merge already in progress: report.
 8. Never force push, never leave the repo mid-rebase or mid-merge.
 
-## Re-import: changes between the active tree and a newer tree file
+## Applying a newer tree (re-import or store change)
 
 Entries are keyed by path; a removed path plus an added path with the same
 normalized remote is a move.
@@ -196,7 +201,7 @@ normalized remote is a move.
 | Change | Placeholder here | Fetched here |
 |---|---|---|
 | entry added | create placeholder | — |
-| entry moved | move dir | clean: ask, then move; dirty: report |
+| entry moved | move dir | clean: move; uncommitted changes: ask first (D35) |
 | entry removed | remove the empty dir | mark orphan, never delete |
 | remote changed | update tree only | report; offer `git remote set-url` |
 
@@ -230,7 +235,7 @@ normalized remote is a move.
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
-| M6 | notice GitHub repos not placed in the tree yet | — |
+| M6 | "yerleşmemiş" and "yeni" marks in the repos panel | Q5 |
 | M7 | SSH servers | — |
 | later | macOS, Windows; hosted account store (D28) | — |
 

@@ -18,13 +18,13 @@ OPEN-QUESTIONS.
 | 2 | First run and moving to a new machine: export, import, root, repos already present | done |
 | 3 | GitHub login | done |
 | 4 | Keeping repos current: when, notifications, background (levels decided in R1) | done |
-| 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | Q9 |
+| 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | done |
 | 6 | Repos on GitHub not placed in the tree yet | Q5 |
 | 7 | Look and identity: icon, visual style | — |
 | 8 | SSH servers (short, later milestone) | — |
 
-Current: R5. R1 done (D21-D26), R2 (D27-D31), R3 (D32), R4 (D33-D34).
-Asked: Q9 (move/rename/delete and how other machines follow).
+Current: R6. R1 done (D21-D26), R2 (D27-D31), R3 (D32), R4 (D33-D34), R5 (D35).
+Asked: Q5 (repos panel contents, not-placed and new repos).
 
 ## Next
 1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on

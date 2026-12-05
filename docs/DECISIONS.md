@@ -175,3 +175,13 @@ Besides the level, every folder/repo has a trigger: automatic (runs on the
 timer) or manual (runs only on "Şimdi senkronla"). Inherited downward like
 levels, per machine (D26). Root default: automatic (Claude); a user who picks
 "İndir ve güncel tut" expects it to happen by itself.
+
+## D35 — Move, rename, delete, and how other machines follow (maintainer, 2026-12-05, R5)
+- Move/rename on one machine: other machines move placeholders and clean
+  repos automatically; a repo with uncommitted changes asks first.
+- Deleting a fetched repo folder asks: "Yalnız bu bilgisayardan kaldır"
+  (folder to trash, placeholder stays) or "Ağaçtan çıkar" (removed from the
+  tree, all machines). Warns first about unpushed commits or uncommitted
+  changes. The remote repo is never touched.
+- Removed from the tree: other machines drop placeholders; fetched copies stay
+  as orphans ("ağaçta değil").
