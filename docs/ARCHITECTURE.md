@@ -27,9 +27,9 @@ moves between machines, and the user moves it (D15).
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treefile | export / import / re-import of `.arboretum` files, validation, merge into the active tree |
 | 5 | auth | per remote host: get credentials, store in libsecret, hand them to git without argv or files (Q10) |
-| 6 | sources | discovery of repos not in the tree: GitHub REST first, SSH later (Q4, Q5) |
+| 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, status, sync. Claude verifies through it; a background job can run it |
-| 8 | GTK4/Adw app | tree view of root, state per entry, Getir (one / whole folder), import wizard, export, settings |
+| 8 | GTK4/Adw app | first run: pick root. File browser over root (D21): navigate, new folder, rename, "clone a repo here" with GitHub repo picker, entry state, Getir (one / whole folder), import wizard, export, settings |
 | 9 | background | periodic fetch + notifications (Q6, Q7) |
 
 The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
@@ -147,11 +147,11 @@ normalized remote is a move.
 |---|---|---|
 | M0 | repo + docs | done |
 | M1 | core, gitops, scanner, tree file import/export, create tree, get, status; CLI; tests | — (defaults for Q11, Q13, Q16) |
-| M2 | GitHub login + Getir of private repos | Q10 |
-| M3 | GTK4/Adw app: tree view, Getir, import wizard, export | — |
+| M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
+| M3 | GTK4/Adw app: file browser over root, folders, clone here, Getir, import wizard, export | R1 |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | updating: periodic fetch, notifications | Q6, Q7 |
-| M6 | GitHub discovery of repos not in the tree | Q4, Q5 |
+| M6 | notice GitHub repos not placed in the tree yet | — |
 | M7 | SSH servers | — |
 | later | macOS, Windows; automatic tree sharing (Q18) | — |
 

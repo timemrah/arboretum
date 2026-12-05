@@ -79,3 +79,12 @@ The public may see everything about how Arboretum is made: README states that
 Claude writes the code under the maintainer's direction; Issues are open; the
 working docs (CLAUDE.md, docs/) stay in the public repo. Private facts about
 the maintainer's machines still go only to local.md.
+
+## D21 — Main window is a file browser over the root (maintainer, 2026-12-05, R1)
+On first run the app asks for the projects root folder. Then it shows a file
+browser like the desktop's (Nautilus-style). Inside the root the user creates
+folders, names and renames them, walks into them, and clones the repos they
+want into the folder they are in. Those actions are what define the tree.
+Consequences: folders the user creates are part of the tree even when empty;
+picking a GitHub repo to clone into the current folder is a core action, so
+listing the user's GitHub repos moves from M6 to M2.

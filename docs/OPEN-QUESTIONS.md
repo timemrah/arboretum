@@ -4,12 +4,7 @@ Each has Claude's recommendation. Ask the maintainer when the work reaches the
 blocked milestone, one question at a time, short (they prefer 1-3 sentences and
 a single question).
 
-## Q4 — Where do newly discovered repos go? (blocks M6)
-A repo exists on GitHub but not in the tree. Rec: "Yerleşmemiş" (Unplaced)
-inbox in the UI; user picks the folder; a rule (e.g. `{owner}/{repo}`) only
-suggests.
-
-## Q5 — Which GitHub repos count? (blocks M6)
+## Q5 — Which GitHub repos does the picker list? (blocks M2)
 Own, org, collaborator, forks, archived. Rec: own + org; hide forks and
 archived by default; toggles in settings.
 
@@ -35,10 +30,13 @@ silently when available, (b) as fallback.
 ## Q11 — Full or partial clone (M1, default suffices)
 Rec: full by default; per-entry `--filter=blob:none` option.
 
-## Q12 — Non-git folders in the tree (not blocking)
-Folders holding no repo (a project not under git, an empty category). Rec:
-create only ancestors of entries plus folders listed in `folders`; never touch
-other content. Later: offer "GitHub'a yükle" for a project folder without git.
+## Q12 — Other content inside the root (R1)
+User-created folders are part of the tree (D21). Open: does the browser show
+plain files and non-git project folders, and what happens when the user opens
+a repo folder (show its files in the app, or open it in Files / an editor)?
+Rec: browser shows folders and repos only; opening a repo hands it to Files or
+the user's editor; non-git project folders show as plain folders. Later: offer
+"GitHub'a yükle" for a project folder without git.
 
 ## Q13 — One root per machine? (M1, default suffices)
 Rec: yes for v1; data model allows more.

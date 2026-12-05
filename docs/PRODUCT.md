@@ -28,6 +28,15 @@ means visiting each one.
 
 No online account, no server of ours, no mirror of anyone's remote.
 
+## Main window (R1, D21)
+
+- First run: choose the projects root folder.
+- Then a file browser over the root, like the desktop's file manager: walk
+  into folders, create folders, name and rename them.
+- In any folder: "clone a repo here", picking from the user's GitHub repos.
+- Those folders and repo placements are the tree. On other machines the same
+  folders appear, and the repos appear as empty folders until fetched.
+
 ## Concepts
 
 | Term | Meaning |
