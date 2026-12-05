@@ -44,16 +44,12 @@ Rec: yes for v1; data model allows more.
 Rec: clone with `--recurse-submodules`; a repo nested inside another repo's
 working tree is recorded with a warning.
 
-## Q18 — Automatic tree sharing without an account (later)
+## Q18 — Automatic tree sharing without an account (asked 2026-12-05, R2)
 Let the user pick a location for the tree file inside a folder they already
 sync (cloud drive, Syncthing). The app rewrites it on change and watches it
-for changes from other machines. No service of ours involved. Rec: after the
-first release, if the manual carry feels tedious.
+for changes from other machines and offers to apply them. No service of ours
+involved. Manual export stays. Rec: yes, as an option.
 
 ## Q19 — Importing machine already has a repo at a different path (M1, default suffices)
 Rec: recognize by normalized remote; offer "move into place" (clean only) or
 "leave it and clone fresh"; never move without asking.
-
-## Q20 — Sync levels: per machine, or carried in the tree file? (asked 2026-12-05, R1)
-Rec: per machine (laptop flexible, desktop full sync); the tree file carries
-only layout and repo links (D15).

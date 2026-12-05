@@ -61,7 +61,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 - `root_hint`: suggestion only; the importing machine chooses its root.
 - Written sorted by path, indent 2, trailing newline.
 - Never contains credentials, machine ids, local state, or sync levels (sync
-  levels are per machine unless Q20 says otherwise). It does reveal repo
+  levels are per machine, D26). It does reveal repo
   names and URLs, so the user should not publish it if repos are private.
 - The `.deb` registers the MIME type, so double-clicking the file opens the
   import wizard.
@@ -70,7 +70,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 
 | Path | Holds |
 |---|---|
-| `~/.config/arboretum/config.json` | root, machine display name, sync interval, sync levels per path (D24, Q20), settings |
+| `~/.config/arboretum/config.json` | root, machine display name, sync interval, sync levels per path (D24, D26), settings |
 | `~/.config/arboretum/tree.json` | the active tree (same schema as the tree file) |
 | `~/.local/state/arboretum/state.json` | cached status per entry, last fetch times |
 | libsecret | tokens, keyed by remote host |
@@ -196,7 +196,7 @@ normalized remote is a move.
 | M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
-| M5 | sync levels applied in background, notifications | Q6, Q7, Q20 |
+| M5 | sync levels applied in background, notifications | Q6, Q7 |
 | M6 | notice GitHub repos not placed in the tree yet | — |
 | M7 | SSH servers | — |
 | later | macOS, Windows; automatic tree sharing (Q18) | — |

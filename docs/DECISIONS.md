@@ -113,3 +113,7 @@ Push and auto-commit only at levels the user set (L2, L3). Divergence: rebase
 local commits onto the remote, abort on conflict and report. Never force push,
 never leave a repo mid-rebase or mid-merge, never reset/clean/stash. Lowering a
 level never removes a clone. Replaces the earlier blanket "never push" rule.
+
+## D26 — Sync levels are per machine (maintainer, 2026-12-05, R1)
+E.g. laptop flexible, desktop full sync. Levels live in the machine's config;
+the tree file carries only layout and repo links (D15).
