@@ -190,3 +190,8 @@ levels, per machine (D26). Root default: automatic (Claude); a user who picks
 Own and org repos. Forks and archived hidden by default, toggles in the panel.
 Repos not placed in the tree are marked "yerleşmemiş"; a repo newly created
 on GitHub appears with a "yeni" badge. No notification for new repos.
+
+## D37 — Look and icon (maintainer, 2026-12-05, R7)
+Stock GNOME/libadwaita look: follows system light/dark and accent colour, no
+custom theme. Icon: simple tree whose branches are drawn as git branch lines,
+in GNOME icon style (Claude draws it as SVG).

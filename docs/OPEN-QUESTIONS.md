@@ -8,7 +8,10 @@ a single question).
 Needs a shared channel: the synced-folder store (D27) or the hosted account
 (D28) could carry per-machine summaries. Revisit after the first release.
 
-## Q21 — Look and icon (asked 2026-12-05, R7)
-Rec: stock GNOME/libadwaita look (follows system light/dark and accent
-colour), no custom theme. Icon: simple tree whose branches are drawn as git
-branch lines, GNOME icon style.
+## Q22 — SSH servers as a source (asked 2026-12-05, R8; blocks M7)
+Rec: the user adds a server by picking a host from `~/.ssh/config` (or typing
+`user@host`) and a base folder on it. Arboretum lists the git repos under that
+folder (`find <base> -name '*.git' -type d -prune` over ssh, BatchMode) in the
+repos panel next to GitHub repos; placing, Getir and sync levels work the
+same. Login is the user's ssh key and agent; the app never asks for a
+password.
