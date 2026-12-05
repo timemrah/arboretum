@@ -133,3 +133,9 @@ where trees and machine configs live. Not now; the structure must allow it:
 - tree carries revision metadata so any backend can detect and merge changes;
 - machine config is self-contained and keyed by a machine id (UUID), so it can
   later be stored remotely too.
+
+## D29 — Non-git folders (maintainer, 2026-12-05, R2)
+A folder outside any repo that holds only folders (a category, possibly empty)
+is a tree folder and travels in the tree. A folder that directly holds files
+is a non-git project: stays on its machine only, shown with a "git'te değil"
+badge. Later: "GitHub'a yükle" turns it into a repo.

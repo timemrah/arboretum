@@ -31,20 +31,15 @@ silently when available, (b) as fallback.
 ## Q11 — Full or partial clone (M1, default suffices)
 Rec: full by default; per-entry `--filter=blob:none` option.
 
-## Q12 — Which non-git folders belong to the tree? (asked 2026-12-05, R2)
-The browser shows everything (D22), but only tree folders travel in the tree
-file. Rec: a folder outside any repo is a tree folder when it holds only
-folders (a category, possibly empty); a folder that directly holds files is a
-non-git project, shown with a "not in git" badge, not exported. Later: offer
-"GitHub'a yükle" for it.
-
-## Q13 — One root per machine? (M1, default suffices)
+## Q13 — One root per machine? (asked 2026-12-05, R2)
 Rec: yes for v1; data model allows more.
 
 ## Q16 — Submodules and nested repos (M1, default suffices)
 Rec: clone with `--recurse-submodules`; a repo nested inside another repo's
 working tree is recorded with a warning.
 
-## Q19 — Importing machine already has a repo at a different path (M1, default suffices)
-Rec: recognize by normalized remote; offer "move into place" (clean only) or
-"leave it and clone fresh"; never move without asking.
+## Q19 — Importing machine already has a repo at a different path (asked 2026-12-05, R2)
+Only inside the chosen root (the app does not search the whole disk). Rec:
+recognize by normalized remote; offer "move into place" (clean repos only) or
+"leave it where it is" (then the tree path gets a placeholder); never move
+without asking.

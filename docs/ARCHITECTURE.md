@@ -59,7 +59,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 - `branch`: null = remote default branch.
 - `folders`: tree folders that hold no repo, e.g. a category the user just
   created (D21). Ancestors of entries are implied, not listed. Which non-git
-  folders count as tree folders: Q12.
+  folders count as tree folders: D29.
 - `root_hint`: suggestion only; the importing machine chooses its root.
 - `revision`: new random id on every change, `parent` = the revision it was
   based on, `by` = machine display name. Lets any store tell "newer", "same"
