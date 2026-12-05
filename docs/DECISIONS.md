@@ -167,8 +167,7 @@ client secret in the app.
 - Notifications only when the user is needed: conflict, failed push, expired
   login. No notification for a successful sync.
 - Full clones (no partial/shallow by default); submodules cloned with the repo
-  (`--recurse-submodules`). A repo nested inside another repo's working tree
-  is recorded with a warning.
+  (`--recurse-submodules`). Nested repos: superseded by D39 (rejected).
 
 ## D34 — Manual or automatic sync, settable per folder and repo (maintainer, 2026-12-05, R4)
 Besides the level, every folder/repo has a trigger: automatic (runs on the
@@ -202,3 +201,14 @@ base folder on it. Arboretum lists git repos under that folder
 (`find <base> -name '*.git' -type d -prune` over ssh, BatchMode) in the repos
 panel next to GitHub repos; placing, Getir and sync levels work the same.
 Login is the user's ssh key and agent; the app never asks for a password.
+
+## D39 — Nothing leaves the root (Claude, 2026-12-05, after an automated security review)
+- Symlinks inside the root are never followed when writing, moving or
+  trashing (`disk.safe_path`); a path through one is reported and left alone.
+- Tree files may not nest a repo inside another repo, nor use hidden path
+  components: a fetched repo's own symlinks or a crafted file could otherwise
+  steer clones and moves outside the root.
+- The root is always chosen on the machine. A tree file's `root_hint` only
+  pre-fills the choice; the CLI requires `--root` on first import.
+- The filesystem root, the home folder itself and system folders are refused
+  as roots.

@@ -24,8 +24,10 @@ def check(path: str) -> str:
     for part in parts:
         if part in ("", ".", ".."):
             raise PathError(f"invalid path component in {path!r}")
-        if part == ".git":
-            raise PathError(f"path enters a .git directory: {path!r}")
+        if part.startswith("."):
+            # Hidden names never come from a scan; in a tree file they can only
+            # aim at .git or dotfiles.
+            raise PathError(f"hidden path component in {path!r}")
     return path
 
 

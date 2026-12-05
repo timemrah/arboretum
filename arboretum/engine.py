@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from arboretum import gitops
-from arboretum.disk import DiskState, probe
+from arboretum.disk import DiskState, UnsafePath, probe, safe_path
 from arboretum.levels import Level
 from arboretum.syncrules import Action, next_action
 from arboretum.tree import Entry
@@ -42,7 +42,10 @@ def get(root: Path, entry: Entry, env: dict[str, str] | None = None) -> Result:
         return Result(entry.path, SKIPPED, "already fetched")
     if state not in (DiskState.MISSING, DiskState.PLACEHOLDER):
         return Result(entry.path, ATTENTION, f"cannot fetch: {state.value}")
-    dest = root / entry.path
+    try:
+        dest = safe_path(root, entry.path)
+    except UnsafePath as exc:
+        return Result(entry.path, ATTENTION, str(exc))
     dest.mkdir(parents=True, exist_ok=True)
     try:
         gitops.clone(entry.remote, dest, entry.branch, env)

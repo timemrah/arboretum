@@ -15,7 +15,32 @@ from arboretum import gitops, paths, remotes
 from arboretum.tree import Changes, Entry, Tree
 
 
+class UnsafePath(ValueError):
+    """A tree path that would leave the root on this disk."""
+
+
+def safe_path(root: Path, rel: str, allow_final_symlink: bool = False) -> Path:
+    """root/rel, refusing any symlink on the way and anything that resolves
+    outside the root. A tree file or a fetched repo's contents must never make
+    the app write, move or trash outside the root."""
+    if not rel:
+        return root
+    cur = root
+    parts = rel.split("/")
+    for i, part in enumerate(parts):
+        cur = cur / part
+        if cur.is_symlink() and not (allow_final_symlink and i == len(parts) - 1):
+            raise UnsafePath(f"{rel}: {'/'.join(parts[:i + 1])} is a symbolic link")
+    real_root = os.path.realpath(root)
+    check = cur.parent if allow_final_symlink else cur
+    real = os.path.realpath(check)
+    if real != real_root and not real.startswith(real_root + os.sep):
+        raise UnsafePath(f"{rel}: resolves outside the root")
+    return cur
+
+
 class DiskState(Enum):
+    UNSAFE = "unsafe"
     MISSING = "missing"
     PLACEHOLDER = "placeholder"
     FETCHED = "fetched"
@@ -25,7 +50,10 @@ class DiskState(Enum):
 
 
 def probe(root: Path, entry: Entry) -> DiskState:
-    p = root / entry.path
+    try:
+        p = safe_path(root, entry.path)
+    except UnsafePath:
+        return DiskState.UNSAFE
     if not p.exists() and not p.is_symlink():
         return DiskState.MISSING
     if p.is_symlink() or not p.is_dir():
@@ -65,7 +93,11 @@ def ensure_tree(root: Path, tree: Tree, exclude: list[str] = ()) -> DiskReport:
     for f in sorted(tree.all_folders()):
         if _excluded(f, exclude):
             continue
-        p = root / f
+        try:
+            p = safe_path(root, f)
+        except UnsafePath as exc:
+            rep.problems.append(str(exc))
+            continue
         if p.is_dir() and not p.is_symlink():
             continue
         if p.exists() or p.is_symlink():
@@ -86,6 +118,8 @@ def ensure_tree(root: Path, tree: Tree, exclude: list[str] = ()) -> DiskReport:
             rep.problems.append(f"{e.path}: folder is not empty and not a repository")
         elif state == DiskState.NOT_A_DIR:
             rep.problems.append(f"{e.path}: expected a folder, found a file")
+        elif state == DiskState.UNSAFE:
+            rep.problems.append(f"{e.path}: path goes through a symbolic link, left alone")
     return rep
 
 
@@ -109,10 +143,10 @@ def remove_empty_dirs(root: Path, candidates: list[str], keep: set[str]) -> list
         if rel in keep:
             continue
         try:
-            (root / rel).rmdir()
-            removed.append(rel)
-        except OSError:
-            pass
+            safe_path(root, rel).rmdir()
+        except (UnsafePath, OSError):
+            continue
+        removed.append(rel)
     return removed
 
 
@@ -129,7 +163,11 @@ def apply_changes(root: Path, changes: Changes, new: Tree, exclude: list[str] = 
         if _excluded(old.path, exclude) or _excluded(new_e.path, exclude):
             continue
         state = probe(root, old)
-        src, dst = root / old.path, root / new_e.path
+        try:
+            src, dst = safe_path(root, old.path), safe_path(root, new_e.path)
+        except UnsafePath as exc:
+            rep.problems.append(str(exc))
+            continue
         if state == DiskState.MISSING:
             continue
         if state == DiskState.PLACEHOLDER:

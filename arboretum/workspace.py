@@ -51,6 +51,24 @@ class ImportReport:
     disk: DiskReport = field(default_factory=DiskReport)
 
 
+_SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run",
+                "/sbin", "/sys", "/usr", "/var")
+
+
+def check_root(root: Path | str) -> Path:
+    """A root the app may manage. Refuses the filesystem root, the home folder
+    itself and system folders: a mistyped root or a tree file's suggestion must
+    not turn the whole home or system into the tree."""
+    r = Path(os.path.abspath(os.path.expanduser(str(root))))
+    real = os.path.realpath(r)
+    home = os.path.realpath(os.path.expanduser("~"))
+    if real == "/" or real == home:
+        raise OpError(f"{r} cannot be the root; choose a folder for projects inside it")
+    if any(real == s or real.startswith(s + "/") for s in _SYSTEM_DIRS):
+        raise OpError(f"{r} is a system folder")
+    return r
+
+
 def _now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat()
 
@@ -103,6 +121,12 @@ class Workspace:
         if any(paths.is_within(path, x) for x in self.cfg.exclude):
             raise OpError(f"{path} is off-limits on this machine")
 
+    def _abs(self, path: str, allow_final_symlink: bool = False) -> Path:
+        try:
+            return disk.safe_path(self.root, path, allow_final_symlink)
+        except disk.UnsafePath as exc:
+            raise OpError(str(exc)) from exc
+
     def effective(self, path: str) -> Effective:
         return levels.resolve(self.cfg.levels, path)
 
@@ -126,7 +150,7 @@ class Workspace:
 
     def init(self, root: Path, exclude: list[str] = ()
              ) -> tuple[scanner.Adoption, scanner.ScanResult, DiskReport]:
-        root = Path(os.path.abspath(os.path.expanduser(str(root))))
+        root = check_root(root)
         if self.cfg.root and Path(self.cfg.root) != root:
             raise OpError(f"this machine already uses {self.cfg.root} as its root")
         for x in exclude:
@@ -164,7 +188,7 @@ class Workspace:
             self.tree.add_folder(path)
         except TreeError as exc:
             raise OpError(str(exc)) from exc
-        p = self.root / path
+        p = self._abs(path)
         if p.exists() and not p.is_dir():
             raise OpError(f"{path}: a file is in the way")
         p.mkdir(parents=True, exist_ok=True)
@@ -193,7 +217,7 @@ class Workspace:
             self.tree.place(path, entry.remote, branch)
         except TreeError as exc:
             raise OpError(str(exc)) from exc
-        (self.root / path).mkdir(parents=True, exist_ok=True)
+        self._abs(path).mkdir(parents=True, exist_ok=True)
         self.save()
         return entry
 
@@ -203,10 +227,10 @@ class Workspace:
         src, dst = self.tree_path(src), self.tree_path(dst)
         if not src:
             raise OpError("cannot move the root")
-        dst_abs = self.root / dst if dst else self.root
+        dst_abs = self._abs(dst)
         if dst_abs.is_dir() and dst not in self.tree.entries and not self._is_placeholder_dir(dst):
             dst = paths.join(dst, paths.name(src))
-            dst_abs = self.root / dst
+            dst_abs = self._abs(dst)
         self._check_allowed(src)
         self._check_allowed(dst)
         if paths.is_within(dst, src):
@@ -214,7 +238,7 @@ class Workspace:
         holder = self.tree.entry_containing(dst)
         if holder and holder.path != dst and disk.probe(self.root, holder) != DiskState.FETCHED:
             raise OpError(f"{dst} would be inside the placeholder {holder.path}")
-        src_abs = self.root / src
+        src_abs = self._abs(src, allow_final_symlink=True)
         if dst_abs.exists() and (not dst_abs.is_dir() or any(dst_abs.iterdir())):
             raise OpError(f"{dst} already exists")
         in_tree = src in self.tree.entries or src in self.tree.all_folders()
@@ -265,7 +289,7 @@ class Workspace:
             raise OpError("cannot remove the root")
         self._check_allowed(path)
         done: list[str] = []
-        abs_path = self.root / path
+        abs_path = self._abs(path, allow_final_symlink=True)
         is_entry = path in self.tree.entries
         is_folder = path in self.tree.all_folders()
         if not is_entry and not is_folder:
@@ -302,8 +326,9 @@ class Workspace:
             state = disk.probe(self.root, e)
             if state in (DiskState.PLACEHOLDER, DiskState.MISSING):
                 continue
-            self.trash(self.root / e.path)
-            (self.root / e.path).mkdir(parents=True, exist_ok=True)
+            target = self._abs(e.path)
+            self.trash(target)
+            target.mkdir(parents=True, exist_ok=True)
             done.append(f"trashed local copy of {e.path}")
         self.save(stamp=False)
         return done or ["nothing to free"]
@@ -338,7 +363,7 @@ class Workspace:
         entry = self.tree.entries.get(dst)
         if entry is None:
             raise OpError(f"{dst} is not a repo of the tree")
-        src_abs = self.root / src
+        src_abs = self._abs(src)
         if not gitops.is_repo(src_abs):
             raise OpError(f"{src} is not a repository")
         origin = gitops.origin_url(src_abs) or ""
@@ -348,7 +373,7 @@ class Workspace:
             raise OpError(f"{dst} is not empty")
         if not force and not disk.is_clean(src_abs):
             raise NeedsConfirmation("repo has uncommitted changes", [f"{src}: uncommitted changes"])
-        disk._rename(src_abs, self.root / dst)
+        disk._rename(src_abs, self._abs(dst))
         self.state.orphans = [o for o in self.state.orphans if o != src]
         self.save(stamp=False)
 
@@ -395,11 +420,13 @@ class Workspace:
         if incoming is None:
             raise OpError(f"{file} not found")
         if not self.cfg.root:
-            chosen = root or (Path(os.path.expanduser(incoming.root_hint)) if incoming.root_hint else None)
-            if chosen is None:
-                raise OpError("the tree file suggests no root folder; give one")
-            self.cfg.root = os.path.abspath(os.path.expanduser(str(chosen)))
-        elif root and os.path.abspath(os.path.expanduser(str(root))) != self.cfg.root:
+            # The tree file's root_hint is only a suggestion shown to the user;
+            # the root is always chosen on this machine.
+            if root is None:
+                hint = f" (the file suggests {incoming.root_hint})" if incoming.root_hint else ""
+                raise OpError(f"choose the root folder for this machine{hint}")
+            self.cfg.root = str(check_root(root))
+        elif root and str(check_root(root)) != self.cfg.root:
             raise OpError(f"this machine already uses {self.cfg.root} as its root")
         r = self.root
         r.mkdir(parents=True, exist_ok=True)

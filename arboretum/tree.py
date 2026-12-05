@@ -246,6 +246,9 @@ class Tree:
             t._refuse_inside_entry(f)
             if f in t.entries:
                 raise TreeError(f"{f} is listed as both a repo and a folder")
+        for p in t.entries:
+            # A repo's own files could steer a nested path anywhere (symlinks).
+            t._refuse_inside_entry(p)
         return t
 
     @classmethod

@@ -108,7 +108,8 @@ both sides is shown to the user to pick. Write the file atomically (temp name
 
 1. Open the file: double-click, Open dialog, or `arboretum import <file>`.
 2. Validate. Show summary: folders, repos, remote hosts needed.
-3. Choose root (default: expanded `root_hint`).
+3. Choose root: the user picks it; `root_hint` only pre-fills the field. The CLI
+   requires `--root`. "/", the home folder and system folders are refused (D39).
 4. Plan against disk: repos already present with matching origin count as
    fetched; conflicts are listed; repos found at other paths in the root get
    "move into place / leave" (D31).

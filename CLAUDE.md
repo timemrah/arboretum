@@ -132,3 +132,5 @@ These protect the user's work. A bug that violates one loses data.
   arguments, or this repo. They live in libsecret or come from `gh`.
 - Folders that `local.md` marks as off-limits are never read, scanned or
   listed, not even while dogfooding.
+- Nothing outside the root is written, moved or trashed. Every path that
+  touches disk goes through `disk.safe_path` (no symlinks followed) (D39).
