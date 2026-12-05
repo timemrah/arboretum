@@ -185,3 +185,8 @@ levels, per machine (D26). Root default: automatic (Claude); a user who picks
   changes. The remote repo is never touched.
 - Removed from the tree: other machines drop placeholders; fetched copies stay
   as orphans ("ağaçta değil").
+
+## D36 — Repos panel contents (maintainer, 2026-12-05, R6)
+Own and org repos. Forks and archived hidden by default, toggles in the panel.
+Repos not placed in the tree are marked "yerleşmemiş"; a repo newly created
+on GitHub appears with a "yeni" badge. No notification for new repos.

@@ -28,7 +28,7 @@ synced folder (D27), later through a hosted account (D28).
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treestore | tree storage behind one interface (see "Tree stores"): export / import, synced-folder file, later hosted account; validation; 3-way merge into the active tree |
 | 5 | auth | per remote host: get credentials (D32), store in libsecret, hand them to git without argv or files |
-| 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
+| 6 | sources | list the user's repos for the repos panel (D36): GitHub REST first, SSH later |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
 | 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
 | 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
@@ -231,11 +231,11 @@ normalized remote is a move.
 |---|---|---|
 | M0 | repo + docs | done |
 | M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — |
-| M2 | GitHub login, repo list for the picker, Getir of private repos | Q5; OAuth App registration by the maintainer (D32) |
+| M2 | GitHub login, repo list for the panel (D36), Getir of private repos | OAuth App registration by the maintainer (D32) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
-| M6 | "yerleşmemiş" and "yeni" marks in the repos panel | Q5 |
+| M6 | "yerleşmemiş" and "yeni" marks in the repos panel (D36) | — |
 | M7 | SSH servers | — |
 | later | macOS, Windows; hosted account store (D28) | — |
 
