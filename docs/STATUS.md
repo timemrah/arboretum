@@ -14,17 +14,17 @@ OPEN-QUESTIONS.
 
 | R | Topic | Open questions |
 |---|---|---|
-| 1 | Main screen and daily use: what the user sees, entry states, Getir | Q12 |
+| 1 | Main screen and daily use: what the user sees, entry states, Getir | Q20 |
 | 2 | First run and moving to a new machine: export, import, root, repos already present | Q12, Q13, Q19 |
 | 3 | GitHub login | Q10 |
-| 4 | Keeping repos current: when, how, notifications, background | Q6, Q7, Q11, Q16 |
-| 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | Q9, Q17, Q18 |
+| 4 | Keeping repos current: when, notifications, background (levels decided in R1) | Q6, Q7, Q11, Q16 |
+| 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | Q9, Q18 |
 | 6 | Repos on GitHub not placed in the tree yet | Q5 |
 | 7 | Look and identity: icon, visual style | — |
 | 8 | SSH servers (short, later milestone) | — |
 
-Current: R1. Answered so far: D21 (file browser over root). Asked next: Q12
-(what opening a repo folder does, what the browser shows).
+Current: R1. Answered: D21-D25 (file manager, repos panel, sync levels,
+guardrails). Asked next: Q20 (levels per machine or in tree file).
 
 ## Next
 1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on

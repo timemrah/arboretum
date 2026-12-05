@@ -94,13 +94,14 @@ None yet; add them here when the first code lands.
 
 These protect the user's work. A bug that violates one loses data.
 
-- The app never deletes or overwrites user files. An entry removed from the
-  tree leaves its folder alone and becomes an orphan the user decides on.
-- The app never discards local work: no `reset --hard`, `checkout -- .`,
-  `clean`, `stash` on the user's behalf, no force push, no automatic merge or
-  rebase. Updating is fetch plus fast-forward on a clean tree; every other
-  state is reported, not resolved.
-- The app never pushes the user's code.
+- Nothing is deleted automatically. A delete the user asks for in the file
+  manager goes to the trash. Lowering a sync level never removes a clone. An
+  entry removed from the tree leaves its folder alone (orphan).
+- Local work is never discarded: no `reset --hard`, `checkout -- .`, `clean`,
+  `stash`, no force push. A rebase that hits a conflict is aborted; a repo is
+  never left mid-rebase or mid-merge. Conflicts are reported, not resolved.
+- Push and automatic commits happen only where the user set a level that
+  allows them (D24, D25).
 - Credentials never appear in the tree file, config files, logs, process
   arguments, or this repo. They live in libsecret or come from `gh`.
 - Folders that `local.md` marks as off-limits are never read, scanned or

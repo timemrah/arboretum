@@ -7,7 +7,7 @@ open question name it (Qn, see OPEN-QUESTIONS.md).
 
 ```
  GitHub (later SSH servers) ── source of truth for code
-      ▲  clone · fetch · merge --ff-only        (never push)
+      ▲  clone · fetch · pull · push   (push only where the user enabled it)
       │
  machine A: Arboretum ── root ~/PROJECTS/...  (placeholders + fetched repos)
       │  export
@@ -23,14 +23,14 @@ moves between machines, and the user moves it (D15).
 | # | Part | Job |
 |---|---|---|
 | 1 | core | tree model, path rules, URL normalization, plan = diff(tree, disk), status model. Pure, unit-tested |
-| 2 | gitops | wrapper over `git` CLI: clone, fetch, `status --porcelain=v2 --branch`, `merge --ff-only`. Env `GIT_TERMINAL_PROMPT=0`, ssh `BatchMode=yes`, timeouts |
+| 2 | gitops | wrapper over `git` CLI: clone, fetch, `status --porcelain=v2 --branch`, `merge --ff-only`, `rebase`/`rebase --abort`, add/commit, push. Env `GIT_TERMINAL_PROMPT=0`, ssh `BatchMode=yes`, timeouts |
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treefile | export / import / re-import of `.arboretum` files, validation, merge into the active tree |
 | 5 | auth | per remote host: get credentials, store in libsecret, hand them to git without argv or files (Q10) |
 | 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
-| 7 | CLI `arboretum` | scan, import, export, plan, apply, get, status, sync. Claude verifies through it; a background job can run it |
-| 8 | GTK4/Adw app | first run: pick root. File browser over root (D21): navigate, new folder, rename, "clone a repo here" with GitHub repo picker, entry state, Getir (one / whole folder), import wizard, export, settings |
-| 9 | background | periodic fetch + notifications (Q6, Q7) |
+| 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
+| 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
+| 9 | background | applies sync levels periodically, notifications (Q6, Q7) |
 
 The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 
@@ -55,11 +55,13 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 - `path`: POSIX, relative to root, unique key. The local name may differ from
   the remote's repo name.
 - `branch`: null = remote default branch.
-- `folders`: extra folders that hold no repo (Q12). Ancestors of entries are
-  implied, not listed.
+- `folders`: tree folders that hold no repo, e.g. a category the user just
+  created (D21). Ancestors of entries are implied, not listed. Which non-git
+  folders count as tree folders: Q12.
 - `root_hint`: suggestion only; the importing machine chooses its root.
 - Written sorted by path, indent 2, trailing newline.
-- Never contains credentials, machine ids, or local state. It does reveal repo
+- Never contains credentials, machine ids, local state, or sync levels (sync
+  levels are per machine unless Q20 says otherwise). It does reveal repo
   names and URLs, so the user should not publish it if repos are private.
 - The `.deb` registers the MIME type, so double-clicking the file opens the
   import wizard.
@@ -68,7 +70,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 
 | Path | Holds |
 |---|---|
-| `~/.config/arboretum/config.json` | root, machine display name, sync interval, settings |
+| `~/.config/arboretum/config.json` | root, machine display name, sync interval, sync levels per path (D24, Q20), settings |
 | `~/.config/arboretum/tree.json` | the active tree (same schema as the tree file) |
 | `~/.local/state/arboretum/state.json` | cached status per entry, last fetch times |
 | libsecret | tokens, keyed by remote host |
@@ -102,12 +104,56 @@ No marker file inside placeholders: it would block the clone. Remote URLs are
 compared normalized (scheme, `.git` suffix, host case, ssh vs https form of the
 same GitHub repo).
 
-## Sync rules (fetched entry)
+## File manager (D22)
+
+Over the root, like the desktop file manager: grid/list view, double-click a
+folder to enter it (repo folders too), double-click a file to open it with the
+system's default app (`Gtk.FileLauncher`). New folder, rename, move, copy,
+delete to trash (`Gio.File.trash`). `.git` folders hidden. Repo folders carry
+a state badge; placeholders look distinct.
+
+Operations that change the tree (create, rename or move a tree folder or a
+repo folder) update `tree.json` in the same step.
+
+## Placing repos (D23)
+
+A side panel lists the user's remote repos (GitHub first). The user selects
+one or more and assigns them to the current folder. Each becomes an entry
+with an empty folder (placeholder); nothing is cloned unless the folder's sync
+level says so or the user chooses Getir. Repos already placed are marked in
+the panel.
+
+## Sync levels (D24)
+
+Every folder and repo has a level; unset means inherited from the parent. The
+root's level is the machine's global mode: "Esnek" (flexible) = L0,
+"Tam senkron" (full sync) = L2 or L3.
+
+| Level | UI (tr) | Effect, applied periodically and on demand |
+|---|---|---|
+| L0 | Yer tut | placeholder only; Getir by hand |
+| L1 | İndir ve güncel tut | clone if missing; fetch; fast-forward when clean |
+| L2 | Senkron | L1 + push local commits; rebase local commits onto remote when diverged |
+| L3 | Senkron + otomatik commit | L2 + commit uncommitted changes first |
+
+One-shot actions on any folder or repo, independent of level:
+- **Getir / Hepsini indir**: clone every missing repo below.
+- **Şimdi senkronla**: clone missing, pull, push once (auto-commit only where L3).
+
+Lowering a level never removes a clone; it only stops syncing.
+
+### Rules per repo (D25)
 
 1. `git fetch --prune`.
-2. Clean tree, on a branch with upstream, behind and not ahead → `git merge --ff-only @{u}`.
-3. Dirty, ahead, diverged, detached, no upstream → report, change nothing.
-4. Never push.
+2. L3 and dirty: `git add -A` (respects .gitignore) and commit with message
+   `Arboretum auto-commit (<machine name>)`.
+3. Dirty after step 2 (L1/L2 with local edits): report, change nothing else.
+4. Behind, not ahead: `git merge --ff-only @{u}`.
+5. L2/L3, ahead, not behind: `git push`.
+6. L2/L3, diverged: `git rebase @{u}`; on conflict `git rebase --abort` and
+   report; on success push. L1 diverged: report.
+7. Detached HEAD, no upstream, rebase/merge already in progress: report.
+8. Never force push, never leave the repo mid-rebase or mid-merge.
 
 ## Re-import: changes between the active tree and a newer tree file
 
@@ -146,11 +192,11 @@ normalized remote is a move.
 | M | Scope | Blocked by |
 |---|---|---|
 | M0 | repo + docs | done |
-| M1 | core, gitops, scanner, tree file import/export, create tree, get, status; CLI; tests | — (defaults for Q11, Q13, Q16) |
+| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — (defaults for Q11, Q13, Q16) |
 | M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
-| M3 | GTK4/Adw app: file browser over root, folders, clone here, Getir, import wizard, export | R1 |
+| M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
-| M5 | updating: periodic fetch, notifications | Q6, Q7 |
+| M5 | sync levels applied in background, notifications | Q6, Q7, Q20 |
 | M6 | notice GitHub repos not placed in the tree yet | — |
 | M7 | SSH servers | — |
 | later | macOS, Windows; automatic tree sharing (Q18) | — |

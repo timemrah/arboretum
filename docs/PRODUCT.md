@@ -15,10 +15,10 @@ means visiting each one.
 1. A **tree** says which remote repo lives at which path in the folder tree.
 2. On every computer where the app is installed, the whole folder tree is
    created automatically. Repo folders start **empty**.
-3. When the user says **"Getir"** (Fetch) for a repo, the app clones it into its
-   empty folder. Fetching everything at once is possible, but on demand is the
-   main use.
-4. The app helps keep fetched repos current with their remotes.
+3. When the user says **"Getir"** (Fetch) for a repo or a folder, the app
+   clones into the empty folders. Sync levels can make this automatic.
+4. The app keeps repos current with their remotes as far as the user allows:
+   pull only, or pull and push, optionally with automatic commits.
 5. A tree already in use on a computer (folders + repos) can be taken as is.
 6. The tree lives in one portable **tree file**. The user takes it to another
    computer by any means, installs the `.deb`, shows the file to the app, and
@@ -28,14 +28,20 @@ means visiting each one.
 
 No online account, no server of ours, no mirror of anyone's remote.
 
-## Main window (R1, D21)
+## Main window (R1: D21-D25)
 
 - First run: choose the projects root folder.
-- Then a file browser over the root, like the desktop's file manager: walk
-  into folders, create folders, name and rename them.
-- In any folder: "clone a repo here", picking from the user's GitHub repos.
+- Then a full file manager over the root, like the desktop's: enter folders,
+  see files, open a file with its default app, create, rename, move, delete.
+  The user organizes the root their own way (WEB, DESKTOP, PYTHON ...).
+- A side panel lists the user's GitHub repos. Select some, say "these belong
+  in this folder": each gets an empty folder there. Nothing is downloaded yet.
+- Download when wanted: one repo, or every repo in a folder at once.
+- Or let Arboretum do it: per folder (or for everything) choose how far it
+  goes: keep a place only, download and keep current, full sync with push,
+  full sync with automatic commits.
 - Those folders and repo placements are the tree. On other machines the same
-  folders appear, and the repos appear as empty folders until fetched.
+  folders appear, repos as empty folders until downloaded.
 
 ## Concepts
 
@@ -46,12 +52,13 @@ No online account, no server of ours, no mirror of anyone's remote.
 | tree | the list of entries and extra folders; the machine's active copy lives in its config |
 | tree file | portable export of the tree, `<name>.arboretum`; no credentials, no machine state |
 | placeholder | entry whose folder exists but is empty on this machine |
+| sync level | how far Arboretum goes for a folder or repo: L0-L3, inherited downward |
 | fetched | entry cloned on this machine |
 | orphan | folder of an entry that is no longer in the tree; kept, flagged |
 | remote host | server the entries point to (github.com now, SSH servers later) |
 
 ## Not the goal (for now)
 
-- Not a git client: no commit, diff, merge or branch UI.
-- Not a backup tool.
-- Does not manage non-git files inside the tree.
+- Not a full git client: no diff, merge or branch UI. Commits happen only
+  through the automatic-commit level.
+- Does not copy non-git files to other machines; there is no file sync.

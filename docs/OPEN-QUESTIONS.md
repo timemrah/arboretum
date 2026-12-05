@@ -8,9 +8,9 @@ a single question).
 Own, org, collaborator, forks, archived. Rec: own + org; hide forks and
 archived by default; toggles in settings.
 
-## Q6 — Automatic update policy (blocks M5)
-Rec: fetch every 15 min; fast-forward automatically when clean; otherwise
-notify.
+## Q6 — How often levels are applied (blocks M5)
+Rec: every 15 min plus when the app starts; L3 auto-commit at the same tick.
+Configurable.
 
 ## Q7 — Background mechanism (blocks M5)
 systemd user timer running the CLI + desktop notifications, or a resident app
@@ -30,13 +30,12 @@ silently when available, (b) as fallback.
 ## Q11 — Full or partial clone (M1, default suffices)
 Rec: full by default; per-entry `--filter=blob:none` option.
 
-## Q12 — Other content inside the root (R1)
-User-created folders are part of the tree (D21). Open: does the browser show
-plain files and non-git project folders, and what happens when the user opens
-a repo folder (show its files in the app, or open it in Files / an editor)?
-Rec: browser shows folders and repos only; opening a repo hands it to Files or
-the user's editor; non-git project folders show as plain folders. Later: offer
-"GitHub'a yükle" for a project folder without git.
+## Q12 — Which non-git folders belong to the tree? (M1, default suffices)
+The browser shows everything (D22), but only tree folders travel in the tree
+file. Rec: a folder outside any repo is a tree folder when it holds only
+folders (a category, possibly empty); a folder that directly holds files is a
+non-git project, shown with a "not in git" badge, not exported. Later: offer
+"GitHub'a yükle" for it.
 
 ## Q13 — One root per machine? (M1, default suffices)
 Rec: yes for v1; data model allows more.
@@ -44,9 +43,6 @@ Rec: yes for v1; data model allows more.
 ## Q16 — Submodules and nested repos (M1, default suffices)
 Rec: clone with `--recurse-submodules`; a repo nested inside another repo's
 working tree is recorded with a warning.
-
-## Q17 — Per-machine auto-fetch rules (not blocking)
-E.g. one machine always fetches `WEB/*`. Rec: later, as a per-machine rule.
 
 ## Q18 — Automatic tree sharing without an account (later)
 Let the user pick a location for the tree file inside a folder they already
@@ -57,3 +53,7 @@ first release, if the manual carry feels tedious.
 ## Q19 — Importing machine already has a repo at a different path (M1, default suffices)
 Rec: recognize by normalized remote; offer "move into place" (clean only) or
 "leave it and clone fresh"; never move without asking.
+
+## Q20 — Sync levels: per machine, or carried in the tree file? (asked 2026-12-05, R1)
+Rec: per machine (laptop flexible, desktop full sync); the tree file carries
+only layout and repo links (D15).

@@ -84,7 +84,32 @@ the maintainer's machines still go only to local.md.
 On first run the app asks for the projects root folder. Then it shows a file
 browser like the desktop's (Nautilus-style). Inside the root the user creates
 folders, names and renames them, walks into them, and clones the repos they
-want into the folder they are in. Those actions are what define the tree.
+want into the folder they are in (refined by D23: placing, cloning optional).
+Those actions are what define the tree.
 Consequences: folders the user creates are part of the tree even when empty;
 picking a GitHub repo to clone into the current folder is a core action, so
 listing the user's GitHub repos moves from M6 to M2.
+
+## D22 — Arboretum is a full file manager over the root (maintainer, 2026-12-05, R1)
+Managing projects must not be split across tools. Double-click a folder to go
+in (repos too), see files, double-click a file to open it with the system's
+default app, create/rename/move/delete. Deletes go to the trash (Claude).
+
+## D23 — Placing repos does not mean cloning them (maintainer, 2026-12-05, R1)
+A side panel lists the user's repos; the user selects some and assigns them to
+the current folder. Each gets an empty folder; downloading is separate.
+
+## D24 — Sync levels per folder, inherited; plus one-shot actions (maintainer, structure by Claude, 2026-12-05, R1)
+Maintainer wants: flexible use (download as I choose), full sync of
+everything, full sync of one folder, "download everything in this folder now",
+"sync this folder now" (clone missing, pull, push), optional automatic
+commit/push/pull. Only variations that daily use needs; no paranoia.
+Claude's structure: four levels L0-L3 (ARCHITECTURE "Sync levels"), set on any
+folder or repo, inherited downward, root level = global mode; one-shot
+actions independent of level.
+
+## D25 — Guardrails for push and automatic commit (Claude, 2026-12-05, R1)
+Push and auto-commit only at levels the user set (L2, L3). Divergence: rebase
+local commits onto the remote, abort on conflict and report. Never force push,
+never leave a repo mid-rebase or mid-merge, never reset/clean/stash. Lowering a
+level never removes a clone. Replaces the earlier blanket "never push" rule.
