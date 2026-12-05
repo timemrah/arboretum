@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from arboretum import config, disk, engine, gitops, levels, paths, remotes, scanner, trash
+from arboretum import auth, config, disk, engine, github, gitops, levels, paths, remotes, scanner, trash
+from arboretum.auth import Auth
 from arboretum.config import Config, State
 from arboretum.disk import DiskReport, DiskState
 from arboretum.engine import Result
@@ -39,6 +40,13 @@ class StatusRow:
     effective: Effective
     repo: RepoStatus | None = None
     error: str | None = None
+
+
+@dataclass
+class RepoRow:
+    """A repo for the repos panel and where the tree already has it (D23, D36)."""
+    repo: github.RemoteRepo
+    placed: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -75,11 +83,12 @@ def _now() -> str:
 
 class Workspace:
     def __init__(self, cfg: Config, tree: Tree, state: State,
-                 trash_fn: Callable[[Path], None] | None = None):
+                 trash_fn: Callable[[Path], None] | None = None, auth_: Auth | None = None):
         self.cfg = cfg
         self.tree = tree
         self.state = state
         self.trash = trash_fn or trash.trash
+        self.auth = auth_ or Auth()
 
     @classmethod
     def load(cls) -> Workspace:
@@ -464,12 +473,14 @@ class Workspace:
         base = self.tree_path(base)
         entries = self.entries(base)
 
+        envs = {e.path: self.auth.git_env(e.remote) for e in entries} if fetch else {}
+
         def row(e: Entry) -> StatusRow:
             r = StatusRow(e.path, disk.probe(self.root, e), self.effective(e.path))
             if r.state == DiskState.FETCHED:
                 try:
                     if fetch:
-                        gitops.fetch(self.root / e.path)
+                        gitops.fetch(self.root / e.path, envs[e.path])
                     r.repo = gitops.status(self.root / e.path)
                 except gitops.GitError as exc:
                     r.error = exc.output.splitlines()[-1] if exc.output else str(exc)
@@ -483,7 +494,9 @@ class Workspace:
 
     def get(self, targets: list[str]) -> list[Result]:
         entries = self._targets(targets)
-        results = engine.run_parallel(lambda e: engine.get(self.root, e), entries)
+        envs = self._envs(entries)
+        results = engine.run_parallel(lambda e: engine.get(self.root, e, envs[e.path]), entries)
+        self._explain_not_found(results)
         self._record(results)
         return results
 
@@ -499,11 +512,105 @@ class Workspace:
         else:
             jobs = [(e, levels.one_shot(self.effective(e.path).level)) for e in self._targets(targets or [])]
         level_of = {e.path: lv for e, lv in jobs}
+        envs = self._envs([e for e, _ in jobs])
         results = engine.run_parallel(
-            lambda e: engine.sync_repo(self.root, e, level_of[e.path], self.cfg.machine_name),
+            lambda e: engine.sync_repo(self.root, e, level_of[e.path], self.cfg.machine_name,
+                                       envs[e.path]),
             [e for e, _ in jobs])
+        self._explain_not_found(results)
         self._record(results)
         return results
+
+    def _envs(self, entries: list[Entry]) -> dict[str, dict[str, str]]:
+        # Resolved before the worker threads start: one keyring/gh lookup per host.
+        return {e.path: self.auth.git_env(e.remote) for e in entries}
+
+    def _explain_not_found(self, results: list[Result]) -> None:
+        """GitHub answers "not found" for deleted repos and for private ones the
+        login cannot see. With a login, the API tells which."""
+        for r in results:
+            if r.outcome != engine.ERROR or "not found" not in r.message.lower():
+                continue
+            e = self.tree.entries.get(r.path)
+            k = remotes.key(e.remote) if e else ""
+            if not k.startswith(auth.GITHUB + "/"):
+                continue
+            cred = self.auth.credential(auth.GITHUB)
+            if cred is None:
+                continue
+            try:
+                found = github.Client(cred.token).repo(k[len(auth.GITHUB) + 1:])
+            except github.GitHubError:
+                continue
+            if found is None:
+                r.message = "repository not on GitHub: deleted, or this login cannot see it"
+                r.needs_user = True
+
+    # ---- GitHub (D32, D36) ---------------------------------------------
+
+    def whoami(self, host: str = auth.GITHUB) -> tuple[github.User, str] | None:
+        """(user, where the login comes from) or None when not logged in."""
+        cred = self.auth.credential(host)
+        if cred is None:
+            return None
+        try:
+            return github.Client(cred.token).user(), cred.source
+        except github.LoginRejected as exc:
+            raise OpError(f"the {cred.source} login for {host} no longer works: "
+                          "run 'arboretum login'") from exc
+        except github.GitHubError as exc:
+            raise OpError(str(exc)) from exc
+
+    def login_with_token(self, token: str, host: str = auth.GITHUB) -> github.User:
+        """Check a token (device flow or pasted) and keep it in the keyring."""
+        token = token.strip()
+        if not token or any(c.isspace() for c in token):
+            raise OpError("that does not look like a token")
+        try:
+            user = github.Client(token).user()
+        except github.LoginRejected as exc:
+            raise OpError("GitHub rejected this token") from exc
+        except github.GitHubError as exc:
+            raise OpError(str(exc)) from exc
+        try:
+            self.auth.save(host, token)
+        except auth.AuthError as exc:
+            raise OpError(str(exc)) from exc
+        return user
+
+    def logout(self, host: str = auth.GITHUB) -> str | None:
+        """Forget Arboretum's own login. Returns the source still in use
+        afterwards (gh), if any; gh's own login is the user's business."""
+        try:
+            self.auth.forget(host)
+        except auth.AuthError as exc:
+            raise OpError(str(exc)) from exc
+        cred = self.auth.credential(host)
+        return cred.source if cred else None
+
+    def repos(self, forks: bool = False, archived: bool = False) -> list[RepoRow]:
+        """The user's GitHub repos with the tree paths they are placed at."""
+        cred = self.auth.credential(auth.GITHUB)
+        if cred is None:
+            raise OpError("not logged in to GitHub: run 'arboretum login'")
+        try:
+            found = github.Client(cred.token).repos()
+        except github.LoginRejected as exc:
+            raise OpError(f"the {cred.source} login for GitHub no longer works: "
+                          "run 'arboretum login'") from exc
+        except github.GitHubError as exc:
+            raise OpError(str(exc)) from exc
+        placed: dict[str, list[str]] = {}
+        for e in self.tree.entries.values():
+            placed.setdefault(remotes.key(e.remote), []).append(e.path)
+        rows = []
+        for repo in found:
+            where = sorted(placed.get(remotes.key(repo.clone_url), []))
+            # A placed repo is always listed, even when it is a fork or archived.
+            if not where and ((repo.fork and not forks) or (repo.archived and not archived)):
+                continue
+            rows.append(RepoRow(repo, where))
+        return rows
 
     def _record(self, results: list[Result]) -> None:
         for r in results:

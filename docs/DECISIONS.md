@@ -160,6 +160,9 @@ homepage https://github.com/timemrah/arboretum, callback URL not used by
 device flow but required: use the homepage, "Enable Device Flow" checked) and
 put the resulting client id in the code; it is public by design, there is no
 client secret in the app.
+Registered 2026-12-05 (client id in `arboretum/github.py`) with "Expire user
+access tokens" turned off: refreshing an expiring token needs the client
+secret, so users would be logged out every 8 hours.
 
 ## D33 — Keeping current: timing, background, notifications, clones (maintainer, 2026-12-05, R4)
 - Automatic sync runs every 15 min and at app start; interval configurable.
@@ -212,3 +215,13 @@ Login is the user's ssh key and agent; the app never asks for a password.
   pre-fills the choice; the CLI requires `--root` on first import.
 - The filesystem root, the home folder itself and system folders are refused
   as roots.
+
+## D40 — How a token reaches git (Claude, 2026-12-05, M2)
+- Through the git child's environment: `GIT_CONFIG_*` pairs clear the
+  credential helpers for `https://github.com` and add an inline helper that
+  answers `get` from `$ARBORETUM_GIT_TOKEN`. Chosen over `GIT_ASKPASS`: no
+  helper file to install, no prompt-text parsing, and git's `store` after a
+  successful clone cannot copy the token into the user's own credential store.
+- A login made in Arboretum (keyring) wins over `gh`: the user chose it in
+  this app. Without any token git runs with the user's own helpers and ssh
+  setup, exactly as in their terminal.

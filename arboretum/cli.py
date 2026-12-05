@@ -6,10 +6,11 @@ Exit codes: 0 fine, 1 error, 3 something needs the user's attention.
 from __future__ import annotations
 
 import argparse
+import getpass
 import sys
 from pathlib import Path
 
-from arboretum import __version__, engine
+from arboretum import __version__, auth, engine, github
 from arboretum.disk import DiskReport
 from arboretum.trash import TrashError
 from arboretum.workspace import NeedsConfirmation, OpError, StatusRow, Workspace
@@ -67,6 +68,8 @@ def _print_results(results: list[engine.Result]) -> int:
             code = EXIT_ATTENTION
     if not results:
         print("nothing to do")
+    if any(r.message.endswith("login to the remote failed") for r in results):
+        print("hint: log in with 'arboretum login'")
     return code
 
 
@@ -211,6 +214,56 @@ def cmd_sync(ws, a) -> int:
     return _print_results(ws.sync(a.paths, auto=a.auto))
 
 
+def cmd_login(ws, a) -> int:
+    if a.with_token:
+        # Read from the terminal or stdin, never from argv: argv is visible to
+        # every process on the machine.
+        token = getpass.getpass("Token: ") if sys.stdin.isatty() else sys.stdin.readline()
+    else:
+        code = github.start_device_flow()
+        print(f"Open {code.verification_uri} and enter the code {code.user_code}", flush=True)
+        print("Waiting for GitHub...", flush=True)
+        token = github.poll_device_flow(code)
+    user = ws.login_with_token(token)
+    print(f"Logged in to {auth.GITHUB} as {user.login}")
+    if not user.can_read_private:
+        print("warning: this token cannot read private repos (scope 'repo' missing)")
+    return EXIT_OK
+
+
+def cmd_logout(ws, a) -> int:
+    still = ws.logout()
+    print("Arboretum's GitHub login removed.")
+    if still == "gh":
+        print("The GitHub CLI is still logged in and will be used; 'gh auth logout' stops that.")
+    return EXIT_OK
+
+
+def cmd_whoami(ws, a) -> int:
+    found = ws.whoami()
+    if found is None:
+        print(f"{auth.GITHUB}: not logged in")
+        return EXIT_ATTENTION
+    user, source = found
+    print(f"{auth.GITHUB}: {user.login} (from {source})")
+    if not user.can_read_private:
+        print("warning: this login cannot read private repos (scope 'repo' missing)")
+    return EXIT_OK
+
+
+def cmd_repos(ws, a) -> int:
+    rows = ws.repos(forks=a.forks, archived=a.archived)
+    for row in rows:
+        r = row.repo
+        flags = [f for f, on in (("private", r.private), ("fork", r.fork), ("archived", r.archived)) if on]
+        flag = f" [{', '.join(flags)}]" if flags else ""
+        where = ", ".join(row.placed) if row.placed else "not placed"
+        print(f"{r.full_name}{flag}  {where}")
+    loose = sum(1 for row in rows if not row.placed)
+    print(f"{len(rows)} repos, {loose} not placed")
+    return EXIT_OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="arboretum", description="Carry a folder tree of git repositories between machines.")
@@ -285,6 +338,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="*")
     p.add_argument("--auto", action="store_true")
     p.set_defaults(fn=cmd_sync)
+
+    p = sub.add_parser("login", help="log in to GitHub (device code in the browser)")
+    p.add_argument("--with-token", action="store_true",
+                   help="read a personal access token from the terminal or stdin")
+    p.set_defaults(fn=cmd_login)
+
+    p = sub.add_parser("logout", help="forget Arboretum's GitHub login")
+    p.set_defaults(fn=cmd_logout)
+
+    p = sub.add_parser("whoami", help="show the GitHub login in use")
+    p.set_defaults(fn=cmd_whoami)
+
+    p = sub.add_parser("repos", help="list your GitHub repos and where they are placed")
+    p.add_argument("--forks", action="store_true", help="include forks")
+    p.add_argument("--archived", action="store_true", help="include archived repos")
+    p.set_defaults(fn=cmd_repos)
     return ap
 
 
@@ -293,6 +362,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         ws = Workspace.load()
         return args.fn(ws, args)
-    except (OpError, TrashError) as exc:
+    except (OpError, TrashError, github.GitHubError, auth.AuthError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except KeyboardInterrupt:
+        print("cancelled", file=sys.stderr)
         return EXIT_ERROR

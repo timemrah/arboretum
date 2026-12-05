@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from arboretum import auth, github
+
 
 def git(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
@@ -25,6 +27,19 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg-state"))
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def keyring(monkeypatch: pytest.MonkeyPatch) -> auth.MemoryStore:
+    """No test reads the real keyring, the user's gh login or the network."""
+    store = auth.MemoryStore()
+    monkeypatch.setattr(auth, "KeyringStore", lambda: store)
+    monkeypatch.setattr(auth, "gh_token", lambda host: None)
+
+    def no_network(*args):
+        raise AssertionError("tests must not reach the network")
+    monkeypatch.setattr(github, "urllib_transport", no_network)
+    return store
 
 
 class Remote:

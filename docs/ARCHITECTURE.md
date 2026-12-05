@@ -27,9 +27,9 @@ synced folder (D27), later through a hosted account (D28).
 | 2 | gitops | wrapper over `git` CLI: clone, fetch, `status --porcelain=v2 --branch`, `merge --ff-only`, `rebase`/`rebase --abort`, add/commit, push. Env `GIT_TERMINAL_PROMPT=0`, ssh `BatchMode=yes`, timeouts |
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treestore | tree storage behind one interface (see "Tree stores"): export / import, synced-folder file, later hosted account; validation; 3-way merge into the active tree |
-| 5 | auth | per remote host: get credentials (D32), store in libsecret, hand them to git without argv or files |
+| 5 | auth | per remote host: token from libsecret (a login made in Arboretum) or from `gh` (D32); handed to git only through the child's environment (D40) |
 | 6 | sources | list the user's repos for the repos panel: GitHub REST (D36), SSH servers (D38) |
-| 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
+| 7 | CLI `arboretum` | init, scan, status, tree, mkdir, place, mv, rm, relocate, level, export, import, get, sync, login, logout, whoami, repos. Claude verifies through it; a background job can run it |
 | 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
 | 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
 
@@ -206,12 +206,25 @@ normalized remote is a move.
 | entry removed | remove the empty dir | mark orphan, never delete |
 | remote changed | update tree only | report; offer `git remote set-url` |
 
-## Auth and transport (D32)
+## Auth and transport (D32, D40)
 
-- GitHub over HTTPS. Token stored in libsecret per host, or taken from `gh` if
-  the user has it logged in.
-- Git receives the token through `GIT_ASKPASS` pointing at a helper that reads
-  it from the child's environment. Never in argv, URLs, or files.
+- GitHub over HTTPS. Token sources, first match wins: libsecret entry for the
+  host (device flow or pasted token, checked against `/user` before saving),
+  then `gh auth token`. Logging out removes only Arboretum's own entry.
+- Device flow with the registered OAuth App (client id in `github.py`), scopes
+  `repo read:org`. Tokens do not expire (refreshing would need a client
+  secret, which a public app cannot hold).
+- Git receives the token through the child's environment only: `GIT_CONFIG_*`
+  variables clear every credential helper for `https://github.com` and add an
+  inline helper that prints `$ARBORETUM_GIT_TOKEN` on `get` and ignores
+  `store`/`erase`. Never in argv, URLs, or files; the user's own helpers
+  never see the token. No token: git runs with the user's own setup.
+- Clone failing with "not found" on GitHub while logged in: the API decides
+  between "repo exists" (error shown as is) and "deleted, or this login cannot
+  see it".
+- REST: `/user` (login, scopes), `/user/repos` with
+  `affiliation=owner,organization_member`, paginated by the `Link` header;
+  the token is only ever sent to `https://api.github.com`.
 - SSH remotes (D38): the user's `~/.ssh/config` and agent; the app never
   prompts for a passphrase; failure is reported.
 
@@ -231,8 +244,8 @@ normalized remote is a move.
 | M | Scope | Blocked by |
 |---|---|---|
 | M0 | repo + docs | done |
-| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — |
-| M2 | GitHub login, repo list for the panel (D36), Getir of private repos | OAuth App registration by the maintainer (D32) |
+| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | done |
+| M2 | GitHub login, repo list for the panel (D36), Getir of private repos | done (CLI; login screen comes with M3) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |

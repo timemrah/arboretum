@@ -98,6 +98,8 @@ off-limits folders from local.md passed as `--exclude`.
 |---|---|
 | `paths`, `remotes`, `tree`, `levels`, `syncrules` | pure core: path rules, URL keys, tree model + diff + 3-way merge, levels, next sync step |
 | `gitops` | git CLI wrapper, status parser, credential scrubbing |
+| `auth` | token per host from keyring or gh; `git_env` hands it to git via env only (D40) |
+| `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`) |
 | `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |
 | `scanner` | read an existing tree, adopt into the tree |
 | `engine` | clone (Getir) and sync loop per repo, parallel runner |
@@ -111,7 +113,9 @@ off-limits folders from local.md passed as `--exclude`.
 
 - New behaviour comes with tests. Logic that can be free of I/O is kept free of
   it. Git behaviour is tested against throwaway local bare repos in a temp dir;
-  tests never touch the network or the maintainer's real tree.
+  tests never touch the network or the maintainer's real tree. An autouse
+  fixture replaces the keyring, `gh` and the HTTP transport; GitHub is faked
+  by a transport function (`tests/test_github.py` `FakeHub`).
 - Comments explain why, not what.
 - Commit messages explain the reasoning, not a file list.
 - Before every commit: `git status` and confirm `local.md` is not staged.
