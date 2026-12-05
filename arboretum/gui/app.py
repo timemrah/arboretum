@@ -20,6 +20,10 @@ CSS = """
 .badge { padding: 1px 8px; border-radius: 99px; background: alpha(currentColor, 0.10); }
 .badge.warning { background: alpha(@warning_bg_color, 0.25); }
 .code { font-size: 2.2em; font-weight: 800; letter-spacing: 0.12em; }
+.addressbar { background: alpha(currentColor, 0.07); border-radius: 10px; padding: 3px; }
+.addressbar button { min-height: 30px; padding: 2px 8px; font-weight: normal; }
+.crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
+.crumb-here { font-weight: 700; margin: 0 8px; }
 """
 
 

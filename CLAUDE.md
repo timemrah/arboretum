@@ -93,6 +93,9 @@ Looking at the GUI without touching the user's screen: start
 `GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 XDG_CONFIG_HOME=<scratch>/config
 XDG_STATE_HOME=<scratch>/state ARBORETUM_SNAPSHOT=<png> .venv/bin/python -m
 arboretum.gui` and read the PNG (variables in ARCHITECTURE "GTK app").
+Add `G_DEBUG=fatal-criticals` to turn GTK criticals into a SIGTRAP; to see the
+Python line, run through a wrapper that calls
+`faulthandler.register(signal.SIGTRAP, chain=True)` before `runpy.run_module("arboretum.gui")`.
 
 Dogfooding the CLI: always with throwaway XDG dirs, so the maintainer's real
 config is never touched before the app is installed:

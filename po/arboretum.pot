@@ -182,9 +182,6 @@ msgstr ""
 msgid "Show Archived"
 msgstr ""
 
-msgid "GitHub Repos"
-msgstr ""
-
 msgid "Reload"
 msgstr ""
 
@@ -363,10 +360,10 @@ msgstr ""
 msgid "Choose the folder that holds your projects, for example Projects in your home folder. Arboretum adds the folders and git repos in it to the tree. Nothing is moved or deleted.\n\nComing from another computer? Open the tree file you brought."
 msgstr ""
 
-msgid "Parent Folder"
+msgid "Main Menu"
 msgstr ""
 
-msgid "Main Menu"
+msgid "Parent Folder"
 msgstr ""
 
 msgid "Wait until the current task is finished"

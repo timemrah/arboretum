@@ -104,12 +104,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_browser(self) -> Gtk.Widget:
         view = Adw.ToolbarView()
         header = Adw.HeaderBar()
-        header.pack_start(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
-                                     action_name="win.go-up"))
         header.pack_start(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
                                      action_name="win.new-folder"))
-        self.pathbar = Gtk.Box(spacing=0)
-        header.set_title_widget(self.pathbar)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
                                        primary=True, tooltip_text=_("Main Menu")))
         self.repos_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
@@ -121,6 +117,20 @@ class MainWindow(Adw.ApplicationWindow):
         self.spinner = Adw.Spinner(visible=False)
         header.pack_end(self.spinner)
         view.add_top_bar(header)
+
+        # Address row: the maintainer missed the path when it sat in the header
+        # looking like a window title, so it gets a row of its own that stays
+        # put while the list scrolls.
+        self.address = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
+        self.address_scroll = Gtk.ScrolledWindow(
+            child=self.address, hexpand=True, propagate_natural_height=True,
+            hscrollbar_policy=Gtk.PolicyType.EXTERNAL, vscrollbar_policy=Gtk.PolicyType.NEVER)
+        frame = Gtk.Box(spacing=4, css_classes=["addressbar"])
+        frame.append(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
+                                action_name="win.go-up", css_classes=["flat"]))
+        frame.append(self.address_scroll)
+        view.add_top_bar(Adw.Clamp(maximum_size=980, child=frame, margin_start=12, margin_end=12,
+                                   margin_top=6))
 
         # Folder bar: where we are, its sync level, and what can be done here.
         self.bar = Gtk.Box(spacing=6, margin_bottom=12)
@@ -299,20 +309,36 @@ class MainWindow(Adw.ApplicationWindow):
             .format(n=len(res[0].added))))
 
     def _update_pathbar(self) -> None:
-        while (child := self.pathbar.get_first_child()) is not None:
-            self.pathbar.remove(child)
+        while (child := self.address.get_first_child()) is not None:
+            self.address.remove(child)
         parts = self.cwd.split("/") if self.cwd else []
         crumbs = [("", Path(self.ws.root).name)] + [("/".join(parts[:i + 1]), p) for i, p in enumerate(parts)]
         for i, (rel, name) in enumerate(crumbs):
             if i:
-                self.pathbar.append(Gtk.Label(label="›", css_classes=["dim-label"]))
-            last = i == len(crumbs) - 1
-            b = Gtk.Button(label=name, css_classes=["flat"] + (["heading"] if last else []),
-                           action_name="win.go", action_target=GLib.Variant.new_string(rel))
-            if i == 0:
-                b.set_child(Adw.ButtonContent(icon_name="user-home-symbolic", label=name))
-            self.pathbar.append(b)
+                self.address.append(Gtk.Image(icon_name="go-next-symbolic", css_classes=["crumb-sep"]))
+            icon = ("user-home-symbolic" if i == 0
+                    else "folder-remote-symbolic" if rel in self.ws.tree.entries else None)
+            # Not Adw.ButtonContent: outside a button it trips a GTK critical.
+            content = Gtk.Box(spacing=6)
+            if icon:
+                content.append(Gtk.Image(icon_name=icon))
+            content.append(Gtk.Label(label=name))
+            if i == len(crumbs) - 1:
+                # Where we are: plain text, not a button, so it reads as "here".
+                content.add_css_class("crumb-here")
+                self.address.append(content)
+            else:
+                self.address.append(Gtk.Button(child=content, css_classes=["flat"], action_name="win.go",
+                                               action_target=GLib.Variant.new_string(rel),
+                                               tooltip_text=rel or self.ws.root))
         self._enable("go-up", bool(self.cwd))
+        # A deep path scrolls; keep the end, where we are, in view.
+        GLib.idle_add(self._address_to_end)
+
+    def _address_to_end(self) -> bool:
+        adj = self.address_scroll.get_hadjustment()
+        adj.set_value(adj.get_upper() - adj.get_page_size())
+        return False
 
     def _update_bar(self, has_items: bool) -> None:
         ws, cwd = self.ws, self.cwd
