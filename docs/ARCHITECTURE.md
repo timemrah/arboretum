@@ -30,7 +30,7 @@ synced folder (D27), later through a hosted account (D28).
 | 5 | auth | per remote host: token from libsecret (a login made in Arboretum) or from `gh` (D32); handed to git only through the child's environment (D40) |
 | 6 | sources | list the user's repos for the repos panel: GitHub REST (D36), SSH servers (D38) |
 | 7 | CLI `arboretum` | init, scan, status, tree, mkdir, place, mv, rm, relocate, level, export, import, get, sync, login, logout, whoami, repos. Claude verifies through it; a background job can run it |
-| 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
+| 8 | GTK4/Adw app (`arboretum/gui`) | first run: pick root, choose folders (D41). Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import, export, GitHub login. See "GTK app" |
 | 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
 
 The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
@@ -228,6 +228,33 @@ normalized remote is a move.
 - SSH remotes (D38): the user's `~/.ssh/config` and agent; the app never
   prompts for a passphrase; failure is reported.
 
+## GTK app (M3)
+
+| Module | Holds |
+|---|---|
+| `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
+| `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
+| `gui/window` | main window: welcome page, list over the current folder with a folder bar (level, Get All, Sync Now), row menus and right-click, path bar, tasks, import/export, auto sync |
+| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the current folder; auto Getir when the folder's level is L1+ (D23) |
+| `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
+| `gui/labels` | every user-facing word for core values, translated in one place |
+| `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |
+
+- Workspace calls that touch disk or network run in a worker thread, one at a
+  time (`run_task`); the UI thread only lists folders and draws.
+- Double-click enters a folder or opens a file with the default app; single
+  click selects. Rows of downloaded repos get their git status after the
+  listing, off the UI thread.
+- While the app is open, entries with an automatic trigger and level > L0 are
+  synced at start and every `sync_interval_minutes` (D33); the systemd timer
+  for a closed app is M5.
+- Translations: `po/tr.po`, compiled by `tools/i18n.py` (no gettext tools
+  needed); `tools/i18n.py check` fails on any untranslated GUI string.
+- Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
+  `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
+  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
+  `gtk4-broadwayd` so nothing opens on the user's screen.
+
 ## Packaging (D17)
 
 - `.deb`, `Architecture: all`, built by a script with `dpkg-deb --build` from a
@@ -246,7 +273,7 @@ normalized remote is a move.
 | M0 | repo + docs | done |
 | M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | done |
 | M2 | GitHub login, repo list for the panel (D36), Getir of private repos | done (CLI; login screen comes with M3) |
-| M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
+| M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | first slice done; waiting for the maintainer's hands-on check |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
 | M6 | "yerleşmemiş" and "yeni" marks in the repos panel (D36) | — |

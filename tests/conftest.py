@@ -3,12 +3,17 @@ their real Arboretum config: everything lives under tmp_path."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from arboretum import auth, github
+
+# GUI strings stay in English in tests, whatever the machine's locale; set
+# before any test module imports arboretum.gui.i18n.
+os.environ["ARBORETUM_LOCALEDIR"] = os.devnull
 
 
 def git(*args: str, cwd: Path | None = None) -> str:

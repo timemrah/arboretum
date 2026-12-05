@@ -1,0 +1,755 @@
+"""Main window: a file manager over the root (D21, D22) with the repos panel
+(D23) and per-folder sync actions (D24)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import traceback
+from pathlib import Path
+
+import gi
+
+gi.require_version("Graphene", "1.0")
+from gi.repository import Adw, Gio, GLib, GObject, Graphene, Gtk  # noqa: E402
+
+from arboretum import browse, disk, engine, gitops, paths  # noqa: E402
+from arboretum.browse import Item, Kind  # noqa: E402
+from arboretum.disk import DiskState  # noqa: E402
+from arboretum.gui import dialogs, labels  # noqa: E402
+from arboretum.gui.i18n import _, ngettext  # noqa: E402
+from arboretum.gui.repos import ReposPanel  # noqa: E402
+from arboretum.levels import MANUAL, Level  # noqa: E402
+from arboretum.trash import TrashError  # noqa: E402
+from arboretum.tree import Tree  # noqa: E402
+from arboretum.workspace import NeedsConfirmation, OpError, Workspace, check_root  # noqa: E402
+
+CONFIRM_GET_ABOVE = 5
+
+
+class MainWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application):
+        super().__init__(application=app, title="Arboretum", default_width=1100, default_height=740)
+        self.ws = Workspace.load()
+        self.cwd = ""
+        self.busy = False
+        self.items: dict[str, Item] = {}
+        self.rows: dict[str, Adw.ActionRow] = {}
+        self._token = 0
+        self._timer = 0
+        self._build()
+        self._actions(app)
+        if self.ws.cfg.root:
+            self.show_browser()
+        else:
+            self.stack.set_visible_child_name("welcome")
+        self._debug_hooks()
+
+    # ---- layout --------------------------------------------------------
+
+    def _build(self) -> None:
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.toasts.set_child(self.stack)
+        self.stack.add_named(self._build_welcome(), "welcome")
+        self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False,
+                                          min_sidebar_width=320, max_sidebar_width=420,
+                                          sidebar_width_fraction=0.33)
+        self.repos = ReposPanel(self)
+        self.split.set_sidebar(self.repos.view)
+        self.split.set_content(self._build_browser())
+        self.split.connect("notify::show-sidebar", self._sidebar_toggled)
+        self.stack.add_named(self.split, "main")
+
+    def _main_menu(self) -> Gio.Menu:
+        menu = Gio.Menu()
+        here = Gio.Menu()
+        here.append(_("Refresh"), "win.refresh")
+        here.append(_("Open in Files"), "win.open-here")
+        menu.append_section(None, here)
+        tree = Gio.Menu()
+        tree.append(_("Import Tree File…"), "win.import")
+        tree.append(_("Export Tree File…"), "win.export")
+        tree.append(_("Log In to GitHub…"), "win.login")
+        menu.append_section(None, tree)
+        about = Gio.Menu()
+        about.append(_("About Arboretum"), "app.about")
+        menu.append_section(None, about)
+        return menu
+
+    def _build_welcome(self) -> Gtk.Widget:
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        about = Gio.Menu()
+        about.append(_("About Arboretum"), "app.about")
+        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=about))
+        view.add_top_bar(header)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        choose = Gtk.Button(label=_("Choose Projects Folder…"), css_classes=["pill", "suggested-action"])
+        choose.connect("clicked", self.on_choose_root)
+        open_file = Gtk.Button(label=_("Open a Tree File…"), css_classes=["pill"],
+                               action_name="win.import")
+        box.append(choose)
+        box.append(open_file)
+        view.set_content(Adw.StatusPage(
+            icon_name="folder-symbolic", title=_("Where are your projects?"), child=box,
+            description=_("Choose the folder that holds your projects, for example Projects in your "
+                          "home folder. Arboretum adds the folders and git repos in it to the tree. "
+                          "Nothing is moved or deleted.\n\nComing from another computer? Open the "
+                          "tree file you brought.")))
+        return view
+
+    def _build_browser(self) -> Gtk.Widget:
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        header.pack_start(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
+                                     action_name="win.go-up"))
+        header.pack_start(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
+                                     action_name="win.new-folder"))
+        self.pathbar = Gtk.Box(spacing=0)
+        header.set_title_widget(self.pathbar)
+        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
+                                       primary=True, tooltip_text=_("Main Menu")))
+        self.repos_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
+            icon_name="view-list-bullet-symbolic", label=_("Repos")),
+            tooltip_text=_("Your GitHub repos"))
+        self.repos_btn.bind_property("active", self.split, "show-sidebar",
+                                     GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        header.pack_end(self.repos_btn)
+        self.spinner = Adw.Spinner(visible=False)
+        header.pack_end(self.spinner)
+        view.add_top_bar(header)
+
+        # Folder bar: where we are, its sync level, and what can be done here.
+        self.bar = Gtk.Box(spacing=6, margin_bottom=12)
+        self.bar_label = Gtk.Label(xalign=0, hexpand=True, wrap=True, css_classes=["dim-label"])
+        self.bar.append(self.bar_label)
+        self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
+        self.sync_here_btn = Gtk.Button(label=_("Sync Now"), action_name="win.sync-here")
+        self.level_here_btn = Gtk.Button(icon_name="emblem-system-symbolic",
+                                         tooltip_text=_("Sync Settings"), action_name="win.level-here")
+        for b in (self.get_here_btn, self.sync_here_btn, self.level_here_btn):
+            self.bar.append(b)
+
+        self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
+                                activate_on_single_click=False, valign=Gtk.Align.START)
+        self.list.connect("row-activated", self.on_row_activated)
+        self.empty = Adw.StatusPage(icon_name="folder-symbolic", vexpand=True)
+        self.empty_get = Gtk.Button(label=_("Get"), halign=Gtk.Align.CENTER,
+                                    css_classes=["pill", "suggested-action"], action_name="win.get-here")
+        self.empty.set_child(self.empty_get)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(self.bar)
+        box.append(self.list)
+        box.append(self.empty)
+        clamp = Adw.Clamp(maximum_size=980, child=box, margin_top=12, margin_bottom=24,
+                          margin_start=12, margin_end=12)
+        view.set_content(Gtk.ScrolledWindow(child=clamp, vexpand=True,
+                                            hscrollbar_policy=Gtk.PolicyType.NEVER))
+        return view
+
+    # ---- actions -------------------------------------------------------
+
+    def _actions(self, app: Adw.Application) -> None:
+        with_path = {"get": self.on_get, "sync": self.on_sync, "level": self.on_level,
+                     "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
+                     "go": self.navigate}
+        for name, fn in with_path.items():
+            a = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
+            a.connect("activate", lambda _a, v, fn=fn: fn(v.get_string()))
+            self.add_action(a)
+        plain = {"go-up": self.go_up, "new-folder": self.on_new_folder,
+                 "get-here": lambda: self.on_get(self.cwd), "sync-here": lambda: self.on_sync(self.cwd),
+                 "level-here": lambda: self.on_level(self.cwd),
+                 "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
+                 "import": self.on_import, "export": self.on_export, "login": self.on_login,
+                 "rename-selected": lambda: self._on_selected(self.on_rename)}
+        for name, fn in plain.items():
+            a = Gio.SimpleAction.new(name, None)
+            a.connect("activate", lambda _a, _v, fn=fn: fn())
+            self.add_action(a)
+        for name in ("show-forks", "show-archived"):
+            a = Gio.SimpleAction.new_stateful(name, None, GLib.Variant.new_boolean(False))
+            a.connect("change-state", self._flag_changed)
+            self.add_action(a)
+        for action, accels in (("win.go-up", ["<alt>Up", "<alt>Left"]), ("win.refresh", ["F5"]),
+                               ("win.new-folder", ["<primary><shift>n"]),
+                               ("win.rename-selected", ["F2"])):
+            app.set_accels_for_action(action, accels)
+
+    def flag(self, name: str) -> bool:
+        return self.lookup_action(name).get_state().get_boolean()
+
+    def _flag_changed(self, action, value) -> None:
+        action.set_state(value)
+        self.repos.load()
+
+    def _enable(self, name: str, on: bool) -> None:
+        self.lookup_action(name).set_enabled(on)
+
+    # ---- helpers -------------------------------------------------------
+
+    def toast(self, text: str) -> None:
+        self.toasts.add_toast(Adw.Toast(title=text, timeout=4))
+
+    def alert(self, heading: str, body: str) -> None:
+        dialogs.message(self, heading, body)
+
+    def show_error(self, exc: BaseException) -> None:
+        if not isinstance(exc, (OpError, TrashError, OSError)):
+            traceback.print_exception(exc, file=sys.stderr)
+        self.alert(_("That did not work"), str(exc))
+
+    def run_task(self, fn, done=None, fail=None, quiet: bool = False) -> None:
+        """Run workspace work off the UI thread, one task at a time."""
+        if self.busy:
+            if not quiet:
+                self.toast(_("Wait until the current task is finished"))
+            return
+        self.busy = True
+        self.spinner.set_visible(True)
+
+        def work():
+            try:
+                res, exc = fn(), None
+            except Exception as e:      # reported in the UI thread
+                res, exc = None, e
+            GLib.idle_add(self._task_done, res, exc, done, fail)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _task_done(self, res, exc, done, fail) -> bool:
+        self.busy = False
+        self.spinner.set_visible(False)
+        if exc is None:
+            if done:
+                done(res)
+        elif not (fail and fail(exc)):
+            self.show_error(exc)
+        if self.ws.cfg.root:
+            self.refresh()
+            self.repos.remark()
+        return GLib.SOURCE_REMOVE
+
+    def report_results(self, results: list[engine.Result], kind: str) -> None:
+        good = [r for r in results if r.outcome == engine.OK]
+        bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
+        if bad:
+            body = "\n".join(f"{r.path}: {r.message}" for r in bad)
+            heading = ngettext("{n} repo needs attention", "{n} repos need attention",
+                               len(bad)).format(n=len(bad))
+            if any(r.message.endswith("login to the remote failed") for r in bad):
+                dialogs.confirm(self, heading, body, [("login", _("Log In…"), "suggested")],
+                                lambda _r: self.on_login())
+            else:
+                self.alert(heading, body)
+        elif good:
+            text = (ngettext("{n} repo downloaded", "{n} repos downloaded", len(good)) if kind == "get"
+                    else ngettext("{n} repo synced", "{n} repos synced", len(good)))
+            self.toast(text.format(n=len(good)))
+        else:
+            self.toast(_("Nothing to do"))
+
+    # ---- browsing ------------------------------------------------------
+
+    def show_browser(self) -> None:
+        self.stack.set_visible_child_name("main")
+        self.cwd = ""
+        self.refresh()
+        if not self._timer and not os.environ.get("ARBORETUM_SNAPSHOT"):
+            self._auto_sync()
+            self._timer = GLib.timeout_add_seconds(
+                max(1, self.ws.cfg.sync_interval_minutes) * 60, self._auto_sync)
+
+    def navigate(self, rel: str) -> None:
+        self.cwd = rel
+        self.refresh()
+
+    def go_up(self) -> None:
+        if self.cwd:
+            self.navigate(paths.parent(self.cwd))
+
+    def refresh(self) -> None:
+        try:
+            items = browse.list_folder(self.ws, self.cwd)
+        except (OpError, disk.UnsafePath, OSError) as exc:
+            if self.cwd:
+                self.cwd = paths.parent(self.cwd)
+                self.refresh()
+            else:
+                self.show_error(exc)
+            return
+        self.items = {i.path: i for i in items}
+        self.list.remove_all()
+        self.rows = {}
+        for item in items:
+            row = self._row(item)
+            self.rows[item.path] = row
+            self.list.append(row)
+        self._update_pathbar()
+        self._update_bar(bool(items))
+        self.repos.update_button()
+        self._token += 1
+        self._load_details(self._token, items)
+
+    def on_refresh(self) -> None:
+        self.run_task(self.ws.scan, lambda res: res[0].added and self.toast(
+            ngettext("{n} new repo found", "{n} new repos found", len(res[0].added))
+            .format(n=len(res[0].added))))
+
+    def _update_pathbar(self) -> None:
+        while (child := self.pathbar.get_first_child()) is not None:
+            self.pathbar.remove(child)
+        parts = self.cwd.split("/") if self.cwd else []
+        crumbs = [("", Path(self.ws.root).name)] + [("/".join(parts[:i + 1]), p) for i, p in enumerate(parts)]
+        for i, (rel, name) in enumerate(crumbs):
+            if i:
+                self.pathbar.append(Gtk.Label(label="›", css_classes=["dim-label"]))
+            last = i == len(crumbs) - 1
+            b = Gtk.Button(label=name, css_classes=["flat"] + (["heading"] if last else []),
+                           action_name="win.go", action_target=GLib.Variant.new_string(rel))
+            if i == 0:
+                b.set_child(Adw.ButtonContent(icon_name="user-home-symbolic", label=name))
+            self.pathbar.append(b)
+        self._enable("go-up", bool(self.cwd))
+
+    def _update_bar(self, has_items: bool) -> None:
+        ws, cwd = self.ws, self.cwd
+        entry = ws.tree.entries.get(cwd)
+        holder = ws.tree.entry_containing(cwd) if cwd else None
+        state = disk.probe(ws.root, entry) if entry else None
+        in_tree = cwd == "" or cwd in ws.tree.all_folders() or entry is not None
+        self.bar.set_visible(in_tree)
+        self.get_here_btn.set_visible(entry is None and in_tree)
+        self.sync_here_btn.set_visible(in_tree)
+        if in_tree:
+            eff = ws.effective(cwd)
+            own = cwd in ws.cfg.levels
+            text = _("Sync level: {level} · {trigger}").format(
+                level=labels.level_name(eff.level), trigger=labels.trigger_name(eff.trigger))
+            if not own:
+                text += " " + (_("(inherited)") if cwd else _("(default)"))
+            if entry is not None:
+                text = labels.subtitle(self.items_for(cwd)) + " — " + text
+            self.bar_label.set_label(text)
+        placeholder = state in (DiskState.PLACEHOLDER, DiskState.MISSING)
+        inside_unfetched = holder is not None and disk.probe(ws.root, holder) != DiskState.FETCHED
+        self._enable("new-folder", not inside_unfetched)
+        self.list.set_visible(has_items)
+        self.empty.set_visible(not has_items)
+        self.empty_get.set_visible(placeholder)
+        if placeholder:
+            self.empty.set_icon_name("folder-remote-symbolic")
+            self.empty.set_title(_("Not downloaded yet"))
+            self.empty.set_description(_("This repo has a place in the tree. Get downloads it now."))
+        else:
+            self.empty.set_icon_name("folder-symbolic")
+            self.empty.set_title(_("Empty folder"))
+            self.empty.set_description(
+                _("Create folders, or open Repos and place your GitHub repos here.")
+                if holder is None else "")
+
+    def items_for(self, rel: str) -> Item:
+        e = self.ws.tree.entries[rel]
+        return Item(paths.name(rel), rel, Kind.REPO, state=disk.probe(self.ws.root, e))
+
+    def _row(self, item: Item) -> Adw.ActionRow:
+        row = Adw.ActionRow(title=item.name, subtitle=labels.subtitle(item), activatable=True,
+                            use_markup=False)
+        row.add_prefix(Gtk.Image(icon_name=labels.icon(item)))
+        eff = item.level
+        if eff and (item.explicit or eff.level > Level.PLACE or eff.trigger == MANUAL):
+            text = labels.level_name(eff.level)
+            if eff.trigger == MANUAL:
+                text += " · " + labels.trigger_name(MANUAL)
+            row.add_suffix(Gtk.Label(label=text, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"]))
+        last = item.last
+        if last and last.get("outcome") in (engine.ATTENTION, engine.ERROR):
+            row.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=last.get("message")))
+        if item.kind == Kind.REPO and item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
+            row.add_suffix(Gtk.Button(label=_("Get"), valign=Gtk.Align.CENTER, action_name="win.get",
+                                      action_target=GLib.Variant.new_string(item.path)))
+        menu = self._menu(item)
+        row.add_suffix(Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu,
+                                      valign=Gtk.Align.CENTER, css_classes=["flat"],
+                                      tooltip_text=_("More")))
+        click = Gtk.GestureClick(button=3)
+        click.connect("pressed", self._context_menu, row, menu)
+        row.add_controller(click)
+        row.item = item
+        return row
+
+    def _context_menu(self, gesture, n, x, y, row, menu) -> None:
+        pop = Gtk.PopoverMenu.new_from_model(menu)
+        pop.set_parent(row)
+        pop.set_has_arrow(False)
+        rect = Gdk_rect(x, y)
+        pop.set_pointing_to(rect)
+        pop.connect("closed", lambda p: GLib.idle_add(p.unparent))
+        pop.popup()
+
+    def _menu(self, item: Item) -> Gio.Menu:
+        def add(section, label, action):
+            section.append(label, Gio.Action.print_detailed_name(action, GLib.Variant.new_string(item.path)))
+        first, second = Gio.Menu(), Gio.Menu()
+        if item.kind == Kind.REPO:
+            if item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
+                add(first, _("Get"), "win.get")
+            if item.state == DiskState.FETCHED:
+                add(first, _("Sync Now"), "win.sync")
+                add(first, _("Open in Files"), "win.open")
+            add(first, _("Sync Settings…"), "win.level")
+        elif item.kind == Kind.FOLDER:
+            add(first, _("Get All"), "win.get")
+            add(first, _("Sync Now"), "win.sync")
+            add(first, _("Sync Settings…"), "win.level")
+            add(first, _("Open in Files"), "win.open")
+        elif item.kind in (Kind.FILE, Kind.LINK):
+            add(first, _("Open"), "win.open")
+        else:
+            add(first, _("Open in Files"), "win.open")
+        if item.state != DiskState.MISSING:
+            add(second, _("Rename…"), "win.rename")
+        add(second, _("Remove…") if item.in_tree else _("Move to Trash…"), "win.remove")
+        menu = Gio.Menu()
+        menu.append_section(None, first)
+        menu.append_section(None, second)
+        return menu
+
+    def _load_details(self, token: int, items: list[Item]) -> None:
+        """git status of downloaded repos, read off the UI thread."""
+        fetched = [i.path for i in items if i.kind == Kind.REPO and i.state == DiskState.FETCHED]
+        if not fetched:
+            return
+        root = self.ws.root
+
+        def work():
+            out = {}
+            for p in fetched:
+                try:
+                    out[p] = labels.repo_detail(gitops.status(root / p))
+                except gitops.GitError:
+                    pass
+            GLib.idle_add(apply, out)
+
+        def apply(out):
+            if token == self._token:
+                for p, text in out.items():
+                    if p in self.rows:
+                        self.rows[p].set_subtitle(text)
+            return GLib.SOURCE_REMOVE
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_row_activated(self, _list, row) -> None:
+        item = row.item
+        if item.enterable:
+            self.navigate(item.path)
+        elif item.kind in (Kind.FILE, Kind.LINK):
+            self.on_open(item.path)
+
+    def _on_selected(self, fn) -> None:
+        row = self.list.get_selected_row()
+        if row is not None:
+            fn(row.item.path)
+
+    def _sidebar_toggled(self, *_a) -> None:
+        if self.split.get_show_sidebar():
+            self.repos.ensure_loaded()
+
+    # ---- operations ----------------------------------------------------
+
+    def _count(self, path: str) -> int:
+        return len(self.ws.entries(path)) if path not in self.ws.tree.entries else 1
+
+    def on_get(self, path: str) -> None:
+        n = sum(1 for e in self.ws.entries(path)
+                if disk.probe(self.ws.root, e) in (DiskState.PLACEHOLDER, DiskState.MISSING))
+        run = lambda *_a: self.run_task(lambda: self.ws.get([path]),  # noqa: E731
+                                        lambda res: self.report_results(res, "get"))
+        if n > CONFIRM_GET_ABOVE:
+            dialogs.confirm(self, ngettext("Download {n} repo?", "Download {n} repos?", n).format(n=n),
+                            _("Every repo below this folder that is not downloaded yet is cloned now."),
+                            [("go", _("Download"), "suggested")], run)
+        elif n == 0:
+            self.toast(_("Everything here is downloaded already"))
+        else:
+            run()
+
+    def on_sync(self, path: str) -> None:
+        run = lambda *_a: self.run_task(lambda: self.ws.sync([path]),  # noqa: E731
+                                        lambda res: self.report_results(res, "sync"))
+        if path in self.ws.tree.entries:
+            run()
+            return
+        n = self._count(path)
+        if n == 0:
+            self.toast(_("No repos here"))
+            return
+        dialogs.confirm(
+            self, ngettext("Sync {n} repo now?", "Sync {n} repos now?", n).format(n=n),
+            _("Missing repos are downloaded, new commits are pulled and your commits are pushed. "
+              "Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."),
+            [("go", _("Sync Now"), "suggested")], run)
+
+    def on_level(self, path: str) -> None:
+        def save(level, trigger):
+            def work():
+                self.ws.set_level(path, clear=True)
+                if level or trigger:
+                    self.ws.set_level(path, level, trigger)
+            self.run_task(work, lambda _r: self.toast(_("Sync settings saved")))
+        dialogs.level_dialog(self, self.ws, path, save)
+
+    def on_new_folder(self) -> None:
+        dialogs.ask_name(self, _("New Folder"), "", _("Create"), lambda name: self.run_task(
+            lambda: self.ws.mkdir(paths.join(self.cwd, name))))
+
+    def on_rename(self, path: str) -> None:
+        dialogs.ask_name(self, _("Rename"), paths.name(path), _("Rename"), lambda name: self.run_task(
+            lambda: self.ws.move(path, paths.join(paths.parent(path), name))))
+
+    def on_remove(self, path: str) -> None:
+        item = self.items.get(path)
+        name = paths.name(path)
+        if item is None:
+            return
+        if item.kind == Kind.REPO and item.state == DiskState.FETCHED:
+            dialogs.confirm(
+                self, _("Remove “{name}”?").format(name=name),
+                _("Only This Computer moves the folder to the trash and keeps an empty placeholder. "
+                  "Remove From Tree also takes it out of the tree on every computer. "
+                  "The repository on GitHub is never touched."),
+                [("local", _("Only This Computer"), ""), ("tree", _("Remove From Tree"), "destructive")],
+                lambda r: self._remove(path, r == "tree"))
+        elif item.kind == Kind.REPO:
+            dialogs.confirm(
+                self, _("Remove “{name}” from the tree?").format(name=name),
+                _("The empty folder goes away on every computer. The repository on GitHub is never "
+                  "touched."), [("tree", _("Remove From Tree"), "destructive")],
+                lambda _r: self._remove(path, True))
+        elif item.kind == Kind.FOLDER:
+            dialogs.confirm(
+                self, _("Remove “{name}” from the tree?").format(name=name),
+                _("The folder and every repo in it leave the tree on every computer. Downloaded repos "
+                  "and other files in it go to the trash."),
+                [("tree", _("Remove From Tree"), "destructive")], lambda _r: self._remove(path, True))
+        else:
+            dialogs.confirm(self, _("Move “{name}” to the trash?").format(name=name), "",
+                            [("trash", _("Move to Trash"), "destructive")],
+                            lambda _r: self._remove(path, False))
+
+    def _remove(self, path: str, from_tree: bool, force: bool = False) -> None:
+        def fail(exc):
+            if isinstance(exc, NeedsConfirmation):
+                dialogs.confirm(self, _("This would throw away work"), "\n".join(exc.warnings),
+                                [("force", _("Move to Trash Anyway"), "destructive")],
+                                lambda _r: self._remove(path, from_tree, True))
+                return True
+            return False
+        self.run_task(lambda: self.ws.remove(path, from_tree=from_tree, force=force), fail=fail)
+
+    def on_open(self, path: str) -> None:
+        try:
+            target = disk.safe_path(self.ws.root, path, allow_final_symlink=True) if path else self.ws.root
+        except disk.UnsafePath as exc:
+            self.show_error(exc)
+            return
+        Gtk.FileLauncher.new(Gio.File.new_for_path(str(target))).launch(self, None, None, None)
+
+    # ---- first run, import, export, login ------------------------------
+
+    def on_choose_root(self, *_a) -> None:
+        d = Gtk.FileDialog(title=_("Choose Your Projects Folder"), accept_label=_("Use This Folder"))
+        d.set_initial_folder(Gio.File.new_for_path(os.path.expanduser("~")))
+        d.select_folder(self, None, self._root_chosen)
+
+    def _root_chosen(self, d, res) -> None:
+        try:
+            root = Path(d.select_folder_finish(res).get_path())
+        except GLib.Error:
+            return
+        try:
+            check_root(root)
+        except OpError:
+            self.alert(_("Choose another folder"),
+                       _("Pick a folder for projects inside your home folder, such as Projects. "
+                         "The home folder itself and system folders cannot be used."))
+            return
+        dialogs.choose_included(self, root, lambda excluded: self.run_task(
+            lambda: self.ws.init(root, excluded), self._initialized))
+
+    def _initialized(self, _res) -> None:
+        self.show_browser()
+        n = len(self.ws.tree.entries)
+        self.toast(ngettext("{n} repo in the tree", "{n} repos in the tree", n).format(n=n))
+
+    def on_import(self) -> None:
+        d = Gtk.FileDialog(title=_("Open Tree File"))
+        f = Gtk.FileFilter()
+        f.set_name(_("Arboretum tree files"))
+        f.add_pattern("*.arboretum")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(f)
+        d.set_filters(filters)
+        d.open(self, None, self._import_chosen)
+
+    def _import_chosen(self, d, res) -> None:
+        try:
+            path = d.open_finish(res).get_path()
+        except GLib.Error:
+            return
+        self.import_file(path)
+
+    def import_file(self, path: str) -> None:
+        if self.ws.cfg.root:
+            self.run_task(lambda: self.ws.import_(Path(path)), self._imported)
+            return
+        d = Gtk.FileDialog(title=_("Choose the Projects Folder for This Computer"),
+                           accept_label=_("Use This Folder"))
+        try:
+            hint = Tree.loads(Path(path).read_text(encoding="utf-8")).root_hint
+        except Exception:
+            hint = None
+        start = Path(os.path.expanduser(hint)) if hint else None
+        if start and start.is_dir():
+            d.set_initial_folder(Gio.File.new_for_path(str(start)))
+        else:
+            d.set_initial_folder(Gio.File.new_for_path(os.path.expanduser("~")))
+        d.select_folder(self, None, lambda dd, r: self._import_root(dd, r, path))
+
+    def _import_root(self, d, res, path: str) -> None:
+        try:
+            root = Path(d.select_folder_finish(res).get_path())
+        except GLib.Error:
+            return
+        try:
+            check_root(root)
+        except OpError:
+            self.alert(_("Choose another folder"),
+                       _("Pick a folder for projects inside your home folder, such as Projects. "
+                         "The home folder itself and system folders cannot be used."))
+            return
+
+        def go(excluded):
+            def work():
+                self.ws.add_excluded(excluded)
+                return self.ws.import_(Path(path), root)
+            self.run_task(work, self._imported)
+        dialogs.choose_included(self, root, go)
+
+    def _imported(self, rep) -> None:
+        if self.stack.get_visible_child_name() != "main":
+            self.show_browser()
+        n = len(self.ws.tree.entries)
+        self.toast(ngettext("Tree imported: {n} repo", "Tree imported: {n} repos", n).format(n=n))
+        problems = [f"{c.path}: {_('kept this computer’s version')}" for c in rep.conflicts]
+        problems += rep.disk.problems
+        if problems:
+            self.alert(_("Some items need a look"), "\n".join(problems))
+        self._offer_relocations(list(rep.duplicates))
+
+    def _offer_relocations(self, pending: list[tuple[str, str]]) -> None:
+        """D31: a repo found elsewhere in the root is moved only if the user says so."""
+        if not pending:
+            return
+        src, dst = pending.pop(0)
+
+        def answer(r):
+            if r == "move":
+                self.run_task(lambda: self.ws.relocate(src, dst),
+                              lambda _x: self._offer_relocations(pending),
+                              lambda exc: self._offer_relocations(pending) or False)
+            else:
+                self._offer_relocations(pending)
+        body = _("“{src}” is the repo the tree places at “{dst}”.").format(src=src, dst=dst)
+        d = Adw.AlertDialog(heading=_("Move this repo into place?"), body=body)
+        d.add_response("leave", _("Leave It"))
+        d.add_response("move", _("Move Into Place"))
+        d.set_response_appearance("move", Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response("leave")
+        d.connect("response", lambda _d, r: answer(r))
+        d.present(self)
+
+    def on_export(self) -> None:
+        d = Gtk.FileDialog(title=_("Export Tree File"), initial_name="projects.arboretum")
+        d.save(self, None, self._export_chosen)
+
+    def _export_chosen(self, d, res) -> None:
+        try:
+            path = d.save_finish(res).get_path()
+        except GLib.Error:
+            return
+        self.run_task(lambda: self.ws.export(Path(path)),
+                      lambda out: self.toast(_("Tree saved to {path}").format(path=out)))
+
+    def on_login(self) -> None:
+        def success(user):
+            self.toast(_("Logged in to GitHub as {login}").format(login=user.login))
+            self.repos.load()
+        dialogs.LoginDialog(self.ws, success).present(self)
+
+    def _auto_sync(self) -> bool:
+        """D33/D34: entries with an automatic trigger, at start and on a timer."""
+        def done(results):
+            bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
+            if bad:
+                toast = Adw.Toast(title=ngettext("{n} repo needs attention", "{n} repos need attention",
+                                                 len(bad)).format(n=len(bad)),
+                                  button_label=_("Details"), timeout=0)
+                toast.connect("button-clicked", lambda *_a: self.report_results(bad, "sync"))
+                self.toasts.add_toast(toast)
+        if any(self.ws.effective(e.path).level > Level.PLACE for e in self.ws.entries("")):
+            self.run_task(lambda: self.ws.sync(auto=True), done, quiet=True)
+        return GLib.SOURCE_CONTINUE
+
+    # ---- debugging (screenshots for Claude's checks) -------------------
+
+    def _debug_hooks(self) -> None:
+        out = os.environ.get("ARBORETUM_SNAPSHOT")
+        if not out:
+            return
+        # Headless displays may never tick the frame clock: no animations.
+        Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
+        if os.environ.get("ARBORETUM_START") and self.ws.cfg.root:
+            self.navigate(os.environ["ARBORETUM_START"])
+        if os.environ.get("ARBORETUM_SIDEBAR"):
+            self.repos_btn.set_active(True)
+        action = os.environ.get("ARBORETUM_ACTION")
+        if action:
+            name, _sep, arg = action.partition(":")
+            def fire():
+                ok = self.activate_action(name, GLib.Variant.new_string(arg) if arg else None)
+                if not ok:
+                    print(f"debug action {name} not found", file=sys.stderr)
+                return GLib.SOURCE_REMOVE
+            GLib.timeout_add(600, fire)
+        delay = int(os.environ.get("ARBORETUM_SNAPSHOT_DELAY", "2500"))
+        GLib.timeout_add(delay, self._snapshot, out)
+
+    def _snapshot(self, out: str) -> bool:
+        # Headless broadway may not run layout for widgets added late
+        # (dialogs): allocate by hand, twice, then draw.
+        w, h = self.get_width(), self.get_height()
+        self.allocate(w, h, -1, None)
+        GLib.timeout_add(300, self._draw, out)
+        return GLib.SOURCE_REMOVE
+
+    def _draw(self, out: str) -> bool:
+        w, h = self.get_width(), self.get_height()
+        self.allocate(w, h, -1, None)
+        snap = Gtk.Snapshot()
+        Gtk.WidgetPaintable.new(self).snapshot(snap, w, h)
+        node = snap.to_node()
+        if node is not None:
+            rect = Graphene.Rect().init(0, 0, w, h)
+            self.get_renderer().render_texture(node, rect).save_to_png(out)
+        self.get_application().quit()
+        return GLib.SOURCE_REMOVE
+
+
+def Gdk_rect(x: float, y: float):
+    from gi.repository import Gdk
+    r = Gdk.Rectangle()
+    r.x, r.y, r.width, r.height = int(x), int(y), 1, 1
+    return r

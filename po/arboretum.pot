@@ -1,0 +1,494 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Arboretum contributors"
+msgstr ""
+
+msgid "Carry a folder tree of git repositories between computers. Written by Claude (Anthropic) under the maintainer's direction."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Inherit: {value}"
+msgstr ""
+
+msgid "Default: {value}"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Sync level"
+msgstr ""
+
+msgid "When"
+msgstr ""
+
+msgid "Runs only when you choose Sync Now."
+msgstr ""
+
+msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
+msgstr ""
+
+msgid "Which folders belong to the tree?"
+msgstr ""
+
+msgid "Arboretum reads the folders switched on and adds the repos in them to the tree. It never reads a folder you switch off."
+msgstr ""
+
+msgid "Enter this code on the GitHub page:"
+msgstr ""
+
+msgid "Log In to GitHub"
+msgstr ""
+
+msgid "Asking GitHub for a code…"
+msgstr ""
+
+msgid "Copy Code and Open GitHub"
+msgstr ""
+
+msgid "Runs when Arboretum starts and every {n} minutes while it is open."
+msgstr ""
+
+msgid "Sync settings for “{name}”"
+msgstr ""
+
+msgid "Waiting for your approval on GitHub…"
+msgstr ""
+
+msgid "Login failed: {reason}"
+msgstr ""
+
+msgid "Not in git; stays on this computer"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Placeholder only"
+msgstr ""
+
+msgid "Download and keep current"
+msgstr ""
+
+msgid "Sync"
+msgstr ""
+
+msgid "Sync + automatic commit"
+msgstr ""
+
+msgid "Only an empty folder marks the place. Download it with Get when you need it."
+msgstr ""
+
+msgid "Downloads the repo and pulls new commits when there are no local edits. Never pushes."
+msgstr ""
+
+msgid "Also pushes your commits. Diverged work is rebased; on a conflict nothing changes and you are told."
+msgstr ""
+
+msgid "Also commits uncommitted changes automatically before syncing."
+msgstr ""
+
+msgid "Folder missing; it is created again on the next refresh"
+msgstr ""
+
+msgid "No repos yet"
+msgstr ""
+
+msgid "Git repo, no longer in the tree"
+msgstr ""
+
+msgid "Git repo, not in the tree"
+msgstr ""
+
+msgid "detached"
+msgstr ""
+
+msgid "conflicts"
+msgstr ""
+
+msgid "no upstream"
+msgstr ""
+
+msgid "up to date"
+msgstr ""
+
+msgid "Automatic"
+msgstr ""
+
+msgid "Manual"
+msgstr ""
+
+msgid "{n} repo"
+msgid_plural "{n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Not downloaded"
+msgstr ""
+
+msgid "Folder missing"
+msgstr ""
+
+msgid "Downloaded"
+msgstr ""
+
+msgid "Holds a different repository; left alone"
+msgstr ""
+
+msgid "Holds other files; cannot download here"
+msgstr ""
+
+msgid "A file is in the way"
+msgstr ""
+
+msgid "The path goes through a link; left alone"
+msgstr ""
+
+msgid "{what} in progress"
+msgstr ""
+
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} new file"
+msgid_plural "{n} new files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} commit to push"
+msgid_plural "{n} commits to push"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} commit to pull"
+msgid_plural "{n} commits to pull"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Show Forks"
+msgstr ""
+
+msgid "Show Archived"
+msgstr ""
+
+msgid "GitHub Repos"
+msgstr ""
+
+msgid "Reload"
+msgstr ""
+
+msgid "Search repos"
+msgstr ""
+
+msgid "Log In…"
+msgstr ""
+
+msgid "Try Again"
+msgstr ""
+
+msgid "Could not load repos"
+msgstr ""
+
+msgid "Show in the tree"
+msgstr ""
+
+msgid "Not placed"
+msgstr ""
+
+msgid "Select repos to place here"
+msgstr ""
+
+msgid "Repos cannot be placed inside a repo"
+msgstr ""
+
+msgid "Filter"
+msgstr ""
+
+msgid "Not logged in"
+msgstr ""
+
+msgid "Log in to GitHub to see your repos and place them in folders."
+msgstr ""
+
+msgid "No repos"
+msgstr ""
+
+msgid "Some repos were not placed"
+msgstr ""
+
+msgid "Private"
+msgstr ""
+
+msgid "Place {n} Repo Here"
+msgid_plural "Place {n} Repos Here"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} repo placed"
+msgid_plural "{n} repos placed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Open in Files"
+msgstr ""
+
+msgid "Import Tree File…"
+msgstr ""
+
+msgid "Export Tree File…"
+msgstr ""
+
+msgid "Log In to GitHub…"
+msgstr ""
+
+msgid "About Arboretum"
+msgstr ""
+
+msgid "That did not work"
+msgstr ""
+
+msgid "Missing repos are downloaded, new commits are pulled and your commits are pushed. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgstr ""
+
+msgid "New Folder"
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Arboretum tree files"
+msgstr ""
+
+msgid "Leave It"
+msgstr ""
+
+msgid "Move Into Place"
+msgstr ""
+
+msgid "Choose Projects Folder…"
+msgstr ""
+
+msgid "Open a Tree File…"
+msgstr ""
+
+msgid "Your GitHub repos"
+msgstr ""
+
+msgid "Get All"
+msgstr ""
+
+msgid "Sync Now"
+msgstr ""
+
+msgid "Sync Settings"
+msgstr ""
+
+msgid "Get"
+msgstr ""
+
+msgid "Not downloaded yet"
+msgstr ""
+
+msgid "This repo has a place in the tree. Get downloads it now."
+msgstr ""
+
+msgid "Empty folder"
+msgstr ""
+
+msgid "Sync Settings…"
+msgstr ""
+
+msgid "Rename…"
+msgstr ""
+
+msgid "Remove…"
+msgstr ""
+
+msgid "Move to Trash…"
+msgstr ""
+
+msgid "Every repo below this folder that is not downloaded yet is cloned now."
+msgstr ""
+
+msgid "No repos here"
+msgstr ""
+
+msgid "Only This Computer moves the folder to the trash and keeps an empty placeholder. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
+msgstr ""
+
+msgid "Choose Your Projects Folder"
+msgstr ""
+
+msgid "Use This Folder"
+msgstr ""
+
+msgid "Open Tree File"
+msgstr ""
+
+msgid "Choose the Projects Folder for This Computer"
+msgstr ""
+
+msgid "Some items need a look"
+msgstr ""
+
+msgid "“{src}” is the repo the tree places at “{dst}”."
+msgstr ""
+
+msgid "Move this repo into place?"
+msgstr ""
+
+msgid "Export Tree File"
+msgstr ""
+
+msgid "Where are your projects?"
+msgstr ""
+
+msgid "Choose the folder that holds your projects, for example Projects in your home folder. Arboretum adds the folders and git repos in it to the tree. Nothing is moved or deleted.\n\nComing from another computer? Open the tree file you brought."
+msgstr ""
+
+msgid "Parent Folder"
+msgstr ""
+
+msgid "Main Menu"
+msgstr ""
+
+msgid "Wait until the current task is finished"
+msgstr ""
+
+msgid "{n} repo needs attention"
+msgid_plural "{n} repos need attention"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} repo downloaded"
+msgid_plural "{n} repos downloaded"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} repo synced"
+msgid_plural "{n} repos synced"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Nothing to do"
+msgstr ""
+
+msgid "Sync level: {level} · {trigger}"
+msgstr ""
+
+msgid "Create folders, or open Repos and place your GitHub repos here."
+msgstr ""
+
+msgid "More"
+msgstr ""
+
+msgid "Everything here is downloaded already"
+msgstr ""
+
+msgid "Sync {n} repo now?"
+msgid_plural "Sync {n} repos now?"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "The empty folder goes away on every computer. The repository on GitHub is never touched."
+msgstr ""
+
+msgid "This would throw away work"
+msgstr ""
+
+msgid "Choose another folder"
+msgstr ""
+
+msgid "Pick a folder for projects inside your home folder, such as Projects. The home folder itself and system folders cannot be used."
+msgstr ""
+
+msgid "{n} repo in the tree"
+msgid_plural "{n} repos in the tree"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Tree imported: {n} repo"
+msgid_plural "Tree imported: {n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "kept this computer’s version"
+msgstr ""
+
+msgid "Repos"
+msgstr ""
+
+msgid "(inherited)"
+msgstr ""
+
+msgid "(default)"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Download {n} repo?"
+msgid_plural "Download {n} repos?"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Download"
+msgstr ""
+
+msgid "Sync settings saved"
+msgstr ""
+
+msgid "Remove “{name}”?"
+msgstr ""
+
+msgid "Only This Computer"
+msgstr ""
+
+msgid "Remove From Tree"
+msgstr ""
+
+msgid "The folder and every repo in it leave the tree on every computer. Downloaded repos and other files in it go to the trash."
+msgstr ""
+
+msgid "Logged in to GitHub as {login}"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Remove “{name}” from the tree?"
+msgstr ""
+
+msgid "Move to Trash Anyway"
+msgstr ""
+
+msgid "Tree saved to {path}"
+msgstr ""
+
+msgid "{n} new repo found"
+msgid_plural "{n} new repos found"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Move “{name}” to the trash?"
+msgstr ""
+
+msgid "Move to Trash"
+msgstr ""

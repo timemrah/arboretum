@@ -42,7 +42,21 @@ after the first release.
   flow verified up to "authorization_pending" with the real client id; a
   full approval by the maintainer is still to do (fits the M3 login screen).
 
+- M3 first slice (2026-12-05): `browse` plus `arboretum/gui` (welcome,
+  first-run folder choice D41, file manager list, folder bar, row menus,
+  repos panel with placing, sync settings, get/sync, rename, remove with
+  D35 dialogs, import with relocation prompts, export, device-flow login,
+  auto sync while open). Turkish translation complete. Checked with
+  screenshots under broadway and a scripted smoke run (init with exclusion,
+  place, get, rename, refused remove with uncommitted work). Icon drawn
+  (D37). A local launcher for the maintainer is installed (see local.md).
+
 ## Known gaps (carry into later milestones)
+- GUI shows core messages (OpError, engine results, risk warnings) in
+  English; translate them where the GUI displays them.
+- File manager: list view only (no grid), no copy, no drag and drop, no
+  multi-select; folder exclusion editable only at first run; no PAT paste in
+  the GUI (CLI has `login --with-token`); no settings window (interval).
 - Folder-level sync settings are not re-keyed when an import renames a folder
   (entry-level ones are). Dangling keys are harmless but may be inherited if
   a folder of the same name reappears.
@@ -53,7 +67,7 @@ after the first release.
   cached list of repos already seen.
 
 ## Next
-1. M3: GTK4/Adw app on top of `workspace`: first-run root choice, file
-   manager, repos panel (`Workspace.repos`), login screen (device flow:
-   show the code, open the browser, poll in a thread with `cancelled`),
-   levels and actions, import wizard, export.
+1. The maintainer tries the app (local launcher) and the device-flow login;
+   fix what they find. Pending answer: D41 (a) or (b).
+2. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
+   launcher when the package is installed).

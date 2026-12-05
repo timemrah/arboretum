@@ -83,7 +83,16 @@ Names: app "Arboretum", binary `arboretum`, Debian package `arboretum`, app id
 .venv/bin/pytest                  # full suite, ~2 s, no network, isolated git config
 .venv/bin/ruff check .            # must be clean before committing
 .venv/bin/python -m arboretum --help
+python3 tools/i18n.py extract     # after changing GUI strings; then translate po/tr.po
+python3 tools/i18n.py check       # must pass before committing GUI strings
+python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkish from the repo
 ```
+
+Looking at the GUI without touching the user's screen: start
+`gtk4-broadwayd :7` in the background once, then run
+`GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 XDG_CONFIG_HOME=<scratch>/config
+XDG_STATE_HOME=<scratch>/state ARBORETUM_SNAPSHOT=<png> .venv/bin/python -m
+arboretum.gui` and read the PNG (variables in ARCHITECTURE "GTK app").
 
 Dogfooding the CLI: always with throwaway XDG dirs, so the maintainer's real
 config is never touched before the app is installed:
@@ -102,12 +111,14 @@ off-limits folders from local.md passed as `--exclude`.
 | `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`) |
 | `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |
 | `scanner` | read an existing tree, adopt into the tree |
+| `browse` | one folder's items for the file manager (disk merged with tree) |
 | `engine` | clone (Getir) and sync loop per repo, parallel runner |
 | `workspace` | everything the CLI and GUI do; the GUI must call this, not lower layers |
 | `config` | XDG paths, Config/State, atomic JSON writes |
 | `treestore` | TreeStore protocol, FileStore |
 | `trash` | Gio trash; raises instead of deleting |
-| `cli` | argparse front end; exit 0 ok, 1 error, 3 needs attention |
+| `cli` | argparse front end; exit 0 ok, 1 error, 3 needs attention; no args opens the GUI (D42) |
+| `gui/*` | GTK app; only shows `workspace`; see ARCHITECTURE "GTK app" |
 
 ## Conventions
 

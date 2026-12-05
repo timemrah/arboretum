@@ -358,6 +358,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    # No arguments, or just a tree file (double-click): the app window.
+    if not argv or (len(argv) == 1 and argv[0].endswith(".arboretum") and not argv[0].startswith("-")):
+        from arboretum.gui.app import main as gui_main
+        return gui_main(argv)
     args = build_parser().parse_args(argv)
     try:
         ws = Workspace.load()

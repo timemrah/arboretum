@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Arboretum
+Comment=Carry a folder tree of git repositories between computers
+Comment[tr]=Git repolarından oluşan klasör ağacınızı bilgisayarlar arasında taşıyın
+Exec=arboretum %f
+Icon=io.github.timemrah.Arboretum
+Terminal=false
+Categories=Development;RevisionControl;GTK;
+Keywords=git;repository;tree;sync;
+StartupNotify=true

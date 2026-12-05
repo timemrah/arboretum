@@ -225,3 +225,15 @@ Login is the user's ssh key and agent; the app never asks for a password.
 - A login made in Arboretum (keyring) wins over `gh`: the user chose it in
   this app. Without any token git runs with the user's own helpers and ssh
   setup, exactly as in their terminal.
+
+## D41 — First run asks which folders belong to the tree (Claude, 2026-12-05, M3)
+After the user picks the root (first run or first import), the app lists the
+root's top-level folders with switches, all on. Folders switched off go to
+the machine's `exclude` list and are never read, scanned or listed. Reason:
+a root often holds a folder that must not travel in a tree file (secrets,
+client work). The maintainer was asked (a: this step, b: take everything,
+exclude later) and was away; Claude chose (a). Stands until they decide.
+
+## D42 — `arboretum` without arguments opens the window (Claude, 2026-12-05, M3)
+Same binary for both: no arguments, or a single `.arboretum` file (double
+click), starts the GTK app; any subcommand runs the CLI.

@@ -1,0 +1,497 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: tr\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Arboretum contributors"
+msgstr "Arboretum katkıcıları"
+
+msgid "Carry a folder tree of git repositories between computers. Written by Claude (Anthropic) under the maintainer's direction."
+msgstr "Git repolarından oluşan klasör ağacınızı bilgisayarlar arasında taşıyın. Kodu, proje sahibinin yönlendirmesiyle Claude (Anthropic) yazıyor."
+
+msgid "Cancel"
+msgstr "Vazgeç"
+
+msgid "OK"
+msgstr "Tamam"
+
+msgid "Inherit: {value}"
+msgstr "Üstten al: {value}"
+
+msgid "Default: {value}"
+msgstr "Varsayılan: {value}"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "Continue"
+msgstr "Devam"
+
+msgid "Sync level"
+msgstr "Senkron düzeyi"
+
+msgid "When"
+msgstr "Ne zaman"
+
+msgid "Runs only when you choose Sync Now."
+msgstr "Yalnız “Şimdi senkronla” dediğinizde çalışır."
+
+msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
+msgstr "Bu öğeye ve içinde kendi ayarı olmayan her şeye uygulanır. Yalnız bu bilgisayarı etkiler."
+
+msgid "Which folders belong to the tree?"
+msgstr "Hangi klasörler ağaca dahil?"
+
+msgid "Arboretum reads the folders switched on and adds the repos in them to the tree. It never reads a folder you switch off."
+msgstr "Arboretum açık olan klasörleri okur ve içlerindeki repoları ağaca ekler. Kapattığınız klasörün içine hiç bakmaz."
+
+msgid "Enter this code on the GitHub page:"
+msgstr "Bu kodu GitHub sayfasına girin:"
+
+msgid "Log In to GitHub"
+msgstr "GitHub'a giriş"
+
+msgid "Asking GitHub for a code…"
+msgstr "GitHub'dan kod isteniyor…"
+
+msgid "Copy Code and Open GitHub"
+msgstr "Kodu kopyala ve GitHub'ı aç"
+
+msgid "Runs when Arboretum starts and every {n} minutes while it is open."
+msgstr "Arboretum açılırken ve açık olduğu sürece {n} dakikada bir çalışır."
+
+msgid "Sync settings for “{name}”"
+msgstr "“{name}” için senkron ayarı"
+
+msgid "Waiting for your approval on GitHub…"
+msgstr "GitHub'da onayınız bekleniyor…"
+
+msgid "Login failed: {reason}"
+msgstr "Giriş olmadı: {reason}"
+
+msgid "Not in git; stays on this computer"
+msgstr "Git'te değil; bu bilgisayarda kalır"
+
+msgid "Link"
+msgstr "Kısayol"
+
+msgid "Placeholder only"
+msgstr "Yer tut"
+
+msgid "Download and keep current"
+msgstr "İndir ve güncel tut"
+
+msgid "Sync"
+msgstr "Senkron"
+
+msgid "Sync + automatic commit"
+msgstr "Senkron + otomatik commit"
+
+msgid "Only an empty folder marks the place. Download it with Get when you need it."
+msgstr "Yalnız boş bir klasör yerini tutar. Gerektiğinde “Getir” ile indirirsiniz."
+
+msgid "Downloads the repo and pulls new commits when there are no local edits. Never pushes."
+msgstr "Repoyu indirir; yerelde değişiklik yoksa yeni commit'leri çeker. Asla push etmez."
+
+msgid "Also pushes your commits. Diverged work is rebased; on a conflict nothing changes and you are told."
+msgstr "Ayrıca commit'lerinizi push eder. Ayrışan iş rebase edilir; çakışma olursa hiçbir şey değişmez ve size haber verilir."
+
+msgid "Also commits uncommitted changes automatically before syncing."
+msgstr "Ayrıca senkrondan önce kaydedilmemiş değişiklikleri otomatik commit eder."
+
+msgid "Folder missing; it is created again on the next refresh"
+msgstr "Klasör yok; bir sonraki yenilemede yeniden oluşturulur"
+
+msgid "No repos yet"
+msgstr "Henüz repo yok"
+
+msgid "Git repo, no longer in the tree"
+msgstr "Git reposu, artık ağaçta değil"
+
+msgid "Git repo, not in the tree"
+msgstr "Git reposu, ağaçta değil"
+
+msgid "detached"
+msgstr "dalda değil"
+
+msgid "conflicts"
+msgstr "çakışma var"
+
+msgid "no upstream"
+msgstr "uzak dal yok"
+
+msgid "up to date"
+msgstr "güncel"
+
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgid "Manual"
+msgstr "Elle"
+
+msgid "{n} repo"
+msgid_plural "{n} repos"
+msgstr[0] "{n} repo"
+msgstr[1] "{n} repo"
+
+msgid "Not downloaded"
+msgstr "İndirilmedi"
+
+msgid "Folder missing"
+msgstr "Klasör yok"
+
+msgid "Downloaded"
+msgstr "İndirildi"
+
+msgid "Holds a different repository; left alone"
+msgstr "Başka bir repo var; dokunulmadı"
+
+msgid "Holds other files; cannot download here"
+msgstr "Başka dosyalar var; buraya indirilemez"
+
+msgid "A file is in the way"
+msgstr "Yerinde bir dosya var"
+
+msgid "The path goes through a link; left alone"
+msgstr "Yol bir kısayoldan geçiyor; dokunulmadı"
+
+msgid "{what} in progress"
+msgstr "{what} yarım kalmış"
+
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] "{n} değişiklik"
+msgstr[1] "{n} değişiklik"
+
+msgid "{n} new file"
+msgid_plural "{n} new files"
+msgstr[0] "{n} yeni dosya"
+msgstr[1] "{n} yeni dosya"
+
+msgid "{n} commit to push"
+msgid_plural "{n} commits to push"
+msgstr[0] "push edilecek {n} commit"
+msgstr[1] "push edilecek {n} commit"
+
+msgid "{n} commit to pull"
+msgid_plural "{n} commits to pull"
+msgstr[0] "çekilecek {n} commit"
+msgstr[1] "çekilecek {n} commit"
+
+msgid "Show Forks"
+msgstr "Fork'ları göster"
+
+msgid "Show Archived"
+msgstr "Arşivlenenleri göster"
+
+msgid "GitHub Repos"
+msgstr "GitHub repoları"
+
+msgid "Reload"
+msgstr "Yeniden yükle"
+
+msgid "Search repos"
+msgstr "Repo ara"
+
+msgid "Log In…"
+msgstr "Giriş yap…"
+
+msgid "Try Again"
+msgstr "Tekrar dene"
+
+msgid "Could not load repos"
+msgstr "Repolar yüklenemedi"
+
+msgid "Show in the tree"
+msgstr "Ağaçta göster"
+
+msgid "Not placed"
+msgstr "Yerleşmemiş"
+
+msgid "Select repos to place here"
+msgstr "Buraya yerleştirmek için repo seçin"
+
+msgid "Repos cannot be placed inside a repo"
+msgstr "Repo, başka bir reponun içine yerleştirilemez"
+
+msgid "Filter"
+msgstr "Süzgeç"
+
+msgid "Not logged in"
+msgstr "Giriş yapılmadı"
+
+msgid "Log in to GitHub to see your repos and place them in folders."
+msgstr "Repolarınızı görmek ve klasörlere yerleştirmek için GitHub'a giriş yapın."
+
+msgid "No repos"
+msgstr "Repo yok"
+
+msgid "Some repos were not placed"
+msgstr "Bazı repolar yerleştirilemedi"
+
+msgid "Private"
+msgstr "Gizli"
+
+msgid "Place {n} Repo Here"
+msgid_plural "Place {n} Repos Here"
+msgstr[0] "{n} repoyu buraya yerleştir"
+msgstr[1] "{n} repoyu buraya yerleştir"
+
+msgid "{n} repo placed"
+msgid_plural "{n} repos placed"
+msgstr[0] "{n} repo yerleştirildi"
+msgstr[1] "{n} repo yerleştirildi"
+
+msgid "Refresh"
+msgstr "Yenile"
+
+msgid "Open in Files"
+msgstr "Dosyalar'da aç"
+
+msgid "Import Tree File…"
+msgstr "Ağaç dosyasını içe aktar…"
+
+msgid "Export Tree File…"
+msgstr "Ağaç dosyasını dışa aktar…"
+
+msgid "Log In to GitHub…"
+msgstr "GitHub'a giriş yap…"
+
+msgid "About Arboretum"
+msgstr "Arboretum hakkında"
+
+msgid "That did not work"
+msgstr "Bu işlem yapılamadı"
+
+msgid "Missing repos are downloaded, new commits are pulled and your commits are pushed. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgstr "Eksik repolar indirilir, yeni commit'ler çekilir, sizin commit'leriniz push edilir. Hiçbir zaman zorla push yapılmaz; çakışma olan yerde hiçbir şey değişmez ve size haber verilir."
+
+msgid "New Folder"
+msgstr "Yeni klasör"
+
+msgid "Create"
+msgstr "Oluştur"
+
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgid "Arboretum tree files"
+msgstr "Arboretum ağaç dosyaları"
+
+msgid "Leave It"
+msgstr "Olduğu yerde kalsın"
+
+msgid "Move Into Place"
+msgstr "Yerine taşı"
+
+msgid "Choose Projects Folder…"
+msgstr "Projeler klasörünü seç…"
+
+msgid "Open a Tree File…"
+msgstr "Ağaç dosyası aç…"
+
+msgid "Your GitHub repos"
+msgstr "GitHub repolarınız"
+
+msgid "Get All"
+msgstr "Hepsini indir"
+
+msgid "Sync Now"
+msgstr "Şimdi senkronla"
+
+msgid "Sync Settings"
+msgstr "Senkron ayarı"
+
+msgid "Get"
+msgstr "Getir"
+
+msgid "Not downloaded yet"
+msgstr "Henüz indirilmedi"
+
+msgid "This repo has a place in the tree. Get downloads it now."
+msgstr "Bu reponun ağaçta yeri var. “Getir” şimdi indirir."
+
+msgid "Empty folder"
+msgstr "Boş klasör"
+
+msgid "Sync Settings…"
+msgstr "Senkron ayarı…"
+
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
+
+msgid "Remove…"
+msgstr "Kaldır…"
+
+msgid "Move to Trash…"
+msgstr "Çöpe taşı…"
+
+msgid "Every repo below this folder that is not downloaded yet is cloned now."
+msgstr "Bu klasörün altında henüz indirilmemiş her repo şimdi indirilir."
+
+msgid "No repos here"
+msgstr "Burada repo yok"
+
+msgid "Only This Computer moves the folder to the trash and keeps an empty placeholder. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
+msgstr "“Yalnız bu bilgisayardan” klasörü çöpe taşır, yerine boş bir yer tutucu bırakır. “Ağaçtan çıkar” ayrıca onu bütün bilgisayarlarda ağaçtan çıkarır. GitHub'daki repoya hiç dokunulmaz."
+
+msgid "Choose Your Projects Folder"
+msgstr "Projeler klasörünüzü seçin"
+
+msgid "Use This Folder"
+msgstr "Bu klasörü kullan"
+
+msgid "Open Tree File"
+msgstr "Ağaç dosyası aç"
+
+msgid "Choose the Projects Folder for This Computer"
+msgstr "Bu bilgisayarın projeler klasörünü seçin"
+
+msgid "Some items need a look"
+msgstr "Bazı öğelere bakmak gerek"
+
+msgid "“{src}” is the repo the tree places at “{dst}”."
+msgstr "“{src}”, ağacın “{dst}” konumuna yerleştirdiği repo."
+
+msgid "Move this repo into place?"
+msgstr "Bu repo yerine taşınsın mı?"
+
+msgid "Export Tree File"
+msgstr "Ağaç dosyasını dışa aktar"
+
+msgid "Where are your projects?"
+msgstr "Projeleriniz nerede?"
+
+msgid "Choose the folder that holds your projects, for example Projects in your home folder. Arboretum adds the folders and git repos in it to the tree. Nothing is moved or deleted.\n\nComing from another computer? Open the tree file you brought."
+msgstr "Projelerinizin durduğu klasörü seçin, örneğin ev klasörünüzdeki PROJECTS. Arboretum içindeki klasörleri ve git repolarını ağaca ekler. Hiçbir şey taşınmaz ya da silinmez.\n\nBaşka bir bilgisayardan mı geliyorsunuz? Getirdiğiniz ağaç dosyasını açın."
+
+msgid "Parent Folder"
+msgstr "Üst klasör"
+
+msgid "Main Menu"
+msgstr "Ana menü"
+
+msgid "Wait until the current task is finished"
+msgstr "Süren iş bitene kadar bekleyin"
+
+msgid "{n} repo needs attention"
+msgid_plural "{n} repos need attention"
+msgstr[0] "{n} repo ilgi bekliyor"
+msgstr[1] "{n} repo ilgi bekliyor"
+
+msgid "{n} repo downloaded"
+msgid_plural "{n} repos downloaded"
+msgstr[0] "{n} repo indirildi"
+msgstr[1] "{n} repo indirildi"
+
+msgid "{n} repo synced"
+msgid_plural "{n} repos synced"
+msgstr[0] "{n} repo senkronlandı"
+msgstr[1] "{n} repo senkronlandı"
+
+msgid "Nothing to do"
+msgstr "Yapılacak bir şey yok"
+
+msgid "Sync level: {level} · {trigger}"
+msgstr "Senkron düzeyi: {level} · {trigger}"
+
+msgid "Create folders, or open Repos and place your GitHub repos here."
+msgstr "Klasör oluşturun ya da “Repolar”ı açıp GitHub repolarınızı buraya yerleştirin."
+
+msgid "More"
+msgstr "Diğer"
+
+msgid "Everything here is downloaded already"
+msgstr "Buradaki her şey zaten indirilmiş"
+
+msgid "Sync {n} repo now?"
+msgid_plural "Sync {n} repos now?"
+msgstr[0] "{n} repo şimdi senkronlansın mı?"
+msgstr[1] "{n} repo şimdi senkronlansın mı?"
+
+msgid "The empty folder goes away on every computer. The repository on GitHub is never touched."
+msgstr "Boş klasör bütün bilgisayarlardan kalkar. GitHub'daki repoya hiç dokunulmaz."
+
+msgid "This would throw away work"
+msgstr "Bu, yapılmış işi kaybettirir"
+
+msgid "Choose another folder"
+msgstr "Başka bir klasör seçin"
+
+msgid "Pick a folder for projects inside your home folder, such as Projects. The home folder itself and system folders cannot be used."
+msgstr "Ev klasörünüzün içinde projeler için bir klasör seçin, örneğin PROJECTS. Ev klasörünün kendisi ve sistem klasörleri kullanılamaz."
+
+msgid "{n} repo in the tree"
+msgid_plural "{n} repos in the tree"
+msgstr[0] "Ağaçta {n} repo var"
+msgstr[1] "Ağaçta {n} repo var"
+
+msgid "Tree imported: {n} repo"
+msgid_plural "Tree imported: {n} repos"
+msgstr[0] "Ağaç içe aktarıldı: {n} repo"
+msgstr[1] "Ağaç içe aktarıldı: {n} repo"
+
+msgid "kept this computer’s version"
+msgstr "bu bilgisayardaki hali korundu"
+
+msgid "Repos"
+msgstr "Repolar"
+
+msgid "(inherited)"
+msgstr "(üstten)"
+
+msgid "(default)"
+msgstr "(varsayılan)"
+
+msgid "Open"
+msgstr "Aç"
+
+msgid "Download {n} repo?"
+msgid_plural "Download {n} repos?"
+msgstr[0] "{n} repo indirilsin mi?"
+msgstr[1] "{n} repo indirilsin mi?"
+
+msgid "Download"
+msgstr "İndir"
+
+msgid "Sync settings saved"
+msgstr "Senkron ayarı kaydedildi"
+
+msgid "Remove “{name}”?"
+msgstr "“{name}” kaldırılsın mı?"
+
+msgid "Only This Computer"
+msgstr "Yalnız bu bilgisayardan"
+
+msgid "Remove From Tree"
+msgstr "Ağaçtan çıkar"
+
+msgid "The folder and every repo in it leave the tree on every computer. Downloaded repos and other files in it go to the trash."
+msgstr "Klasör ve içindeki her repo bütün bilgisayarlarda ağaçtan çıkar. İndirilmiş repolar ve içindeki diğer dosyalar çöpe gider."
+
+msgid "Logged in to GitHub as {login}"
+msgstr "GitHub'a {login} olarak giriş yapıldı"
+
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgid "Remove “{name}” from the tree?"
+msgstr "“{name}” ağaçtan çıkarılsın mı?"
+
+msgid "Move to Trash Anyway"
+msgstr "Yine de çöpe taşı"
+
+msgid "Tree saved to {path}"
+msgstr "Ağaç kaydedildi: {path}"
+
+msgid "{n} new repo found"
+msgid_plural "{n} new repos found"
+msgstr[0] "{n} yeni repo bulundu"
+msgstr[1] "{n} yeni repo bulundu"
+
+msgid "Move “{name}” to the trash?"
+msgstr "“{name}” çöpe taşınsın mı?"
+
+msgid "Move to Trash"
+msgstr "Çöpe taşı"

@@ -157,15 +157,22 @@ class Workspace:
 
     # ---- setting up ----------------------------------------------------
 
+    def add_excluded(self, exclude: list[str]) -> None:
+        """Root-relative folders this machine never reads (off-limits)."""
+        for x in exclude:
+            try:
+                x = paths.check(x.strip("/"))
+            except paths.PathError as exc:
+                raise OpError(str(exc)) from exc
+            if x not in self.cfg.exclude:
+                self.cfg.exclude.append(x)
+
     def init(self, root: Path, exclude: list[str] = ()
              ) -> tuple[scanner.Adoption, scanner.ScanResult, DiskReport]:
         root = check_root(root)
         if self.cfg.root and Path(self.cfg.root) != root:
             raise OpError(f"this machine already uses {self.cfg.root} as its root")
-        for x in exclude:
-            x = paths.check(x.strip("/"))
-            if x not in self.cfg.exclude:
-                self.cfg.exclude.append(x)
+        self.add_excluded(list(exclude))
         self.cfg.root = str(root)
         root.mkdir(parents=True, exist_ok=True)
         adoption, result = self._scan_into_tree()
@@ -191,8 +198,18 @@ class Workspace:
     # ---- editing the tree (this machine's user acts) ------------------
 
     def mkdir(self, path: str) -> None:
+        """A tree folder; inside a fetched repo a plain folder of that repo."""
         path = self.tree_path(path)
         self._check_allowed(path)
+        holder = self.tree.entry_containing(path)
+        if holder is not None:
+            if holder.path == path or disk.probe(self.root, holder) != DiskState.FETCHED:
+                raise OpError(f"{path}: cannot create a folder here before {holder.path} is fetched")
+            p = self._abs(path)
+            if p.exists():
+                raise OpError(f"{path} already exists")
+            p.mkdir(parents=True)
+            return
         try:
             self.tree.add_folder(path)
         except TreeError as exc:

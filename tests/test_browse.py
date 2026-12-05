@@ -1,0 +1,68 @@
+import os
+
+import pytest
+
+from arboretum import browse
+from arboretum.browse import Kind
+from arboretum.config import Config, State
+from arboretum.disk import DiskState
+from arboretum.tree import Tree
+from arboretum.workspace import OpError, Workspace
+from tests.conftest import git
+
+
+def make_ws(tmp_path, make_remote):
+    root = tmp_path / "root"
+    rem = make_remote("lib")
+    ws = Workspace(Config(root=str(root), exclude=["SECRET"]), Tree(), State())
+    ws.init(root)
+    ws.mkdir("WEB")
+    ws.place(rem.url, "WEB", name="lib")
+    ws.place("https://github.com/o/site.git", "WEB")
+    ws.get(["WEB/lib"])
+    (root / "WEB/notes.txt").write_text("x")
+    (root / "WEB/.hidden").mkdir()
+    (root / "WEB/project").mkdir()
+    (root / "WEB/project/main.py").write_text("print()")
+    (root / "WEB/loose").mkdir()
+    git("init", "-q", str(root / "WEB/loose"))
+    (root / "SECRET").mkdir()
+    os.symlink(tmp_path, root / "WEB/link")
+    return ws, root
+
+
+def test_folder_listing_merges_disk_and_tree(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    assert [i.name for i in browse.list_folder(ws, "")] == ["WEB"]     # SECRET never listed
+    items = {i.name: i for i in browse.list_folder(ws, "WEB")}
+    assert set(items) == {"lib", "site", "notes.txt", "project", "loose", "link"}
+    assert (items["lib"].kind, items["lib"].state) == (Kind.REPO, DiskState.FETCHED)
+    assert (items["site"].kind, items["site"].state) == (Kind.REPO, DiskState.PLACEHOLDER)
+    assert items["lib"].last["outcome"] == "ok"
+    assert items["project"].kind == Kind.PROJECT and items["loose"].kind == Kind.LOOSE_REPO
+    assert items["notes.txt"].kind == Kind.FILE and items["link"].kind == Kind.LINK
+    names = [i.name for i in browse.list_folder(ws, "WEB")]
+    assert names.index("site") < names.index("link") and names[-2:] == ["link", "notes.txt"]
+
+
+def test_missing_tree_items_are_listed(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    os.rmdir(root / "WEB/site")
+    site = {i.name: i for i in browse.list_folder(ws, "WEB")}["site"]
+    assert site.state == DiskState.MISSING and not site.enterable
+
+
+def test_inside_a_repo_everything_is_plain(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    (root / "WEB/lib/src").mkdir()
+    items = {i.name: i.kind for i in browse.list_folder(ws, "WEB/lib")}
+    assert items == {"README": Kind.FILE, "src": Kind.DIR}
+    assert browse.inside_repo(ws, "WEB/lib/src") and not browse.inside_repo(ws, "WEB")
+
+
+def test_mkdir_inside_repo_is_a_plain_folder(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    ws.mkdir("WEB/lib/docs")
+    assert (root / "WEB/lib/docs").is_dir() and "WEB/lib/docs" not in ws.tree.all_folders()
+    with pytest.raises(OpError, match="before"):
+        ws.mkdir("WEB/site/docs")
