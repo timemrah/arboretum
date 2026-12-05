@@ -73,3 +73,9 @@ Cheap at the start, costly to retrofit.
 Explains the idea and status in plain terms and lets people follow
 development. The maintainer says when it needs revising; Claude does not
 update it on its own.
+
+## D20 — Full transparency (maintainer, 2026-12-05)
+The public may see everything about how Arboretum is made: README states that
+Claude writes the code under the maintainer's direction; Issues are open; the
+working docs (CLAUDE.md, docs/) stay in the public repo. Private facts about
+the maintainer's machines still go only to local.md.
