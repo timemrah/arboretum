@@ -578,3 +578,90 @@ msgstr "Bu klasörde başka git repoları var"
 
 msgid "Git would leave their files out. Publish them on their own, or remove them from this folder first:"
 msgstr "Git onların dosyalarını yüklemez. Onları ayrıca yükleyin ya da önce bu klasörden çıkarın:"
+
+msgid "downloading"
+msgstr "indiriliyor"
+
+msgid "checking for new commits"
+msgstr "yeni commit'lere bakılıyor"
+
+msgid "uploading"
+msgstr "yükleniyor"
+
+msgid "counting files"
+msgstr "dosyalar sayılıyor"
+
+msgid "preparing the first commit"
+msgstr "ilk commit hazırlanıyor"
+
+msgid "creating the repository on GitHub"
+msgstr "GitHub'da repo oluşturuluyor"
+
+msgid "receiving"
+msgstr "alınıyor"
+
+msgid "unpacking"
+msgstr "açılıyor"
+
+msgid "sending"
+msgstr "gönderiliyor"
+
+msgid "compressing"
+msgstr "sıkıştırılıyor"
+
+msgid "counting"
+msgstr "sayılıyor"
+
+msgid "writing files"
+msgstr "dosyalar yazılıyor"
+
+msgid "the server is preparing"
+msgstr "sunucu hazırlıyor"
+
+msgid "{done} of {total} finished"
+msgstr "{done} / {total} bitti"
+
+msgid "/s"
+msgstr "/sn"
+
+msgid "Placing repos"
+msgstr "Repolar yerleştiriliyor"
+
+msgid "Working…"
+msgstr "İşlem sürüyor…"
+
+msgid "Scanning the projects folder"
+msgstr "Projeler klasörü taranıyor"
+
+msgid "Saving sync settings"
+msgstr "Senkron ayarları kaydediliyor"
+
+msgid "Counting files"
+msgstr "Dosyalar sayılıyor"
+
+msgid "Removing"
+msgstr "Kaldırılıyor"
+
+msgid "{n}%"
+msgstr "%{n}"
+
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+msgid "Syncing"
+msgstr "Senkronlanıyor"
+
+msgid "Changing the projects folder"
+msgstr "Projeler klasörü değiştiriliyor"
+
+msgid "Opening the tree file"
+msgstr "Ağaç dosyası açılıyor"
+
+msgid "Syncing in the background"
+msgstr "Arka planda senkronlanıyor"
+
+msgid "Moving"
+msgstr "Taşınıyor"
+
+msgid "Publishing “{name}” to GitHub"
+msgstr "“{name}” GitHub'a yükleniyor"

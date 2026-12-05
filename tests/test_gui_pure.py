@@ -31,3 +31,18 @@ def test_excluded_folders_are_validated():
     assert ws.cfg.exclude == ["SECRET", "A/B"]
     with pytest.raises(OpError):
         ws.add_excluded(["../x"])
+
+
+def test_progress_text():
+    from arboretum import progress
+    from arboretum.progress import Progress
+    one = Progress(progress.CLONE, "WEB/site", total=1, phase="Receiving objects", percent=45,
+                   detail="12.34 MiB | 5.00 MiB/s")
+    assert labels.progress_text(one) == ("WEB/site · downloading · receiving · 12.34 MiB | 5.00 MiB/s", 0.45)
+    many = Progress(progress.START, "WEB/blog", done=3, total=12)
+    assert labels.progress_text(many) == ("3 of 12 finished · WEB/blog", 0.25)
+    quiet = labels.progress_text(one, title="Downloading")[0]
+    assert quiet == "WEB/site · receiving · 12.34 MiB | 5.00 MiB/s"
+    counting = Progress(progress.COUNT, "SECRETS", detail="1500")
+    assert labels.progress_text(counting) == ("SECRETS · counting files · 1500 files", None)
+    assert labels.progress_text(Progress(progress.CREATE, "notes"))[1] is None

@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from arboretum import engine, gitops
+import pytest
+
+from arboretum import engine, gitops, progress
 from arboretum.levels import Level
 from arboretum.tree import Entry
 
@@ -122,3 +124,41 @@ def test_sync_clones_missing_repo(make_remote, tmp_path):
 
 def test_scrub_hides_tokens():
     assert gitops.scrub("fatal: https://x:ghp_abc@github.com/o/r") == "fatal: https://github.com/o/r"
+
+
+# ---- progress while git transfers (D47) ----------------------------------
+
+def test_clone_and_push_report_progress(make_remote, tmp_path):
+    rem = make_remote()
+    for i in range(30):
+        rem.commit(f"f{i}.txt", "x" * 2000 * i, f"c{i}")
+    git("push", "-q", "origin", "main", cwd=rem.work)
+    events = []
+    e = Entry("a/repo", "file://" + str(rem.bare))      # file:// makes git transfer a pack
+    r = engine.get(tmp_path / "root", e, report=events.append)
+    assert r.outcome == "ok", r.message
+    assert events[0] == progress.Progress(progress.CLONE, "a/repo")
+    got = [p for p in events if p.phase == "Receiving objects"]
+    assert got and got[-1].percent == 100 and all(p.step == progress.CLONE for p in got)
+    repo = tmp_path / "root/a/repo"
+    (repo / "new.txt").write_text("y" * 50000)
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "mine", cwd=repo)
+    events.clear()
+    r = engine.sync_repo(tmp_path / "root", e, Level.SYNC, "m", report=events.append)
+    assert r.outcome == "ok" and "push" in r.actions, r.message
+    steps = {p.step for p in events}
+    assert {progress.FETCH, progress.PUSH} <= steps
+    assert any(p.phase == "Writing objects" and p.percent == 100 for p in events)
+
+
+def test_reporting_keeps_errors_and_survives_a_broken_display(tmp_path):
+    def broken(*_a):
+        raise RuntimeError("display gone")
+    with pytest.raises(gitops.GitError) as err:
+        gitops.run_reporting(["clone", "--progress", "file://" + str(tmp_path / "nope"),
+                              str(tmp_path / "x")], broken)
+    assert "does not appear to be a git repository" in err.value.output or \
+        "not found" in err.value.output.lower() or "fatal" in err.value.output
+    with pytest.raises(gitops.GitError, match="timed out"):
+        gitops.run_reporting(["-c", "alias.wait=!sleep 5", "wait"], broken, timeout=1)

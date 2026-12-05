@@ -242,14 +242,15 @@ def test_get_and_sync_hand_the_token_to_git(tmp_path, keyring, monkeypatch):
     ws.tree.place("b", str(tmp_path / "local.git"))
     seen = {}
 
-    def fake_get(root, e, env=None):
+    def fake_get(root, e, env=None, report=None):
         seen[e.path] = env
         return engine.Result(e.path, engine.OK)
     monkeypatch.setattr(engine, "get", fake_get)
     ws.get([])
     assert seen["a"][auth.TOKEN_ENV] == "tok-good" and seen["b"] == {}
     seen.clear()
-    monkeypatch.setattr(engine, "sync_repo", lambda root, e, lv, m, env=None: fake_get(root, e, env))
+    monkeypatch.setattr(engine, "sync_repo",
+                        lambda root, e, lv, m, env=None, report=None: fake_get(root, e, env))
     ws.sync([])
     assert seen["a"][auth.TOKEN_ENV] == "tok-good"
 
@@ -258,7 +259,7 @@ def test_not_found_is_explained(tmp_path, keyring, hub, monkeypatch):
     ws = ws_with(tmp_path, keyring, "tok-good")
     ws.tree.place("gone", "https://github.com/someone/gone.git")
     ws.tree.place("site", "https://github.com/someone/site.git")
-    monkeypatch.setattr(engine, "get", lambda root, e, env=None: engine.Result(
+    monkeypatch.setattr(engine, "get", lambda root, e, env=None, report=None: engine.Result(
         e.path, engine.ERROR, "clone failed: fatal: repository 'x' not found"))
     by_path = {r.path: r for r in ws.get([])}
     assert "deleted, or this login cannot see it" in by_path["gone"].message
@@ -307,6 +308,21 @@ def test_publish_creates_repo_commits_and_pushes(tmp_path, keyring, hub):
     assert sorted(files) == [".gitignore", "a.txt", "sub/b.txt"]          # .gitignore respected
     st = gitops.status(root / "VAULT")
     assert st.upstream == "origin/main" and st.ahead == 0
+
+
+def test_publish_reports_its_steps(tmp_path, keyring, hub):
+    from arboretum import progress
+    ws = ws_with(tmp_path, keyring, token="tok-good")
+    (ws.root / "notes").mkdir()
+    (ws.root / "notes/a.txt").write_text("a" * 10000)
+    bare = empty_bare(tmp_path, "notes")
+    hub.new_url = lambda name: "file://" + str(bare)
+    events = []
+    ws.publish("notes", "notes", report=events.append)
+    steps = [p.step for p in events]
+    order = [progress.COUNT, progress.COMMIT, progress.CREATE, progress.PUSH]
+    assert [s for s in dict.fromkeys(steps)] == order
+    assert any(p.phase == "Writing objects" and p.percent == 100 for p in events)
 
 
 def test_publish_pushes_existing_commits_without_committing_leftovers(tmp_path, keyring, hub):

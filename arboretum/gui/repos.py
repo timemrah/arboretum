@@ -251,7 +251,7 @@ class ReposPanel:
                     failed.append(f"{r.full_name}: {exc}")
             # D23: nothing is cloned unless the folder's level says so.
             auto = [e.path for e in placed if ws.effective(e.path).level > Level.FREE]
-            return placed, failed, ws.get(auto) if auto else []
+            return placed, failed, ws.get(auto, report=self.win.report) if auto else []
 
         def done(res):
             placed, failed, results = res
@@ -265,4 +265,4 @@ class ReposPanel:
                 self.win.alert(_("Some repos were not placed"), "\n".join(failed))
             if results:
                 self.win.report_results(results, "get")
-        self.win.run_task(work, done)
+        self.win.run_task(work, done, label=_("Placing repos"))

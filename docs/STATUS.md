@@ -62,7 +62,9 @@ after the first release.
   An empty tree folder that the user turns into a clone by hand is adopted
   as that repo on the next scan (it used to be reported as a conflict).
   A plain folder can be published as a new GitHub repo from its menu (D46);
-  not yet tried against the real GitHub.
+  not yet tried against the real GitHub. Running tasks show a bottom bar
+  with the task, its current step and a percent instead of the header
+  spinner (D47).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from arboretum import gitops
+from arboretum import gitops, progress
 from arboretum.disk import DiskState, UnsafePath, probe, safe_path
 from arboretum.levels import Level
 from arboretum.syncrules import Action, next_action
@@ -27,6 +27,14 @@ class Result:
     needs_user: bool = False    # deserves a notification (D33)
 
 
+def _git_reporter(report: progress.Reporter | None, path: str, step: str):
+    """A gitops on_progress that forwards to *report*, or None without one."""
+    if report is None:
+        return None
+    return lambda phase, pct, detail: report(
+        progress.Progress(step, path, phase=phase, percent=pct, detail=detail))
+
+
 def _failure(path: str, step: str, exc: gitops.GitError, actions: list[str]) -> Result:
     if exc.auth_failure:
         return Result(path, ATTENTION, f"{step}: login to the remote failed", actions, True)
@@ -35,7 +43,8 @@ def _failure(path: str, step: str, exc: gitops.GitError, actions: list[str]) -> 
     return Result(path, ERROR, f"{step} failed: {detail}", actions, step == "push")
 
 
-def get(root: Path, entry: Entry, env: dict[str, str] | None = None) -> Result:
+def get(root: Path, entry: Entry, env: dict[str, str] | None = None,
+        report: progress.Reporter | None = None) -> Result:
     """Clone a placeholder (Getir)."""
     state = probe(root, entry)
     if state == DiskState.FETCHED:
@@ -48,7 +57,10 @@ def get(root: Path, entry: Entry, env: dict[str, str] | None = None) -> Result:
         return Result(entry.path, ATTENTION, str(exc))
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        gitops.clone(entry.remote, dest, entry.branch, env)
+        if report:
+            report(progress.Progress(progress.CLONE, entry.path))
+        gitops.clone(entry.remote, dest, entry.branch, env,
+                     _git_reporter(report, entry.path, progress.CLONE))
     except gitops.GitError as exc:
         dest.mkdir(parents=True, exist_ok=True)   # keep the placeholder if git removed it
         return _failure(entry.path, "clone", exc, [])
@@ -61,18 +73,20 @@ def _rejected(exc: gitops.GitError) -> bool:
 
 
 def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
-              env: dict[str, str] | None = None) -> Result:
+              env: dict[str, str] | None = None, report: progress.Reporter | None = None) -> Result:
     if level == Level.FREE:
         return Result(entry.path, SKIPPED, "free level")
     state = probe(root, entry)
     if state in (DiskState.MISSING, DiskState.PLACEHOLDER):
-        return get(root, entry, env)
+        return get(root, entry, env, report)
     if state != DiskState.FETCHED:
         return Result(entry.path, ATTENTION, state.value)
     repo = root / entry.path
     actions: list[str] = []
     try:
-        gitops.fetch(repo, env)
+        if report:
+            report(progress.Progress(progress.FETCH, entry.path))
+        gitops.fetch(repo, env, _git_reporter(report, entry.path, progress.FETCH))
     except gitops.GitError as exc:
         return _failure(entry.path, "fetch", exc, actions)
     committed = False
@@ -103,7 +117,9 @@ def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
                 actions.append("rebase")
             elif d.action == Action.PUSH:
                 try:
-                    gitops.push(repo, st.branch, env)
+                    if report:
+                        report(progress.Progress(progress.PUSH, entry.path))
+                    gitops.push(repo, st.branch, env, _git_reporter(report, entry.path, progress.PUSH))
                     actions.append("push")
                 except gitops.GitError as exc:
                     if _rejected(exc) and not push_retried:

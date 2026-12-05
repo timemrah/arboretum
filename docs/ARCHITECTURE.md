@@ -132,6 +132,19 @@ they describe the old folder; the folder choice (D41) opens with the
 machine's current exclusions switched off. A failure restores the in-memory
 state, so the app stays on the old root.
 
+## Progress of long work (D47)
+
+`progress.Progress` events (step, path, done/total, git phase, percent,
+detail) go to an optional `report` callable that `Workspace.get`, `sync`,
+`publish_plan` and `publish` accept. Git runs with `--progress` only when a
+reporter is given (`gitops.run_reporting`: stderr read as it comes, split on
+`\r`/`\n`, progress lines parsed by `progress.parse_git` and left out of the
+error output; the command runs in its own process group so a timeout ends
+its helpers too). `Workspace._run_entries` adds how many repos of the run are
+finished. The GUI's `MainWindow.report` is thread-safe and redraws at most
+ten times a second; `labels.progress_text` turns an event into the bar's
+line and fraction.
+
 ## Publishing a folder (D46)
 
 `Workspace.publish_plan(path)` walks the folder (no symlinks followed,

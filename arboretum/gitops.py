@@ -8,10 +8,17 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import subprocess
+import threading
+from collections.abc import Callable
 from pathlib import Path
 
+from arboretum import progress
 from arboretum.syncrules import RepoStatus
+
+# (phase, percent, detail) of a transfer, parsed from git's --progress output
+OnProgress = Callable[[str, int, str], None]
 
 CLONE_TIMEOUT = 3600
 NETWORK_TIMEOUT = 300
@@ -70,6 +77,65 @@ def run(args: list[str], cwd: Path | None = None, timeout: int = LOCAL_TIMEOUT,
     return proc
 
 
+def run_reporting(args: list[str], on_progress: OnProgress, cwd: Path | None = None,
+                  timeout: int = LOCAL_TIMEOUT, env: dict[str, str] | None = None
+                  ) -> subprocess.CompletedProcess:
+    """Like run(check=True) for a command given --progress: progress lines go
+    to *on_progress* as they come and are left out of the error output."""
+    try:
+        # Own process group: a timeout also ends the helpers git started
+        # (ssh, remote helpers), which would otherwise keep the pipes open.
+        proc = subprocess.Popen(["git", *args], cwd=cwd, env=_env(env), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    except OSError as exc:
+        raise GitError(args, None, str(exc)) from exc
+    kept: list[str] = []
+    out: list[bytes] = []
+
+    def line(raw: bytes) -> None:
+        text = raw.decode(errors="replace").strip()
+        if not text:
+            return
+        parsed = progress.parse_git(text)
+        if parsed is None:
+            kept.append(text)
+            return
+        try:
+            on_progress(*parsed)
+        except Exception:       # a broken display must not break git
+            pass
+
+    def read_err() -> None:
+        buf = b""
+        while chunk := proc.stderr.read1(8192):
+            buf += chunk
+            *parts, buf = re.split(rb"[\r\n]", buf)
+            for p in parts:
+                line(p)
+        line(buf)
+
+    readers = [threading.Thread(target=read_err, daemon=True),
+               threading.Thread(target=lambda: out.append(proc.stdout.read()), daemon=True)]
+    for t in readers:
+        t.start()
+    try:
+        code = proc.wait(timeout)
+    except subprocess.TimeoutExpired as exc:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+        raise GitError(args, None, f"timed out after {timeout}s") from exc
+    finally:
+        for t in readers:
+            t.join(5)
+    stdout = b"".join(out).decode(errors="replace")
+    if code != 0:
+        raise GitError(args, code, "\n".join(kept) + "\n" + stdout)
+    return subprocess.CompletedProcess(["git", *args], code, stdout, "\n".join(kept))
+
+
 def is_repo(path: Path) -> bool:
     return (path / ".git").exists()
 
@@ -81,16 +147,24 @@ def origin_url(path: Path) -> str | None:
 
 
 def clone(remote: str, dest: Path, branch: str | None = None,
-          env: dict[str, str] | None = None) -> None:
+          env: dict[str, str] | None = None, on_progress: OnProgress | None = None) -> None:
     """Clone into *dest*, which must be missing or an empty directory."""
     args = ["clone", "--recurse-submodules"]
     if branch:
         args += ["--branch", branch]
-    args += ["--", remote, str(dest)]
-    run(args, timeout=CLONE_TIMEOUT, env=env)
+    if on_progress:
+        args.append("--progress")
+        run_reporting([*args, "--", remote, str(dest)], on_progress, timeout=CLONE_TIMEOUT, env=env)
+        return
+    run([*args, "--", remote, str(dest)], timeout=CLONE_TIMEOUT, env=env)
 
 
-def fetch(path: Path, env: dict[str, str] | None = None) -> None:
+def fetch(path: Path, env: dict[str, str] | None = None,
+          on_progress: OnProgress | None = None) -> None:
+    if on_progress:
+        run_reporting(["fetch", "--prune", "--progress"], on_progress, cwd=path,
+                      timeout=NETWORK_TIMEOUT, env=env)
+        return
     run(["fetch", "--prune", "--quiet"], cwd=path, timeout=NETWORK_TIMEOUT, env=env)
 
 
@@ -149,9 +223,14 @@ def _upstream_target(path: Path, branch: str) -> tuple[str, str]:
     return remote, merge
 
 
-def push(path: Path, branch: str, env: dict[str, str] | None = None) -> None:
+def push(path: Path, branch: str, env: dict[str, str] | None = None,
+         on_progress: OnProgress | None = None) -> None:
     """Push the current branch to its upstream. Never forced."""
     remote, merge = _upstream_target(path, branch)
+    if on_progress:
+        run_reporting(["push", "--progress", remote, f"HEAD:{merge}"], on_progress, cwd=path,
+                      timeout=NETWORK_TIMEOUT, env=env)
+        return
     run(["push", "--quiet", remote, f"HEAD:{merge}"], cwd=path, timeout=NETWORK_TIMEOUT, env=env)
 
 

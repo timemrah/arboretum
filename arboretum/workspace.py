@@ -6,17 +6,32 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from arboretum import auth, config, disk, engine, github, gitops, levels, paths, remotes, scanner, trash
+from arboretum import (
+    auth,
+    config,
+    disk,
+    engine,
+    github,
+    gitops,
+    levels,
+    paths,
+    progress,
+    remotes,
+    scanner,
+    trash,
+)
 from arboretum.auth import Auth
 from arboretum.config import Config, State
 from arboretum.disk import DiskReport, DiskState
 from arboretum.engine import Result
 from arboretum.levels import Effective, Level
+from arboretum.progress import Progress
 from arboretum.syncrules import RepoStatus
 from arboretum.tree import Entry, MergeConflict, Tree, TreeError, diff, merge3
 from arboretum.treestore import FileStore
@@ -617,15 +632,44 @@ class Workspace:
                 return list(pool.map(row, entries))
         return [row(e) for e in entries]
 
-    def get(self, targets: list[str]) -> list[Result]:
+    @staticmethod
+    def _run_entries(entries: list[Entry], fn, report: progress.Reporter | None) -> list[Result]:
+        """engine.run_parallel with progress: *fn(entry, report)* per entry; the
+        events carry how many of the run are finished (D47)."""
+        if report is None:
+            return engine.run_parallel(lambda e: fn(e, None), entries)
+        total, finished = len(entries), [0]
+        lock = threading.Lock()
+
+        def tell(p: Progress) -> None:
+            with lock:
+                p = Progress(p.step, p.path, finished[0], total, p.phase, p.percent, p.detail)
+            try:
+                report(p)
+            except Exception:       # a broken display must not stop the run
+                pass
+
+        def one(e: Entry) -> Result:
+            tell(Progress(progress.START, e.path))
+            try:
+                return fn(e, tell)
+            finally:
+                with lock:
+                    finished[0] += 1
+                tell(Progress(progress.FINISHED, e.path))
+        return engine.run_parallel(one, entries)
+
+    def get(self, targets: list[str], report: progress.Reporter | None = None) -> list[Result]:
         entries = self._targets(targets)
         envs = self._envs(entries)
-        results = engine.run_parallel(lambda e: engine.get(self.root, e, envs[e.path]), entries)
+        results = self._run_entries(
+            entries, lambda e, rep: engine.get(self.root, e, envs[e.path], rep), report)
         self._explain_not_found(results)
         self._record(results)
         return results
 
-    def sync(self, targets: list[str] | None = None, auto: bool = False) -> list[Result]:
+    def sync(self, targets: list[str] | None = None, auto: bool = False,
+             report: progress.Reporter | None = None) -> list[Result]:
         """auto=True: the timer run (D34): every entry whose trigger is automatic.
         auto=False: "Şimdi senkronla" on the targets (D24)."""
         if auto:
@@ -638,10 +682,11 @@ class Workspace:
             jobs = [(e, levels.one_shot(self.effective(e.path).level)) for e in self._targets(targets or [])]
         level_of = {e.path: lv for e, lv in jobs}
         envs = self._envs([e for e, _ in jobs])
-        results = engine.run_parallel(
-            lambda e: engine.sync_repo(self.root, e, level_of[e.path], self.cfg.machine_name,
-                                       envs[e.path]),
-            [e for e, _ in jobs])
+        results = self._run_entries(
+            [e for e, _ in jobs],
+            lambda e, rep: engine.sync_repo(self.root, e, level_of[e.path], self.cfg.machine_name,
+                                            envs[e.path], rep),
+            report)
         self._explain_not_found(results)
         self._record(results)
         return results
@@ -739,7 +784,7 @@ class Workspace:
 
     # ---- publishing a folder to GitHub (D46) ---------------------------
 
-    def publish_plan(self, path: str) -> PublishPlan:
+    def publish_plan(self, path: str, report: progress.Reporter | None = None) -> PublishPlan:
         path = self.tree_path(path)
         if not path:
             raise OpError("the root itself cannot become a repo")
@@ -771,16 +816,26 @@ class Workspace:
                     continue
                 plan.files += 1
                 plan.size += size
+                if report and plan.files % 500 == 0:
+                    report(Progress(progress.COUNT, path, detail=str(plan.files)))
                 if size > GITHUB_FILE_LIMIT:
                     plan.too_big.append(str(p.relative_to(folder)))
         return plan
 
-    def publish(self, path: str, name: str, private: bool = True, description: str = "") -> Entry:
+    def publish(self, path: str, name: str, private: bool = True, description: str = "",
+                report: progress.Reporter | None = None) -> Entry:
         """Create a GitHub repo and upload the folder to it: git init if
         needed, commit everything (respecting .gitignore) when there is no
         commit yet, push. The folder becomes a tree entry. Nothing on disk is
         removed; on failure the folder keeps whatever git state it reached."""
-        plan = self.publish_plan(path)
+        def tell(step: str, **kw) -> None:
+            if report:
+                try:
+                    report(Progress(step, path, **kw))
+                except Exception:
+                    pass
+        tell(progress.COUNT)
+        plan = self.publish_plan(path, report)
         path = plan.path
         if not valid_repo_name(name):
             raise OpError(f"{name!r} cannot be a GitHub repository name (letters, digits, . _ -)")
@@ -800,11 +855,13 @@ class Workspace:
         try:
             if client.repo(f"{client.user().login}/{name}"):
                 raise OpError(f"a repository named {name} already exists on your GitHub account")
+            tell(progress.COMMIT, detail=str(plan.files))
             if not plan.has_git:
                 gitops.run(["init", "-q", "-b", "main"], cwd=folder)
             if not plan.has_commits and not gitops.commit_all(folder, "Initial commit"):
                 raise OpError(f"every file in {path} is ignored by .gitignore: nothing to upload")
             branch = gitops.run(["symbolic-ref", "--short", "HEAD"], cwd=folder).stdout.strip()
+            tell(progress.CREATE)
             remote = client.create_repo(name, private, description)
             gitops.run(["remote", "add", "origin", remote.clone_url], cwd=folder)
         except github.LoginRejected as exc:
@@ -819,9 +876,18 @@ class Workspace:
         entry = Entry(path, remotes.redact(remote.clone_url))
         self.tree.entries[path] = entry
         self.save()
+        tell(progress.PUSH)
         try:
-            gitops.run(["push", "--quiet", "-u", "origin", branch], cwd=folder,
-                       timeout=gitops.NETWORK_TIMEOUT, env=self.auth.git_env(remote.clone_url))
+            args = ["push", "-u", "origin", branch]
+            env = self.auth.git_env(remote.clone_url)
+            if report:
+                gitops.run_reporting(
+                    [*args[:1], "--progress", *args[1:]],
+                    lambda phase, pct, detail: tell(progress.PUSH, phase=phase, percent=pct, detail=detail),
+                    cwd=folder, timeout=gitops.NETWORK_TIMEOUT, env=env)
+            else:
+                gitops.run([*args[:1], "--quiet", *args[1:]], cwd=folder,
+                           timeout=gitops.NETWORK_TIMEOUT, env=env)
         except gitops.GitError as exc:
             raise OpError(f"{remote.full_name} was created and linked, but the upload failed: "
                           f"{gitops.scrub(str(exc))}") from exc

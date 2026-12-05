@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from arboretum import progress
 from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
@@ -87,3 +88,54 @@ def repo_detail(st: RepoStatus) -> str:
     if len(bits) == 1 and st.upstream:
         bits.append(_("up to date"))
     return " · ".join(bits)
+
+
+# ---- progress of a running task (D47) ------------------------------------
+
+def _step_text(step: str) -> str:
+    return {
+        progress.CLONE: _("downloading"),
+        progress.FETCH: _("checking for new commits"),
+        progress.PUSH: _("uploading"),
+        progress.COUNT: _("counting files"),
+        progress.COMMIT: _("preparing the first commit"),
+        progress.CREATE: _("creating the repository on GitHub"),
+    }.get(step, "")
+
+
+def _phase_text(phase: str) -> str:
+    return {
+        "Receiving objects": _("receiving"),
+        "Resolving deltas": _("unpacking"),
+        "Writing objects": _("sending"),
+        "Compressing objects": _("compressing"),
+        "Counting objects": _("counting"),
+        "Enumerating objects": _("counting"),
+        "Updating files": _("writing files"),
+        "remote": _("the server is preparing"),
+    }.get(phase, phase)
+
+
+def _same(a: str, b: str) -> bool:
+    fold = lambda s: s.lower().replace("\u0307", "").rstrip("…")  # noqa: E731  (Turkish İ)
+    return fold(a) == fold(b)
+
+
+def progress_text(p: progress.Progress, title: str = "") -> tuple[str, float | None]:
+    """The bar's detail line and how full it is (None: unknown, the bar pulses).
+    A step that only repeats the task's *title* is left out."""
+    if p.total > 1:
+        head = _("{done} of {total} finished").format(done=p.done, total=p.total)
+        tail = p.path if p.step != progress.FINISHED else ""
+        return " · ".join(x for x in (head, tail) if x), p.done / p.total
+    step = _step_text(p.step)
+    parts = [p.path, "" if _same(step, title) else step]
+    if p.phase:
+        parts.append(_phase_text(p.phase))
+    if p.step in (progress.COUNT, progress.COMMIT) and p.detail.isdigit():
+        n = int(p.detail)
+        parts.append(ngettext("{n} file", "{n} files", n).format(n=n))
+    elif p.detail:
+        parts.append(p.detail.replace("/s", _("/s")))
+    fraction = None if p.percent is None else p.percent / 100
+    return " · ".join(x for x in parts if x), fraction

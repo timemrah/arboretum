@@ -109,7 +109,8 @@ off-limits folders from local.md passed as `--exclude`.
 | Module | Holds |
 |---|---|
 | `paths`, `remotes`, `tree`, `levels`, `syncrules` | pure core: path rules, URL keys, tree model + diff + 3-way merge, levels, next sync step |
-| `gitops` | git CLI wrapper, status parser, credential scrubbing |
+| `gitops` | git CLI wrapper, status parser, credential scrubbing, `--progress` reading |
+| `progress` | progress events of long work and git progress-line parsing (D47) |
 | `auth` | token per host from keyring or gh; `git_env` hands it to git via env only (D40) |
 | `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`, create repo) |
 | `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |

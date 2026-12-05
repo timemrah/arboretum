@@ -126,6 +126,48 @@ msgid_plural "{n} repos"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "downloading"
+msgstr ""
+
+msgid "checking for new commits"
+msgstr ""
+
+msgid "uploading"
+msgstr ""
+
+msgid "counting files"
+msgstr ""
+
+msgid "preparing the first commit"
+msgstr ""
+
+msgid "creating the repository on GitHub"
+msgstr ""
+
+msgid "receiving"
+msgstr ""
+
+msgid "unpacking"
+msgstr ""
+
+msgid "sending"
+msgstr ""
+
+msgid "compressing"
+msgstr ""
+
+msgid "counting"
+msgstr ""
+
+msgid "writing files"
+msgstr ""
+
+msgid "the server is preparing"
+msgstr ""
+
+msgid "{done} of {total} finished"
+msgstr ""
+
 msgid "Not downloaded"
 msgstr ""
 
@@ -159,6 +201,14 @@ msgid "{n} new file"
 msgid_plural "{n} new files"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "/s"
+msgstr ""
 
 msgid "{n} commit to push"
 msgid_plural "{n} commits to push"
@@ -213,6 +263,9 @@ msgid "Select repos to place"
 msgstr ""
 
 msgid "Repos cannot be placed inside a repo"
+msgstr ""
+
+msgid "Placing repos"
 msgstr ""
 
 msgid "Filter"
@@ -321,6 +374,12 @@ msgstr ""
 msgid "Get"
 msgstr ""
 
+msgid "Working…"
+msgstr ""
+
+msgid "Scanning the projects folder"
+msgstr ""
+
 msgid "Not downloaded yet"
 msgstr ""
 
@@ -331,6 +390,9 @@ msgid "Empty folder"
 msgstr ""
 
 msgid "Wait until the current task is finished"
+msgstr ""
+
+msgid "Saving sync settings"
 msgstr ""
 
 msgid "Sync Settings…"
@@ -357,6 +419,9 @@ msgstr ""
 msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
 msgstr ""
 
+msgid "Counting files"
+msgstr ""
+
 msgid "GitHub refuses files over 100 MB"
 msgstr ""
 
@@ -372,10 +437,8 @@ msgstr ""
 msgid "Only you and the people you invite can see it"
 msgstr ""
 
-msgid "{n} file"
-msgid_plural "{n} files"
-msgstr[0] ""
-msgstr[1] ""
+msgid "Removing"
+msgstr ""
 
 msgid "Choose Your Projects Folder"
 msgstr ""
@@ -405,6 +468,9 @@ msgid "Move this repo into place?"
 msgstr ""
 
 msgid "Export Tree File"
+msgstr ""
+
+msgid "{n}%"
 msgstr ""
 
 msgid "Where are your projects?"
@@ -446,7 +512,13 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+msgid "Downloading"
+msgstr ""
+
 msgid "Everything here is downloaded already"
+msgstr ""
+
+msgid "Syncing"
 msgstr ""
 
 msgid "Sync {n} repo now?"
@@ -495,6 +567,12 @@ msgstr ""
 msgid "Carry the Tree"
 msgstr ""
 
+msgid "Changing the projects folder"
+msgstr ""
+
+msgid "Opening the tree file"
+msgstr ""
+
 msgid "Tree imported: {n} repo"
 msgid_plural "Tree imported: {n} repos"
 msgstr[0] ""
@@ -504,6 +582,9 @@ msgid "Projects folder changed to “{name}”"
 msgstr ""
 
 msgid "kept this computer’s version"
+msgstr ""
+
+msgid "Syncing in the background"
 msgstr ""
 
 msgid "Repos"
@@ -547,6 +628,9 @@ msgstr ""
 msgid "Publish “{name}” to GitHub?"
 msgstr ""
 
+msgid "Moving"
+msgstr ""
+
 msgid "Logged in to GitHub as {login}"
 msgstr ""
 
@@ -557,6 +641,9 @@ msgid "Remove “{name}” from the tree?"
 msgstr ""
 
 msgid "“{name}” is on GitHub now"
+msgstr ""
+
+msgid "Publishing “{name}” to GitHub"
 msgstr ""
 
 msgid "Move to Trash Anyway"

@@ -287,3 +287,16 @@ repos, an empty folder. Everything that can fail locally happens before the
 repo is created on GitHub, so a refusal leaves no empty repo there. Nothing
 on disk is removed; uncommitted changes of a folder that already has commits
 stay local.
+
+## D47 — A running task shows what it does and how far it got (maintainer, 2026-12-06, M3)
+The maintainer saw only a spinner in the header and could not tell what was
+running or how much was left. The spinner is replaced by a bar at the bottom
+of the window: the task's name, what it is doing now (repo, git phase, size
+and speed) and a progress bar with a percent. Claude chose: a run over several
+repos fills by finished repos ("7 / 12 finished"), since four repos run at
+once; a single repo fills by git's own percent per phase (receiving,
+unpacking, sending); steps without a measure (counting files, the first
+commit, creating the repo on GitHub) pulse. The bar appears only for tasks
+that last longer than 0.4 s, so quick ones do not flicker. The core reports
+through a plain callable (`arboretum.progress`), so it stays free of GTK, and
+a failing display never stops the work.

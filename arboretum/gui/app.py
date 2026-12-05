@@ -26,6 +26,8 @@ CSS = """
 .crumb-here { font-weight: 700; margin: 0 8px; }
 row.placed { background-color: alpha(@success_color, 0.13); }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
+.taskbar { padding: 8px 16px; border-top: 1px solid alpha(currentColor, 0.12);
+           background: alpha(currentColor, 0.04); }
 """
 
 

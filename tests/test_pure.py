@@ -1,6 +1,6 @@
 import pytest
 
-from arboretum import levels, paths, remotes
+from arboretum import levels, paths, progress, remotes
 from arboretum.levels import Level
 from arboretum.syncrules import Action, RepoStatus, next_action
 from arboretum.tree import Entry, Tree, TreeError, diff, merge3
@@ -205,3 +205,21 @@ def test_retired_pull_only_level_reads_as_free():
     with pytest.raises(ValueError):
         Level.parse("L1")                      # cannot be chosen any more
     assert [lv.label for lv in Level] == ["L0", "L2", "L3"]
+
+
+# ---- git progress lines (D47) --------------------------------------------
+
+@pytest.mark.parametrize("line, want", [
+    ("Receiving objects:  45% (450/1000), 12.34 MiB | 5.00 MiB/s",
+     ("Receiving objects", 45, "12.34 MiB | 5.00 MiB/s")),
+    ("Receiving objects: 100% (1000/1000), 12.34 MiB | 5.00 MiB/s, done.",
+     ("Receiving objects", 100, "12.34 MiB | 5.00 MiB/s")),
+    ("Resolving deltas: 100% (5/5), done.", ("Resolving deltas", 100, "")),
+    ("Writing objects:   7% (1/14)", ("Writing objects", 7, "")),
+    ("remote: Counting objects:  50% (1/2)", ("remote", 50, "")),
+    ("remote: Total 3 (delta 0), reused 0 (delta 0)", None),
+    ("fatal: repository 'x' not found", None),
+    ("To github.com:someone/site.git", None),
+])
+def test_git_progress_lines(line, want):
+    assert progress.parse_git(line) == want

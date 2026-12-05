@@ -262,3 +262,21 @@ def test_empty_tree_folder_that_became_a_clone_is_adopted(tmp_path, make_remote,
     git("remote", "add", "origin", rems["site"].url + "-other", cwd=root / "WEB")
     adoption, _ = ws.scan()
     assert "WEB" not in ws.tree.entries and "WEB/site" in ws.tree.entries
+
+
+def test_multi_repo_run_reports_how_many_are_finished(tmp_path, make_remote, monkeypatch, fake_trash):
+    from arboretum import progress
+    root_a, root_b = tmp_path / "A-root", tmp_path / "B-root"
+    build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(a.export(tmp_path / "t.arboretum"), root=root_b)
+    events = []
+    res = b.get(["WEB"], report=events.append)
+    assert len(res) == 2
+    starts = [p for p in events if p.step == progress.START]
+    ends = [p for p in events if p.step == progress.FINISHED]
+    assert sorted(p.path for p in starts) == ["WEB/MY/blog", "WEB/site"]
+    assert sorted(p.done for p in ends) == [1, 2] and all(p.total == 2 for p in events)
+    assert any(p.step == progress.CLONE for p in events)

@@ -58,8 +58,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _build(self) -> None:
         self.toasts = Adw.ToastOverlay()
         self.set_content(self.toasts)
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.toasts.set_child(self.stack)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.append(self.stack)
+        outer.append(self._build_status())
+        self.toasts.set_child(outer)
         self.stack.add_named(self._build_welcome(), "welcome")
         self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False,
                                           min_sidebar_width=320, max_sidebar_width=420,
@@ -69,6 +72,72 @@ class MainWindow(Adw.ApplicationWindow):
         self.split.set_content(self._build_browser())
         self.split.connect("notify::show-sidebar", self._sidebar_toggled)
         self.stack.add_named(self.split, "main")
+
+    def _build_status(self) -> Gtk.Widget:
+        """Bottom bar of a running task: what it is, what it is doing now, how
+        far it got (D47). The maintainer saw only a spinner and could not tell."""
+        bar = Gtk.Box(spacing=12, css_classes=["taskbar"])
+        self.status_title = Gtk.Label(css_classes=["heading"], xalign=0)
+        self.status_detail = Gtk.Label(css_classes=["dim-label"], xalign=0, hexpand=True,
+                                       ellipsize=Pango.EllipsizeMode.MIDDLE)
+        self.status_bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=240, pulse_step=0.08)
+        self.status_pct = Gtk.Label(css_classes=["numeric"], width_chars=5, xalign=1)
+        for w in (Adw.Spinner(), self.status_title, self.status_detail, self.status_bar, self.status_pct):
+            bar.append(w)
+        self.status = Gtk.Revealer(child=bar, reveal_child=False,
+                                   transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
+        self._status_timer = 0
+        self._pulse_timer = 0
+        self._progress_lock = threading.Lock()
+        self._progress_next = None
+        self._progress_queued = False
+        return self.status
+
+    def report(self, p) -> None:
+        """Progress from a worker thread; shown at most ten times a second."""
+        with self._progress_lock:
+            self._progress_next = p
+            if self._progress_queued:
+                return
+            self._progress_queued = True
+        GLib.timeout_add(100, self._flush_progress)
+
+    def _flush_progress(self) -> bool:
+        with self._progress_lock:
+            p, self._progress_next, self._progress_queued = self._progress_next, None, False
+        if self.busy and p is not None:
+            text, fraction = labels.progress_text(p, self.status_title.get_text())
+            self.status_detail.set_text(text)
+            self._set_fraction(fraction)
+        return GLib.SOURCE_REMOVE
+
+    def _set_fraction(self, fraction: float | None) -> None:
+        if fraction is None:
+            self.status_pct.set_text("")
+            if not self._pulse_timer:
+                self._pulse_timer = GLib.timeout_add(120, self._pulse)
+            return
+        if self._pulse_timer:
+            GLib.source_remove(self._pulse_timer)
+            self._pulse_timer = 0
+        self.status_bar.set_fraction(fraction)
+        self.status_pct.set_text(_("{n}%").format(n=round(fraction * 100)))
+
+    def _pulse(self) -> bool:
+        self.status_bar.pulse()
+        return GLib.SOURCE_CONTINUE
+
+    def _show_status(self) -> bool:
+        self._status_timer = 0
+        self.status.set_reveal_child(True)
+        return GLib.SOURCE_REMOVE
+
+    def _hide_status(self) -> None:
+        for attr in ("_status_timer", "_pulse_timer"):
+            if getattr(self, attr):
+                GLib.source_remove(getattr(self, attr))
+                setattr(self, attr, 0)
+        self.status.set_reveal_child(False)
 
     def _main_menu(self) -> Gio.Menu:
         menu = Gio.Menu()
@@ -122,8 +191,6 @@ class MainWindow(Adw.ApplicationWindow):
         self.repos_btn.bind_property("active", self.split, "show-sidebar",
                                      GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         header.pack_end(self.repos_btn)
-        self.spinner = Adw.Spinner(visible=False)
-        header.pack_end(self.spinner)
         view.add_top_bar(header)
 
         # Address row: the maintainer missed the path when it sat in the header
@@ -230,14 +297,19 @@ class MainWindow(Adw.ApplicationWindow):
             traceback.print_exception(exc, file=sys.stderr)
         self.alert(_("That did not work"), str(exc))
 
-    def run_task(self, fn, done=None, fail=None, quiet: bool = False) -> None:
-        """Run workspace work off the UI thread, one task at a time."""
+    def run_task(self, fn, done=None, fail=None, quiet: bool = False, label: str | None = None) -> None:
+        """Run workspace work off the UI thread, one task at a time. *fn* may
+        pass self.report to the workspace to fill the bottom bar."""
         if self.busy:
             if not quiet:
                 self.toast(_("Wait until the current task is finished"))
             return
         self.busy = True
-        self.spinner.set_visible(True)
+        self.status_title.set_text(label or _("Working…"))
+        self.status_detail.set_text("")
+        self._set_fraction(None)
+        # Quick tasks finish before the bar shows, so it does not flicker.
+        self._status_timer = GLib.timeout_add(400, self._show_status)
 
         def work():
             try:
@@ -249,7 +321,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _task_done(self, res, exc, done, fail) -> bool:
         self.busy = False
-        self.spinner.set_visible(False)
+        self._hide_status()
         if exc is None:
             if done:
                 done(res)
@@ -329,7 +401,7 @@ class MainWindow(Adw.ApplicationWindow):
     def on_refresh(self) -> None:
         self.run_task(self.ws.scan, lambda res: res[0].added and self.toast(
             ngettext("{n} new repo found", "{n} new repos found", len(res[0].added))
-            .format(n=len(res[0].added))))
+            .format(n=len(res[0].added))), label=_("Scanning the projects folder"))
 
     def _update_pathbar(self) -> None:
         while (child := self.address.get_first_child()) is not None:
@@ -453,7 +525,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.ws.set_level(path, clear=True)
             if level or trigger:
                 self.ws.set_level(path, level, trigger)
-        self.run_task(work, lambda _r: self.toast(_("Sync settings saved")))
+        self.run_task(work, lambda _r: self.toast(_("Sync settings saved")), label=_("Saving sync settings"))
 
     def items_for(self, rel: str) -> Item:
         e = self.ws.tree.entries[rel]
@@ -586,8 +658,9 @@ class MainWindow(Adw.ApplicationWindow):
     def on_get(self, path: str) -> None:
         n = sum(1 for e in self.ws.entries(path)
                 if disk.probe(self.ws.root, e) in (DiskState.PLACEHOLDER, DiskState.MISSING))
-        run = lambda *_a: self.run_task(lambda: self.ws.get([path]),  # noqa: E731
-                                        lambda res: self.report_results(res, "get"))
+        run = lambda *_a: self.run_task(lambda: self.ws.get([path], report=self.report),  # noqa: E731
+                                        lambda res: self.report_results(res, "get"),
+                                        label=_("Downloading"))
         if n > CONFIRM_GET_ABOVE:
             dialogs.confirm(self, ngettext("Download {n} repo?", "Download {n} repos?", n).format(n=n),
                             _("Every repo below this folder that is not downloaded yet is cloned now."),
@@ -598,8 +671,9 @@ class MainWindow(Adw.ApplicationWindow):
             run()
 
     def on_sync(self, path: str) -> None:
-        run = lambda *_a: self.run_task(lambda: self.ws.sync([path]),  # noqa: E731
-                                        lambda res: self.report_results(res, "sync"))
+        run = lambda *_a: self.run_task(lambda: self.ws.sync([path], report=self.report),  # noqa: E731
+                                        lambda res: self.report_results(res, "sync"),
+                                        label=_("Syncing"))
         if path in self.ws.tree.entries:
             run()
             return
@@ -655,7 +729,8 @@ class MainWindow(Adw.ApplicationWindow):
                             lambda _r: self._remove(path, False))
 
     def on_publish(self, path: str) -> None:
-        self.run_task(lambda: self.ws.publish_plan(path), self._ask_publish)
+        self.run_task(lambda: self.ws.publish_plan(path, report=self.report), self._ask_publish,
+                      label=_("Counting files"))
 
     def _ask_publish(self, plan) -> None:
         name = paths.name(plan.path)
@@ -706,7 +781,8 @@ class MainWindow(Adw.ApplicationWindow):
             def done(entry):
                 self.toast(_("“{name}” is on GitHub now").format(name=target))
                 self.repos.load()
-            self.run_task(lambda: self.ws.publish(plan.path, target, is_private), done)
+            self.run_task(lambda: self.ws.publish(plan.path, target, is_private, report=self.report), done,
+                          label=_("Publishing “{name}” to GitHub").format(name=target))
         d.connect("response", answer)
         d.present(self)
 
@@ -725,7 +801,8 @@ class MainWindow(Adw.ApplicationWindow):
                                 lambda _r: self._remove(path, from_tree, True))
                 return True
             return False
-        self.run_task(lambda: self.ws.remove(path, from_tree=from_tree, force=force), fail=fail)
+        self.run_task(lambda: self.ws.remove(path, from_tree=from_tree, force=force), fail=fail,
+                      label=_("Removing"))
 
     def on_open(self, path: str) -> None:
         try:
@@ -755,7 +832,7 @@ class MainWindow(Adw.ApplicationWindow):
                          "The home folder itself and system folders cannot be used."))
             return
         dialogs.choose_included(self, root, lambda excluded: self.run_task(
-            lambda: self.ws.init(root, excluded), self._initialized))
+            lambda: self.ws.init(root, excluded), self._initialized, label=_("Scanning the projects folder")))
 
     def _initialized(self, _res) -> None:
         self.show_browser()
@@ -799,9 +876,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _change_root(self, root: Path, mode: str, excluded: list[str]) -> None:
         self.cwd = ""
         if mode == "carry":
-            self.run_task(lambda: self.ws.change_root_carry(root, excluded), self._carried)
+            self.run_task(lambda: self.ws.change_root_carry(root, excluded), self._carried,
+                          label=_("Changing the projects folder"))
         else:
-            self.run_task(lambda: self.ws.change_root_fresh(root, excluded), self._initialized)
+            self.run_task(lambda: self.ws.change_root_fresh(root, excluded), self._initialized,
+                          label=_("Changing the projects folder"))
 
     def on_import(self) -> None:
         d = Gtk.FileDialog(title=_("Open Tree File"))
@@ -822,7 +901,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def import_file(self, path: str) -> None:
         if self.ws.cfg.root:
-            self.run_task(lambda: self.ws.import_(Path(path)), self._imported)
+            self.run_task(lambda: self.ws.import_(Path(path)), self._imported,
+                          label=_("Opening the tree file"))
             return
         d = Gtk.FileDialog(title=_("Choose the Projects Folder for This Computer"),
                            accept_label=_("Use This Folder"))
@@ -854,7 +934,7 @@ class MainWindow(Adw.ApplicationWindow):
             def work():
                 self.ws.add_excluded(excluded)
                 return self.ws.import_(Path(path), root)
-            self.run_task(work, self._imported)
+            self.run_task(work, self._imported, label=_("Opening the tree file"))
         dialogs.choose_included(self, root, go)
 
     def _imported(self, rep) -> None:
@@ -885,7 +965,7 @@ class MainWindow(Adw.ApplicationWindow):
             if r == "move":
                 self.run_task(lambda: self.ws.relocate(src, dst),
                               lambda _x: self._offer_relocations(pending),
-                              lambda exc: self._offer_relocations(pending) or False)
+                              lambda exc: self._offer_relocations(pending) or False, label=_("Moving"))
             else:
                 self._offer_relocations(pending)
         body = _("“{src}” is the repo the tree places at “{dst}”.").format(src=src, dst=dst)
@@ -926,7 +1006,8 @@ class MainWindow(Adw.ApplicationWindow):
                 toast.connect("button-clicked", lambda *_a: self.report_results(bad, "sync"))
                 self.toasts.add_toast(toast)
         if any(self.ws.effective(e.path).level > Level.FREE for e in self.ws.entries("")):
-            self.run_task(lambda: self.ws.sync(auto=True), done, quiet=True)
+            self.run_task(lambda: self.ws.sync(auto=True, report=self.report), done, quiet=True,
+                          label=_("Syncing in the background"))
         return GLib.SOURCE_CONTINUE
 
     # ---- debugging (screenshots for Claude's checks) -------------------
