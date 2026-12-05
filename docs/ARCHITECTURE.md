@@ -223,9 +223,9 @@ normalized remote is a move.
 | M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
-| M5 | sync levels applied in background, notifications | Q6, Q7 |
+| M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | Q6, Q7 |
 | M6 | notice GitHub repos not placed in the tree yet | — |
 | M7 | SSH servers | — |
-| later | macOS, Windows; automatic tree sharing (Q18) | — |
+| later | macOS, Windows; hosted account store (D28) | — |
 
 First usable release = M1-M4.
