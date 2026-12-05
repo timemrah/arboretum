@@ -30,7 +30,7 @@ synced folder (D27), later through a hosted account (D28).
 | 5 | auth | per remote host: token from libsecret (a login made in Arboretum) or from `gh` (D32); handed to git only through the child's environment (D40) |
 | 6 | sources | list the user's repos for the repos panel: GitHub REST (D36), SSH servers (D38) |
 | 7 | CLI `arboretum` | init, scan, status, tree, mkdir, place, mv, rm, relocate, level, export, import, get, sync, login, logout, whoami, repos. Claude verifies through it; a background job can run it |
-| 8 | GTK4/Adw app (`arboretum/gui`) | first run: pick root, choose folders (D41). Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import, export, GitHub login. See "GTK app" |
+| 8 | GTK4/Adw app (`arboretum/gui`) | first run: pick root, choose folders (D41). Full file manager over root (D22). Repos side panel to place repos into the selected or current folder (D23, D43). Per-folder/repo sync level and one-shot actions (D24). Import, export, GitHub login. See "GTK app" |
 | 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
 
 The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
@@ -235,7 +235,7 @@ normalized remote is a move.
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (level, Get All, Sync Now), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
-| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the current folder; auto Getir when the folder's level is L1+ (D23) |
+| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; auto Getir when the folder's level is L1+ (D23) |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
 | `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |
@@ -252,7 +252,7 @@ normalized remote is a move.
   needed); `tools/i18n.py check` fails on any untranslated GUI string.
 - Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
   `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
-  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
+  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
   `gtk4-broadwayd` so nothing opens on the user's screen.
 
 ## Packaging (D17)

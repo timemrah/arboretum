@@ -146,6 +146,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
                                 activate_on_single_click=False, valign=Gtk.Align.START)
         self.list.connect("row-activated", self.on_row_activated)
+        self.list.connect("row-selected", lambda *_a: self.repos.update_button())
         self.empty = Adw.StatusPage(icon_name="folder-symbolic", vexpand=True)
         self.empty_get = Gtk.Button(label=_("Get"), halign=Gtk.Align.CENTER,
                                     css_classes=["pill", "suggested-action"], action_name="win.get-here")
@@ -291,12 +292,17 @@ class MainWindow(Adw.ApplicationWindow):
                 self.show_error(exc)
             return
         self.items = {i.path: i for i in items}
+        # Keep the selection across a refresh: it is the repos panel's target.
+        sel = self.list.get_selected_row()
+        keep = sel.item.path if sel is not None else None
         self.list.remove_all()
         self.rows = {}
         for item in items:
             row = self._row(item)
             self.rows[item.path] = row
             self.list.append(row)
+        if keep in self.rows:
+            self.list.select_row(self.rows[keep])
         self._update_pathbar()
         self._update_bar(bool(items))
         self.repos.update_button()
@@ -473,6 +479,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.navigate(item.path)
         elif item.kind in (Kind.FILE, Kind.LINK):
             self.on_open(item.path)
+
+    def place_target(self) -> str:
+        # The repos panel asks before the list exists.
+        row = self.list.get_selected_row() if hasattr(self, "list") else None
+        return browse.place_target(self.cwd, row.item if row is not None else None)
+
+    def display_path(self, rel: str) -> str:
+        return " › ".join([Path(self.ws.root).name] + (rel.split("/") if rel else []))
 
     def _on_selected(self, fn) -> None:
         row = self.list.get_selected_row()
@@ -741,6 +755,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.navigate(os.environ["ARBORETUM_START"])
         if os.environ.get("ARBORETUM_SIDEBAR"):
             self.repos_btn.set_active(True)
+        if (sel := os.environ.get("ARBORETUM_SELECT")) in self.rows:
+            self.list.select_row(self.rows[sel])
         action = os.environ.get("ARBORETUM_ACTION")
         if action:
             name, _sep, arg = action.partition(":")

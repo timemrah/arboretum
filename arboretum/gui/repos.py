@@ -1,11 +1,11 @@
-"""The repos side panel (D23, D36): the user's GitHub repos, placed into the
-current folder with one click."""
+"""The repos side panel (D23, D36): the user's GitHub repos, placed with one
+click into the folder selected in the list, or else the folder on screen."""
 
 from __future__ import annotations
 
 import threading
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from arboretum import browse, paths
 from arboretum.gui.i18n import _, ngettext
@@ -67,10 +67,26 @@ class ReposPanel:
                                                 hscrollbar_policy=Gtk.PolicyType.NEVER), "list")
         self.view.set_content(self.stack)
 
-        self.place_btn = Gtk.Button(css_classes=["suggested-action"], margin_start=8, margin_end=8,
-                                    margin_top=6, margin_bottom=8)
+        # Where the repos go: the folder selected in the list, else the one
+        # on screen. Shown above the button so a single click on a folder
+        # visibly retargets it.
+        self.target_label = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.START,
+                                      css_classes=["dim-label", "caption"])
+        self.target_clear = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                                       css_classes=["flat", "circular"],
+                                       tooltip_text=_("Place into the open folder instead"))
+        self.target_clear.connect("clicked", lambda *_a: self.win.list.unselect_all())
+        target = Gtk.Box(spacing=6)
+        target.append(Gtk.Image(icon_name="folder-symbolic", css_classes=["dim-label"]))
+        target.append(self.target_label)
+        target.append(self.target_clear)
+        self.place_btn = Gtk.Button(css_classes=["suggested-action"])
         self.place_btn.connect("clicked", self._place)
-        self.view.add_bottom_bar(self.place_btn)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=8, margin_end=8,
+                         margin_top=4, margin_bottom=8)
+        bottom.append(target)
+        bottom.append(self.place_btn)
+        self.view.add_bottom_bar(bottom)
         self.update_button()
 
     # ---- loading -------------------------------------------------------
@@ -166,15 +182,20 @@ class ReposPanel:
 
     def update_button(self) -> None:
         n = len(self.selected())
+        folder = self.win.place_target()
         try:
-            inside = browse.inside_repo(self.win.ws, self.win.cwd)
+            inside = browse.inside_repo(self.win.ws, folder)
         except Exception:
             inside = True
+        self.target_label.set_label(_("Into: {folder}").format(folder=self.win.display_path(folder)))
+        # Hidden by opacity, not visibility, so the row keeps its height.
+        retargeted = folder != self.win.cwd
+        self.target_clear.set_opacity(1 if retargeted else 0)
+        self.target_clear.set_sensitive(retargeted)
         if n == 0:
-            self.place_btn.set_label(_("Select repos to place here"))
+            self.place_btn.set_label(_("Select repos to place"))
         else:
-            self.place_btn.set_label(
-                ngettext("Place {n} Repo Here", "Place {n} Repos Here", n).format(n=n))
+            self.place_btn.set_label(ngettext("Place {n} Repo", "Place {n} Repos", n).format(n=n))
         self.place_btn.set_sensitive(n > 0 and not inside)
         self.place_btn.set_tooltip_text(_("Repos cannot be placed inside a repo") if inside else None)
 
@@ -186,7 +207,7 @@ class ReposPanel:
 
     def _place(self, *_a) -> None:
         repos = self.selected()
-        folder = self.win.cwd
+        folder = self.win.place_target()
         ws = self.win.ws
 
         def work():
@@ -205,8 +226,9 @@ class ReposPanel:
             for row in self.rows:
                 row.check.set_active(False)
             if placed:
-                self.win.toast(ngettext("{n} repo placed", "{n} repos placed", len(placed))
-                               .format(n=len(placed)))
+                self.win.toast(ngettext("{n} repo placed in {folder}", "{n} repos placed in {folder}",
+                                        len(placed)).format(n=len(placed), folder=paths.name(folder)
+                                                            or self.win.display_path(folder)))
             if failed:
                 self.win.alert(_("Some repos were not placed"), "\n".join(failed))
             if results:

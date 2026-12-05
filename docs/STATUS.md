@@ -52,6 +52,7 @@ after the first release.
   (D37). A local launcher for the maintainer is installed (see local.md).
   First hands-on feedback (2026-12-06): the path in the header read as a
   window title and went unnoticed; it is now an address row of its own.
+  Repos can be placed into a folder selected with one click (D43).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

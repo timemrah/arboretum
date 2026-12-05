@@ -237,3 +237,12 @@ exclude later) and was away; Claude chose (a). Stands until they decide.
 ## D42 — `arboretum` without arguments opens the window (Claude, 2026-12-05, M3)
 Same binary for both: no arguments, or a single `.arboretum` file (double
 click), starts the GTK app; any subcommand runs the CLI.
+
+## D43 — Repos go into the selected folder (maintainer, 2026-12-06, M3)
+A single click on a folder in the list selects it, and the repos panel then
+places into that folder without entering it. With no folder selected (or a
+repo or file selected) it places into the open folder. The panel shows the
+target path above its button, with a button to drop back to the open folder.
+The selection survives the refresh after placing. Folders that can take
+repos: tree folders, plain folders, project folders; never a repo, a loose
+git repo, a file or a link.

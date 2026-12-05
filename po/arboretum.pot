@@ -197,13 +197,16 @@ msgstr ""
 msgid "Could not load repos"
 msgstr ""
 
+msgid "Place into the open folder instead"
+msgstr ""
+
 msgid "Show in the tree"
 msgstr ""
 
 msgid "Not placed"
 msgstr ""
 
-msgid "Select repos to place here"
+msgid "Select repos to place"
 msgstr ""
 
 msgid "Repos cannot be placed inside a repo"
@@ -221,19 +224,22 @@ msgstr ""
 msgid "No repos"
 msgstr ""
 
+msgid "Into: {folder}"
+msgstr ""
+
 msgid "Some repos were not placed"
 msgstr ""
 
 msgid "Private"
 msgstr ""
 
-msgid "Place {n} Repo Here"
-msgid_plural "Place {n} Repos Here"
+msgid "Place {n} Repo"
+msgid_plural "Place {n} Repos"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "{n} repo placed"
-msgid_plural "{n} repos placed"
+msgid "{n} repo placed in {folder}"
+msgid_plural "{n} repos placed in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 

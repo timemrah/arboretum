@@ -53,6 +53,19 @@ class Item:
         return self.kind in (Kind.FOLDER, Kind.REPO)
 
 
+# Kinds the repos panel may place repos into when selected.
+_HOLDS_REPOS = (Kind.FOLDER, Kind.PROJECT, Kind.DIR)
+
+
+def place_target(cwd: str, selected: Item | None) -> str:
+    """Where the repos panel places repos: a folder selected in the list,
+    otherwise the folder on screen. Lets the user place without entering the
+    folder first (maintainer, 2026-12-06)."""
+    if selected is not None and selected.kind in _HOLDS_REPOS and selected.enterable:
+        return selected.path
+    return cwd
+
+
 def _has_files(path: str) -> bool:
     try:
         with os.scandir(path) as it:

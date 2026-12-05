@@ -66,3 +66,14 @@ def test_mkdir_inside_repo_is_a_plain_folder(tmp_path, make_remote):
     assert (root / "WEB/lib/docs").is_dir() and "WEB/lib/docs" not in ws.tree.all_folders()
     with pytest.raises(OpError, match="before"):
         ws.mkdir("WEB/site/docs")
+
+
+def test_place_target_is_the_selected_folder_else_the_open_one(tmp_path, make_remote):
+    ws, _root = make_ws(tmp_path, make_remote)
+    web = {i.name: i for i in browse.list_folder(ws, "WEB")}
+    top = {i.name: i for i in browse.list_folder(ws, "")}
+    assert browse.place_target("WEB", None) == "WEB"
+    assert browse.place_target("", top["WEB"]) == "WEB"                 # tree folder
+    assert browse.place_target("WEB", web["project"]) == "WEB/project"  # plain folder with files
+    for name in ("lib", "site", "notes.txt", "link", "loose"):          # not places for repos
+        assert browse.place_target("WEB", web[name]) == "WEB"
