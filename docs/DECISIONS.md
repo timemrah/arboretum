@@ -160,3 +160,18 @@ homepage https://github.com/timemrah/arboretum, callback URL not used by
 device flow but required: use the homepage, "Enable Device Flow" checked) and
 put the resulting client id in the code; it is public by design, there is no
 client secret in the app.
+
+## D33 — Keeping current: timing, background, notifications, clones (maintainer, 2026-12-05, R4)
+- Automatic sync runs every 15 min and at app start; interval configurable.
+- Runs with the app closed: systemd user timer calling the CLI.
+- Notifications only when the user is needed: conflict, failed push, expired
+  login. No notification for a successful sync.
+- Full clones (no partial/shallow by default); submodules cloned with the repo
+  (`--recurse-submodules`). A repo nested inside another repo's working tree
+  is recorded with a warning.
+
+## D34 — Manual or automatic sync, settable per folder and repo (maintainer, 2026-12-05, R4)
+Besides the level, every folder/repo has a trigger: automatic (runs on the
+timer) or manual (runs only on "Şimdi senkronla"). Inherited downward like
+levels, per machine (D26). Root default: automatic (Claude); a user who picks
+"İndir ve güncel tut" expects it to happen by itself.

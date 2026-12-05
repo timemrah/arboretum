@@ -31,7 +31,7 @@ synced folder (D27), later through a hosted account (D28).
 | 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
 | 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
-| 9 | background | applies sync levels periodically, notifications (Q6, Q7) |
+| 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
 
 The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 
@@ -49,7 +49,7 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
   "entries": [
     {"path": "WEB/example-site", "remote": "https://github.com/someone/example-site.git"},
     {"path": "DESKTOP/player", "remote": "https://github.com/someone/music-player.git",
-     "branch": null, "clone": {"filter": null}}
+     "branch": null}
   ]
 }
 ```
@@ -168,6 +168,11 @@ One-shot actions on any folder or repo, independent of level:
 - **Getir / Hepsini indir**: clone every missing repo below.
 - **Şimdi senkronla**: clone missing, pull, push once (auto-commit only where L3).
 
+Trigger (D34): every folder/repo is also automatic (applied on the timer,
+every 15 min and at app start, D33) or manual (applied only on "Şimdi
+senkronla"). Inherited like levels; root default automatic. Levels and
+triggers are per machine (D26).
+
 Lowering a level never removes a clone; it only stops syncing.
 
 ### Rules per repo (D25)
@@ -220,11 +225,11 @@ normalized remote is a move.
 | M | Scope | Blocked by |
 |---|---|---|
 | M0 | repo + docs | done |
-| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — (defaults for Q11, Q16) |
+| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — |
 | M2 | GitHub login, repo list for the picker, Getir of private repos | Q5; OAuth App registration by the maintainer (D32) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
-| M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | Q6, Q7 |
+| M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
 | M6 | notice GitHub repos not placed in the tree yet | — |
 | M7 | SSH servers | — |
 | later | macOS, Windows; hosted account store (D28) | — |
