@@ -195,3 +195,10 @@ on GitHub appears with a "yeni" badge. No notification for new repos.
 Stock GNOME/libadwaita look: follows system light/dark and accent colour, no
 custom theme. Icon: simple tree whose branches are drawn as git branch lines,
 in GNOME icon style (Claude draws it as SVG).
+
+## D38 — SSH servers as a source (maintainer, 2026-12-05, R8)
+Add a server: pick a host from `~/.ssh/config` or type `user@host`, plus a
+base folder on it. Arboretum lists git repos under that folder
+(`find <base> -name '*.git' -type d -prune` over ssh, BatchMode) in the repos
+panel next to GitHub repos; placing, Getir and sync levels work the same.
+Login is the user's ssh key and agent; the app never asks for a password.

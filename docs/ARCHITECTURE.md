@@ -1,7 +1,7 @@
 # Architecture
 
-Status: **proposal**, settled where DECISIONS says so. Parts that depend on an
-open question name it (Qn, see OPEN-QUESTIONS.md).
+Status: design settled through rounds R1-R8 (DECISIONS D21-D38). Change it
+only with a new DECISIONS entry.
 
 ## Overview
 
@@ -28,7 +28,7 @@ synced folder (D27), later through a hosted account (D28).
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treestore | tree storage behind one interface (see "Tree stores"): export / import, synced-folder file, later hosted account; validation; 3-way merge into the active tree |
 | 5 | auth | per remote host: get credentials (D32), store in libsecret, hand them to git without argv or files |
-| 6 | sources | list the user's repos for the repos panel (D36): GitHub REST first, SSH later |
+| 6 | sources | list the user's repos for the repos panel: GitHub REST (D36), SSH servers (D38) |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
 | 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
 | 9 | background | systemd user timer runs `arboretum sync --auto` (D33); notifications only for conflict, failed push, expired login |
@@ -211,7 +211,7 @@ normalized remote is a move.
   the user has it logged in.
 - Git receives the token through `GIT_ASKPASS` pointing at a helper that reads
   it from the child's environment. Never in argv, URLs, or files.
-- SSH remotes (later): the user's `~/.ssh/config` and agent; the app never
+- SSH remotes (D38): the user's `~/.ssh/config` and agent; the app never
   prompts for a passphrase; failure is reported.
 
 ## Packaging (D17)

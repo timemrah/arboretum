@@ -6,7 +6,7 @@ Last update: 2026-12-05.
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
   made public same day), docs, GPL-3.0 license, public README (D19). No code.
 
-## Design rounds with the maintainer (started 2026-12-05)
+## Design rounds with the maintainer (2026-12-05, complete)
 
 One topic per round, one question at a time. After each round: answers into
 DECISIONS, design into ARCHITECTURE/PRODUCT, answered questions out of
@@ -21,10 +21,10 @@ OPEN-QUESTIONS.
 | 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | done |
 | 6 | Repos on GitHub not placed in the tree yet | done |
 | 7 | Look and identity: icon, visual style | done |
-| 8 | SSH servers (short, later milestone) | Q22 |
+| 8 | SSH servers (short, later milestone) | done |
 
-Current: R8. Done: R1 (D21-D26), R2 (D27-D31), R3 (D32), R4 (D33-D34),
-R5 (D35), R6 (D36), R7 (D37). Asked: Q22 (SSH servers).
+All eight rounds done on 2026-12-05 (D21-D38). Only Q8 remains open, for
+after the first release.
 
 ## Next
 1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on
