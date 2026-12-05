@@ -53,7 +53,9 @@ after the first release.
   First hands-on feedback (2026-12-06): the path in the header read as a
   window title and went unnoticed; it is now an address row of its own.
   Repos can be placed into a folder selected with one click (D43). Repos
-  panel: placed repos tinted, filter All / Not Placed / Placed.
+  panel: placed repos tinted, filter All / Not Placed / Placed. Folder bar:
+  sync level and trigger as drop-downs at its start (gear button gone; row
+  menus keep the settings dialog).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

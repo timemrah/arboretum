@@ -12,7 +12,7 @@ from pathlib import Path
 import gi
 
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gio, GLib, GObject, Graphene, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
 
 from arboretum import browse, disk, engine, gitops, paths  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
@@ -133,14 +133,21 @@ class MainWindow(Adw.ApplicationWindow):
                                    margin_top=6))
 
         # Folder bar: where we are, its sync level, and what can be done here.
+        # The sync settings sit in the bar itself as two drop-downs (the
+        # maintainer found the settings dialog one click too far).
         self.bar = Gtk.Box(spacing=6, margin_bottom=12)
-        self.bar_label = Gtk.Label(xalign=0, hexpand=True, wrap=True, css_classes=["dim-label"])
+        self._filling_bar = False
+        self._bar_choices = None
+        self.level_dd = self._dropdown()
+        self.trigger_dd = self._dropdown()
+        self.bar.append(self.level_dd)
+        self.bar.append(self.trigger_dd)
+        self.bar_label = Gtk.Label(xalign=0, hexpand=True, wrap=True, css_classes=["dim-label"],
+                                   margin_start=6)
         self.bar.append(self.bar_label)
         self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
         self.sync_here_btn = Gtk.Button(label=_("Sync Now"), action_name="win.sync-here")
-        self.level_here_btn = Gtk.Button(icon_name="emblem-system-symbolic",
-                                         tooltip_text=_("Sync Settings"), action_name="win.level-here")
-        for b in (self.get_here_btn, self.sync_here_btn, self.level_here_btn):
+        for b in (self.get_here_btn, self.sync_here_btn):
             self.bar.append(b)
 
         self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
@@ -356,15 +363,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.get_here_btn.set_visible(entry is None and in_tree)
         self.sync_here_btn.set_visible(in_tree)
         if in_tree:
-            eff = ws.effective(cwd)
-            own = cwd in ws.cfg.levels
-            text = _("Sync level: {level} · {trigger}").format(
-                level=labels.level_name(eff.level), trigger=labels.trigger_name(eff.trigger))
-            if not own:
-                text += " " + (_("(inherited)") if cwd else _("(default)"))
-            if entry is not None:
-                text = labels.subtitle(self.items_for(cwd)) + " — " + text
-            self.bar_label.set_label(text)
+            self._fill_levels()
+            self.bar_label.set_label(labels.subtitle(self.items_for(cwd)) if entry is not None else "")
         placeholder = state in (DiskState.PLACEHOLDER, DiskState.MISSING)
         inside_unfetched = holder is not None and disk.probe(ws.root, holder) != DiskState.FETCHED
         self._enable("new-folder", not inside_unfetched)
@@ -381,6 +381,64 @@ class MainWindow(Adw.ApplicationWindow):
             self.empty.set_description(
                 _("Create folders, or open Repos and place your GitHub repos here.")
                 if holder is None else "")
+
+    def _dropdown(self) -> Gtk.DropDown:
+        def setup(label_args):
+            f = Gtk.SignalListItemFactory()
+            f.connect("setup", lambda _f, li: li.set_child(Gtk.Label(xalign=0, **label_args)))
+            f.connect("bind", lambda _f, li: li.get_child().set_label(li.get_item().get_string()))
+            return f
+        # The button text is cut short so the bar fits beside the repos
+        # panel; the open list shows the full names.
+        dd = Gtk.DropDown(valign=Gtk.Align.CENTER,
+                          factory=setup({"ellipsize": Pango.EllipsizeMode.END, "max_width_chars": 22}),
+                          list_factory=setup({}))
+        dd.connect("notify::selected", self._on_bar_setting)
+        return dd
+
+    def _fill_levels(self) -> None:
+        ch = self._bar_choices = dialogs.level_choices(self.ws, self.cwd)
+        eff = self.ws.effective(self.cwd)
+        self._filling_bar = True
+        try:
+            self.level_dd.set_model(Gtk.StringList.new(ch.levels))
+            self.level_dd.set_selected(ch.level)
+            self.trigger_dd.set_model(Gtk.StringList.new(ch.triggers))
+            self.trigger_dd.set_selected(ch.trigger)
+        finally:
+            self._filling_bar = False
+        self.level_dd.set_tooltip_text(_("Sync level") + ": " + labels.level_help(eff.level))
+        self.trigger_dd.set_tooltip_text(_("When") + ": " + dialogs.when_help(self.ws, eff.trigger))
+
+    def _on_bar_setting(self, *_a) -> None:
+        if self._filling_bar or self._bar_choices is None:
+            return
+        path, ch = self.cwd, self._bar_choices
+        lv, tr = dialogs.chosen_setting(self.level_dd.get_selected(), self.trigger_dd.get_selected())
+        new = Level.parse(lv) if lv else ch.base_level
+        if new >= Level.SYNC and new > self.ws.effective(path).level:
+            # Pushing (and auto commit) should not start from a slip of the mouse.
+            dialogs.confirm(
+                self, _("Turn on “{level}”?").format(level=labels.level_name(new)),
+                labels.level_help(new) + "\n\n" + _("Applies to this item and to everything inside it "
+                                                     "that has no setting of its own. Only this "
+                                                     "computer is affected."),
+                [("on", _("Turn On"), "suggested")],
+                lambda _r: self._save_level(path, lv, tr), on_cancel=self._fill_levels)
+        else:
+            self._save_level(path, lv, tr)
+
+    def _save_level(self, path: str, level: str | None, trigger: str | None) -> None:
+        if self.busy:
+            self.toast(_("Wait until the current task is finished"))
+            self._fill_levels()
+            return
+
+        def work():
+            self.ws.set_level(path, clear=True)
+            if level or trigger:
+                self.ws.set_level(path, level, trigger)
+        self.run_task(work, lambda _r: self.toast(_("Sync settings saved")))
 
     def items_for(self, rel: str) -> Item:
         e = self.ws.tree.entries[rel]
@@ -533,13 +591,7 @@ class MainWindow(Adw.ApplicationWindow):
             [("go", _("Sync Now"), "suggested")], run)
 
     def on_level(self, path: str) -> None:
-        def save(level, trigger):
-            def work():
-                self.ws.set_level(path, clear=True)
-                if level or trigger:
-                    self.ws.set_level(path, level, trigger)
-            self.run_task(work, lambda _r: self.toast(_("Sync settings saved")))
-        dialogs.level_dialog(self, self.ws, path, save)
+        dialogs.level_dialog(self, self.ws, path, lambda lv, tr: self._save_level(path, lv, tr))
 
     def on_new_folder(self) -> None:
         dialogs.ask_name(self, _("New Folder"), "", _("Create"), lambda name: self.run_task(

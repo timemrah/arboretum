@@ -19,6 +19,9 @@ msgstr ""
 msgid "Default: {value}"
 msgstr ""
 
+msgid "Runs only when you choose Sync Now."
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -29,9 +32,6 @@ msgid "Sync level"
 msgstr ""
 
 msgid "When"
-msgstr ""
-
-msgid "Runs only when you choose Sync Now."
 msgstr ""
 
 msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
@@ -46,6 +46,9 @@ msgstr ""
 msgid "Enter this code on the GitHub page:"
 msgstr ""
 
+msgid "Runs when Arboretum starts and every {n} minutes while it is open."
+msgstr ""
+
 msgid "Log In to GitHub"
 msgstr ""
 
@@ -53,9 +56,6 @@ msgid "Asking GitHub for a code…"
 msgstr ""
 
 msgid "Copy Code and Open GitHub"
-msgstr ""
-
-msgid "Runs when Arboretum starts and every {n} minutes while it is open."
 msgstr ""
 
 msgid "Sync settings for “{name}”"
@@ -309,9 +309,6 @@ msgstr ""
 msgid "Sync Now"
 msgstr ""
 
-msgid "Sync Settings"
-msgstr ""
-
 msgid "Get"
 msgstr ""
 
@@ -322,6 +319,9 @@ msgid "This repo has a place in the tree. Get downloads it now."
 msgstr ""
 
 msgid "Empty folder"
+msgstr ""
+
+msgid "Wait until the current task is finished"
 msgstr ""
 
 msgid "Sync Settings…"
@@ -381,9 +381,6 @@ msgstr ""
 msgid "Parent Folder"
 msgstr ""
 
-msgid "Wait until the current task is finished"
-msgstr ""
-
 msgid "{n} repo needs attention"
 msgid_plural "{n} repos need attention"
 msgstr[0] ""
@@ -402,10 +399,10 @@ msgstr[1] ""
 msgid "Nothing to do"
 msgstr ""
 
-msgid "Sync level: {level} · {trigger}"
+msgid "Create folders, or open Repos and place your GitHub repos here."
 msgstr ""
 
-msgid "Create folders, or open Repos and place your GitHub repos here."
+msgid "Sync settings saved"
 msgstr ""
 
 msgid "More"
@@ -447,10 +444,10 @@ msgstr ""
 msgid "Repos"
 msgstr ""
 
-msgid "(inherited)"
+msgid "Turn on “{level}”?"
 msgstr ""
 
-msgid "(default)"
+msgid "Turn On"
 msgstr ""
 
 msgid "Open"
@@ -462,9 +459,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Download"
-msgstr ""
-
-msgid "Sync settings saved"
 msgstr ""
 
 msgid "Remove “{name}”?"

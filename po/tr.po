@@ -510,3 +510,9 @@ msgstr "Yerleşmemiş"
 
 msgid "Placed"
 msgstr "Yerleşmiş"
+
+msgid "Turn on “{level}”?"
+msgstr "“{level}” açılsın mı?"
+
+msgid "Turn On"
+msgstr "Aç"

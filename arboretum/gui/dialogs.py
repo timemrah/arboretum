@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from gi.repository import Adw, Gdk, GLib, GObject, Gtk
@@ -41,7 +42,7 @@ def ask_name(parent: Gtk.Widget, heading: str, initial: str, accept: str,
 
 
 def confirm(parent: Gtk.Widget, heading: str, body: str, responses: list[tuple[str, str, str]],
-            on_response: Callable[[str], None]) -> None:
+            on_response: Callable[[str], None], on_cancel: Callable[[], None] | None = None) -> None:
     """responses: (id, label, "suggested" | "destructive" | "")."""
     d = Adw.AlertDialog(heading=heading, body=body)
     d.add_response("cancel", _("Cancel"))
@@ -53,7 +54,7 @@ def confirm(parent: Gtk.Widget, heading: str, body: str, responses: list[tuple[s
             d.set_default_response(rid)
         elif look == "destructive":
             d.set_response_appearance(rid, Adw.ResponseAppearance.DESTRUCTIVE)
-    d.connect("response", lambda _d, r: r != "cancel" and on_response(r))
+    d.connect("response", lambda _d, r: on_response(r) if r != "cancel" else on_cancel and on_cancel())
     d.present(parent)
 
 
@@ -63,8 +64,19 @@ def message(parent: Gtk.Widget, heading: str, body: str) -> None:
     d.present(parent)
 
 
-def level_dialog(parent: Gtk.Widget, ws, path: str,
-                 on_save: Callable[[str | None, str | None], None]) -> None:
+@dataclass
+class LevelChoices:
+    """The two sync setting lists for one tree path. Item 0 of each is
+    "inherit" (or "default" at the root); the rest are the explicit values."""
+    levels: list[str]
+    triggers: list[str]
+    level: int
+    trigger: int
+    base_level: Level
+    base_trigger: str
+
+
+def level_choices(ws, path: str) -> LevelChoices:
     current = ws.cfg.levels.get(path, {})
     if path:
         base = ws.effective(paths.parent(path))
@@ -73,14 +85,34 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     else:
         base_level, base_trigger = levels.DEFAULT_LEVEL, levels.DEFAULT_TRIGGER
         inherit = _("Default: {value}")
-    level_row = Adw.ComboRow(title=_("Sync level"), use_subtitle=True, model=Gtk.StringList.new(
-        [inherit.format(value=level_name(base_level))] + [level_name(lv) for lv in Level]))
-    trigger_row = Adw.ComboRow(title=_("When"), use_subtitle=True, model=Gtk.StringList.new(
-        [inherit.format(value=trigger_name(base_trigger)), trigger_name(AUTO), trigger_name(MANUAL)]))
-    if "level" in current:
-        level_row.set_selected(1 + int(Level.parse(current["level"])))
-    if current.get("trigger") in (AUTO, MANUAL):
-        trigger_row.set_selected(1 + (AUTO, MANUAL).index(current["trigger"]))
+    return LevelChoices(
+        [inherit.format(value=level_name(base_level))] + [level_name(lv) for lv in Level],
+        [inherit.format(value=trigger_name(base_trigger)), trigger_name(AUTO), trigger_name(MANUAL)],
+        1 + int(Level.parse(current["level"])) if "level" in current else 0,
+        1 + (AUTO, MANUAL).index(current["trigger"]) if current.get("trigger") in (AUTO, MANUAL) else 0,
+        base_level, base_trigger)
+
+
+def chosen_setting(level: int, trigger: int) -> tuple[str | None, str | None]:
+    """List positions back to Workspace.set_level arguments; None = inherit."""
+    return (None if level == 0 else list(Level)[level - 1].label,
+            None if trigger == 0 else (AUTO, MANUAL)[trigger - 1])
+
+
+def when_help(ws, trigger: str) -> str:
+    return (_("Runs when Arboretum starts and every {n} minutes while it is open.")
+            .format(n=ws.cfg.sync_interval_minutes) if trigger == AUTO
+            else _("Runs only when you choose Sync Now."))
+
+
+def level_dialog(parent: Gtk.Widget, ws, path: str,
+                 on_save: Callable[[str | None, str | None], None]) -> None:
+    ch = level_choices(ws, path)
+    base_level, base_trigger = ch.base_level, ch.base_trigger
+    level_row = Adw.ComboRow(title=_("Sync level"), use_subtitle=True,
+                             model=Gtk.StringList.new(ch.levels), selected=ch.level)
+    trigger_row = Adw.ComboRow(title=_("When"), use_subtitle=True,
+                               model=Gtk.StringList.new(ch.triggers), selected=ch.trigger)
     rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     rows.append(level_row)
     rows.append(trigger_row)
@@ -90,18 +122,13 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     box.append(help_label)
 
     def chosen() -> tuple[str | None, str | None]:
-        lv = level_row.get_selected()
-        tr = trigger_row.get_selected()
-        return (None if lv == 0 else list(Level)[lv - 1].label,
-                None if tr == 0 else (AUTO, MANUAL)[tr - 1])
+        return chosen_setting(level_row.get_selected(), trigger_row.get_selected())
 
     def update(*_a):
         lv, tr = chosen()
         level = Level.parse(lv) if lv else base_level
         trigger = tr or base_trigger
-        when = (_("Runs when Arboretum starts and every {n} minutes while it is open.")
-                .format(n=ws.cfg.sync_interval_minutes) if trigger == AUTO
-                else _("Runs only when you choose Sync Now."))
+        when = when_help(ws, trigger)
         help_label.set_label(level_help(level) + ("\n\n" + when if level > Level.PLACE else ""))
     level_row.connect("notify::selected", update)
     trigger_row.connect("notify::selected", update)
