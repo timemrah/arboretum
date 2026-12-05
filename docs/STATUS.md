@@ -15,7 +15,7 @@ OPEN-QUESTIONS.
 | R | Topic | Open questions |
 |---|---|---|
 | 1 | Main screen and daily use: what the user sees, entry states, Getir | done |
-| 2 | First run and moving to a new machine: export, import, root, repos already present | Q13, Q19 |
+| 2 | First run and moving to a new machine: export, import, root, repos already present | done |
 | 3 | GitHub login | Q10 |
 | 4 | Keeping repos current: when, notifications, background (levels decided in R1) | Q6, Q7, Q11, Q16 |
 | 5 | Changing the tree: add, move, remove, rename; carrying changes to other machines | Q9 |
@@ -23,8 +23,7 @@ OPEN-QUESTIONS.
 | 7 | Look and identity: icon, visual style | — |
 | 8 | SSH servers (short, later milestone) | — |
 
-Current: R2. Answered: D27 (synced-folder tree file), D28 (hosted account
-later, structure ready). D29 (non-git folders). Asked: Q13 + Q19 together.
+Current: R3. R1 done (D21-D26), R2 done (D27-D31). Asked: Q10 (GitHub login).
 
 ## Next
 1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on

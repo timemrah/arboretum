@@ -139,3 +139,12 @@ A folder outside any repo that holds only folders (a category, possibly empty)
 is a tree folder and travels in the tree. A folder that directly holds files
 is a non-git project: stays on its machine only, shown with a "git'te değil"
 badge. Later: "GitHub'a yükle" turns it into a repo.
+
+## D30 — One root per machine (maintainer, 2026-12-05, R2)
+Data model may allow more later; the UI assumes one.
+
+## D31 — Repo already present elsewhere in the root (maintainer, 2026-12-05, R2)
+On import, a repo found inside the root at another path than the tree says
+(matched by normalized remote) is shown with two choices: move it into place
+(only if clean) or leave it where it is (the tree path gets a placeholder).
+Never moved without asking. The app searches only inside the root.

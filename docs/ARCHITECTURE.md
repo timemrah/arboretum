@@ -110,7 +110,8 @@ both sides is shown to the user to pick. Write the file atomically (temp name
 2. Validate. Show summary: folders, repos, remote hosts needed.
 3. Choose root (default: expanded `root_hint`).
 4. Plan against disk: repos already present with matching origin count as
-   fetched; conflicts are listed (Q19 for repos present at other paths).
+   fetched; conflicts are listed; repos found at other paths in the root get
+   "move into place / leave" (D31).
 5. Create folders and placeholders. Needs no network, no login.
 6. Ask for the login of each remote host when it is first needed (first Getir
    of a private repo, or right away if the user wants). Public repos need none.
@@ -219,7 +220,7 @@ normalized remote is a move.
 | M | Scope | Blocked by |
 |---|---|---|
 | M0 | repo + docs | done |
-| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — (defaults for Q11, Q13, Q16) |
+| M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — (defaults for Q11, Q16) |
 | M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
