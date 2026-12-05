@@ -27,7 +27,7 @@ synced folder (D27), later through a hosted account (D28).
 | 2 | gitops | wrapper over `git` CLI: clone, fetch, `status --porcelain=v2 --branch`, `merge --ff-only`, `rebase`/`rebase --abort`, add/commit, push. Env `GIT_TERMINAL_PROMPT=0`, ssh `BatchMode=yes`, timeouts |
 | 3 | scanner | walk root, find repos (dir with `.git`; do not descend into a repo), read `origin`, emit entries with relative paths |
 | 4 | treestore | tree storage behind one interface (see "Tree stores"): export / import, synced-folder file, later hosted account; validation; 3-way merge into the active tree |
-| 5 | auth | per remote host: get credentials, store in libsecret, hand them to git without argv or files (Q10) |
+| 5 | auth | per remote host: get credentials (D32), store in libsecret, hand them to git without argv or files |
 | 6 | sources | list the user's repos for the "clone here" picker: GitHub REST first, SSH later (Q5) |
 | 7 | CLI `arboretum` | scan, import, export, plan, apply, get, get-all, status, sync, set-level. Claude verifies through it; a background job can run it |
 | 8 | GTK4/Adw app | first run: pick root. Full file manager over root (D22). Repos side panel to place repos into the current folder (D23). Per-folder/repo sync level and one-shot actions (D24). Import wizard, export, settings |
@@ -195,7 +195,7 @@ normalized remote is a move.
 | entry removed | remove the empty dir | mark orphan, never delete |
 | remote changed | update tree only | report; offer `git remote set-url` |
 
-## Auth and transport (Q10)
+## Auth and transport (D32)
 
 - GitHub over HTTPS. Token stored in libsecret per host, or taken from `gh` if
   the user has it logged in.
@@ -221,7 +221,7 @@ normalized remote is a move.
 |---|---|---|
 | M0 | repo + docs | done |
 | M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | — (defaults for Q11, Q16) |
-| M2 | GitHub login, repo list for the picker, Getir of private repos | Q5, Q10 |
+| M2 | GitHub login, repo list for the picker, Getir of private repos | Q5; OAuth App registration by the maintainer (D32) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | — |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | Q6, Q7 |

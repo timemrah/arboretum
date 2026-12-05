@@ -148,3 +148,15 @@ On import, a repo found inside the root at another path than the tree says
 (matched by normalized remote) is shown with two choices: move it into place
 (only if clean) or leave it where it is (the tree path gets a placeholder).
 Never moved without asking. The app searches only inside the root.
+
+## D32 — GitHub login (maintainer, 2026-12-05, R3)
+1. `gh` logged in: use its token silently.
+2. Otherwise: device flow with Arboretum's own GitHub OAuth App (scope
+   `repo`, plus `read:org` to list org repos); token in libsecret.
+3. Fallback: user pastes a personal access token.
+The OAuth App must be registered once by the maintainer on github.com (no API
+for it). When M2 starts, give the maintainer the exact form values (name,
+homepage https://github.com/timemrah/arboretum, callback URL not used by
+device flow but required: use the homepage, "Enable Device Flow" checked) and
+put the resulting client id in the code; it is public by design, there is no
+client secret in the app.
