@@ -528,3 +528,53 @@ msgstr "Ağacı taşı"
 
 msgid "Projects folder changed to “{name}”"
 msgstr "Projeler klasörü artık “{name}”"
+
+msgid "The commits already in this folder go to a new repository on your GitHub account. Uncommitted changes stay on this computer."
+msgstr "Bu klasördeki commit'ler GitHub hesabınızda yeni bir repoya yüklenir. Commit edilmemiş değişiklikler bu bilgisayarda kalır."
+
+msgid "Publish"
+msgstr "Yükle"
+
+msgid "Publish to GitHub…"
+msgstr "GitHub'a yükle…"
+
+msgid "GitHub refuses files over 100 MB"
+msgstr "GitHub 100 MB'tan büyük dosyaları kabul etmiyor"
+
+msgid "Nothing to upload"
+msgstr "Yüklenecek bir şey yok"
+
+msgid "Repository name"
+msgstr "Repo adı"
+
+msgid "Only you and the people you invite can see it"
+msgstr "Yalnız siz ve davet ettikleriniz görebilir"
+
+msgid "{files} ({size}) go to a new repository on your GitHub account. Files that .gitignore lists are left out."
+msgstr "{files} ({size}) GitHub hesabınızda yeni bir repoya yüklenir. .gitignore içinde adı geçen dosyalar yüklenmez."
+
+msgid "Choose another name"
+msgstr "Başka bir ad seçin"
+
+msgid "A repository name may hold only letters, digits, “.”, “_” and “-”."
+msgstr "Repo adında yalnız harf, rakam, “.”, “_” ve “-” olabilir."
+
+msgid "“{name}” is empty."
+msgstr "“{name}” boş."
+
+msgid "Publish “{name}” to GitHub?"
+msgstr "“{name}” GitHub'a yüklensin mi?"
+
+msgid "“{name}” is on GitHub now"
+msgstr "“{name}” artık GitHub'da"
+
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} dosya"
+msgstr[1] "{n} dosya"
+
+msgid "This folder holds other git repositories"
+msgstr "Bu klasörde başka git repoları var"
+
+msgid "Git would leave their files out. Publish them on their own, or remove them from this folder first:"
+msgstr "Git onların dosyalarını yüklemez. Onları ayrıca yükleyin ya da önce bu klasörden çıkarın:"

@@ -282,6 +282,12 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
+msgid "The commits already in this folder go to a new repository on your GitHub account. Uncommitted changes stay on this computer."
+msgstr ""
+
+msgid "Publish"
+msgstr ""
+
 msgid "The folder goes to the trash and an empty folder stays in its place. The repo stays in the tree; Get downloads it again. The repository on GitHub is never touched."
 msgstr ""
 
@@ -330,6 +336,9 @@ msgstr ""
 msgid "Sync Settings…"
 msgstr ""
 
+msgid "Publish to GitHub…"
+msgstr ""
+
 msgid "Rename…"
 msgstr ""
 
@@ -347,6 +356,26 @@ msgstr ""
 
 msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
 msgstr ""
+
+msgid "GitHub refuses files over 100 MB"
+msgstr ""
+
+msgid "This folder holds other git repositories"
+msgstr ""
+
+msgid "Nothing to upload"
+msgstr ""
+
+msgid "Repository name"
+msgstr ""
+
+msgid "Only you and the people you invite can see it"
+msgstr ""
+
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Choose Your Projects Folder"
 msgstr ""
@@ -428,6 +457,15 @@ msgstr[1] ""
 msgid "The empty folder goes away on every computer. The repository on GitHub is never touched."
 msgstr ""
 
+msgid "{files} ({size}) go to a new repository on your GitHub account. Files that .gitignore lists are left out."
+msgstr ""
+
+msgid "Choose another name"
+msgstr ""
+
+msgid "A repository name may hold only letters, digits, “.”, “_” and “-”."
+msgstr ""
+
 msgid "Remove “{name}” from this computer?"
 msgstr ""
 
@@ -500,6 +538,15 @@ msgstr ""
 msgid "The folder and every repo in it leave the tree on every computer. Downloaded repos and other files in it go to the trash."
 msgstr ""
 
+msgid "Git would leave their files out. Publish them on their own, or remove them from this folder first:"
+msgstr ""
+
+msgid "“{name}” is empty."
+msgstr ""
+
+msgid "Publish “{name}” to GitHub?"
+msgstr ""
+
 msgid "Logged in to GitHub as {login}"
 msgstr ""
 
@@ -507,6 +554,9 @@ msgid "Details"
 msgstr ""
 
 msgid "Remove “{name}” from the tree?"
+msgstr ""
+
+msgid "“{name}” is on GitHub now"
 msgstr ""
 
 msgid "Move to Trash Anyway"

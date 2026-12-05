@@ -14,6 +14,7 @@ from arboretum.cli import main
 from arboretum.config import Config, State
 from arboretum.tree import Tree
 from arboretum.workspace import OpError, Workspace
+from tests.conftest import git
 
 
 def resp(status, data, headers=None):
@@ -31,11 +32,22 @@ class FakeHub:
     def __init__(self, token="tok-good", repos=(), scopes="repo, read:org"):
         self.token, self.repos, self.scopes = token, list(repos), scopes
         self.urls = []
+        self.created = []           # bodies of POST /user/repos
+        self.new_url = None         # name -> clone URL handed out for a created repo
 
     def __call__(self, method, url, headers, body):
         self.urls.append(url)
         if headers.get("Authorization") != f"Bearer {self.token}":
             return resp(401, {"message": "Bad credentials"})
+        if method == "POST" and url == f"{github.API}/user/repos":
+            req = json.loads(body)
+            if any(r["full_name"] == f"someone/{req['name']}" for r in self.repos):
+                return resp(422, {"message": "Repository creation failed.",
+                                  "errors": [{"message": "name already exists on this account"}]})
+            self.created.append(req)
+            new = repo(f"someone/{req['name']}", private=req["private"], clone_url=self.new_url(req["name"]))
+            self.repos.append(new)
+            return resp(201, new)
         if url == f"{github.API}/user":
             h = {"X-OAuth-Scopes": self.scopes} if self.scopes is not None else {}
             return resp(200, {"login": "someone"}, h)
@@ -264,3 +276,90 @@ def test_cli_login_whoami_repos_logout(tmp_path, keyring, hub, monkeypatch, caps
     assert "as someone" in out and "someone (from keyring)" in out
     assert "org/tool [private]  not placed" in out and "someone/fork" not in out
     assert main(["logout"]) == 0 and keyring.tokens == {}
+
+
+# ---- publishing a folder as a new GitHub repo (D46) ----------------------
+
+def empty_bare(tmp_path, name):
+    bare = tmp_path / "gh" / f"{name}.git"
+    bare.parent.mkdir(parents=True, exist_ok=True)
+    git("init", "--bare", "-q", str(bare))
+    return bare
+
+
+def test_publish_creates_repo_commits_and_pushes(tmp_path, keyring, hub):
+    ws = ws_with(tmp_path, keyring, token="tok-good")
+    root = ws.root
+    ws.mkdir("VAULT")
+    (root / "VAULT/sub").mkdir()
+    (root / "VAULT/a.txt").write_text("a")
+    (root / "VAULT/sub/b.txt").write_text("b")
+    (root / "VAULT/.gitignore").write_text("*.log\n")
+    (root / "VAULT/x.log").write_text("noise")
+    bare = empty_bare(tmp_path, "vault")
+    hub.new_url = lambda name: str(bare)
+    plan = ws.publish_plan("VAULT")
+    assert (plan.files, plan.has_git, plan.too_big) == (4, False, [])
+    entry = ws.publish("VAULT", "vault", private=True)
+    assert hub.created == [{"name": "vault", "private": True, "description": "", "auto_init": False}]
+    assert entry.path == "VAULT" and "VAULT" in ws.tree.entries and "VAULT" not in ws.tree.folders
+    files = git("ls-tree", "-r", "--name-only", "main", cwd=bare).split()
+    assert sorted(files) == [".gitignore", "a.txt", "sub/b.txt"]          # .gitignore respected
+    st = gitops.status(root / "VAULT")
+    assert st.upstream == "origin/main" and st.ahead == 0
+
+
+def test_publish_pushes_existing_commits_without_committing_leftovers(tmp_path, keyring, hub):
+    ws = ws_with(tmp_path, keyring, token="tok-good")
+    root = ws.root
+    (root / "tool").mkdir()
+    git("init", "-q", str(root / "tool"))
+    (root / "tool/done.txt").write_text("1")
+    git("add", ".", cwd=root / "tool")
+    git("commit", "-qm", "mine", cwd=root / "tool")
+    (root / "tool/wip.txt").write_text("not yet")
+    bare = empty_bare(tmp_path, "tool")
+    hub.new_url = lambda name: str(bare)
+    assert ws.publish_plan("tool").has_commits
+    ws.publish("tool", "tool", private=False)
+    assert git("ls-tree", "-r", "--name-only", "main", cwd=bare).split() == ["done.txt"]
+    assert (root / "tool/wip.txt").exists()
+
+
+def test_publish_refusals_change_nothing(tmp_path, keyring, hub, make_remote):
+    ws = ws_with(tmp_path, keyring, token="tok-good")
+    root = ws.root
+    hub.new_url = lambda name: str(empty_bare(tmp_path, name))
+    (root / "OTHER").mkdir()
+    (root / "OTHER/f.txt").write_text("x")
+    with pytest.raises(OpError, match="already exists"):
+        ws.publish("OTHER", "site")                         # name taken on GitHub
+    assert not (root / "OTHER/.git").exists()               # checked before touching the folder
+    (root / "OTHER/inner").mkdir()
+    git("init", "-q", str(root / "OTHER/inner"))
+    assert ws.publish_plan("OTHER").nested == ["inner"]
+    with pytest.raises(OpError, match="inner"):
+        ws.publish("OTHER", "other")
+    (root / "OTHER/inner/.git").rename(root / "OTHER/inner/not-git")
+    (root / "IGNORED").mkdir()
+    (root / "IGNORED/.gitignore").write_text("*\n")
+    with pytest.raises(OpError, match="ignored"):
+        ws.publish("IGNORED", "ignored")
+    with pytest.raises(OpError, match="repository name"):
+        ws.publish("OTHER", "bad name")
+    (root / "EMPTY").mkdir()
+    with pytest.raises(OpError, match="empty"):
+        ws.publish("EMPTY", "empty")
+    with open(root / "OTHER/huge.bin", "wb") as fh:
+        fh.truncate(github_limit := 101 * 1024 * 1024)
+    assert ws.publish_plan("OTHER").too_big == ["huge.bin"] and github_limit
+    with pytest.raises(OpError, match="100 MB"):
+        ws.publish("OTHER", "other")
+    rem = make_remote("lib")
+    ws.mkdir("WEB")
+    ws.place(rem.url, "WEB", name="lib")
+    with pytest.raises(OpError, match="holds 1 repo"):
+        ws.publish_plan("WEB")
+    with pytest.raises(OpError, match="already a repo"):
+        ws.publish_plan("WEB/lib")
+    assert hub.created == []

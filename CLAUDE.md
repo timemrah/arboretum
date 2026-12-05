@@ -111,7 +111,7 @@ off-limits folders from local.md passed as `--exclude`.
 | `paths`, `remotes`, `tree`, `levels`, `syncrules` | pure core: path rules, URL keys, tree model + diff + 3-way merge, levels, next sync step |
 | `gitops` | git CLI wrapper, status parser, credential scrubbing |
 | `auth` | token per host from keyring or gh; `git_env` hands it to git via env only (D40) |
-| `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`) |
+| `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`, create repo) |
 | `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |
 | `scanner` | read an existing tree, adopt into the tree |
 | `browse` | one folder's items for the file manager (disk merged with tree) |

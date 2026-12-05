@@ -23,7 +23,14 @@ from arboretum.gui.repos import ReposPanel  # noqa: E402
 from arboretum.levels import MANUAL, Level  # noqa: E402
 from arboretum.trash import TrashError  # noqa: E402
 from arboretum.tree import Tree  # noqa: E402
-from arboretum.workspace import NeedsConfirmation, OpError, Workspace, check_root  # noqa: E402
+from arboretum.workspace import (  # noqa: E402
+    NeedsConfirmation,
+    OpError,
+    Workspace,
+    check_root,
+    suggest_repo_name,
+    valid_repo_name,
+)
 
 CONFIRM_GET_ABOVE = 5
 
@@ -172,7 +179,8 @@ class MainWindow(Adw.ApplicationWindow):
     # ---- actions -------------------------------------------------------
 
     def _actions(self, app: Adw.Application) -> None:
-        with_path = {"get": self.on_get, "free": self.on_free, "sync": self.on_sync, "level": self.on_level,
+        with_path = {"get": self.on_get, "free": self.on_free, "publish": self.on_publish,
+                     "sync": self.on_sync, "level": self.on_level,
                      "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
                      "go": self.navigate}
         for name, fn in with_path.items():
@@ -511,6 +519,9 @@ class MainWindow(Adw.ApplicationWindow):
             add(first, _("Open"), "win.open")
         else:
             add(first, _("Open in Files"), "win.open")
+        if (item.kind in (Kind.FOLDER, Kind.PROJECT, Kind.LOOSE_REPO, Kind.DIR) and not item.repos
+                and self.ws.tree.entry_containing(item.path) is None):
+            add(first, _("Publish to GitHub…"), "win.publish")
         if item.state != DiskState.MISSING:
             add(second, _("Rename…"), "win.rename")
         add(second, _("Remove…") if item.in_tree else _("Move to Trash…"), "win.remove")
@@ -642,6 +653,62 @@ class MainWindow(Adw.ApplicationWindow):
             dialogs.confirm(self, _("Move “{name}” to the trash?").format(name=name), "",
                             [("trash", _("Move to Trash"), "destructive")],
                             lambda _r: self._remove(path, False))
+
+    def on_publish(self, path: str) -> None:
+        self.run_task(lambda: self.ws.publish_plan(path), self._ask_publish)
+
+    def _ask_publish(self, plan) -> None:
+        name = paths.name(plan.path)
+        if plan.too_big:
+            more = len(plan.too_big) - 10
+            self.alert(_("GitHub refuses files over 100 MB"),
+                       "\n".join(plan.too_big[:10]) + (f"\n… (+{more})" if more > 0 else ""))
+            return
+        if plan.nested:
+            self.alert(_("This folder holds other git repositories"),
+                       _("Git would leave their files out. Publish them on their own, or remove "
+                         "them from this folder first:") + "\n" + "\n".join(plan.nested[:10]))
+            return
+        if plan.files == 0 and not plan.has_commits:
+            self.alert(_("Nothing to upload"), _("“{name}” is empty.").format(name=name))
+            return
+        repo_name = Adw.EntryRow(title=_("Repository name"), text=suggest_repo_name(name))
+        private = Adw.SwitchRow(title=_("Private"), active=True,
+                                subtitle=_("Only you and the people you invite can see it"))
+        rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        rows.append(repo_name)
+        rows.append(private)
+        files = ngettext("{n} file", "{n} files", plan.files).format(n=plan.files)
+        if plan.has_commits:
+            body = _("The commits already in this folder go to a new repository on your GitHub "
+                     "account. Uncommitted changes stay on this computer.")
+        else:
+            body = _("{files} ({size}) go to a new repository on your GitHub account. Files that "
+                     ".gitignore lists are left out.").format(files=files, size=GLib.format_size(plan.size))
+        d = Adw.AlertDialog(heading=_("Publish “{name}” to GitHub?").format(name=name), body=body)
+        d.set_extra_child(rows)
+        d.add_response("cancel", _("Cancel"))
+        d.add_response("publish", _("Publish"))
+        d.set_response_appearance("publish", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("publish")
+        d.set_close_response("cancel")
+
+        def answer(_d, r):
+            if r != "publish":
+                return
+            target = repo_name.get_text().strip()
+            if not valid_repo_name(target):
+                self.alert(_("Choose another name"),
+                           _("A repository name may hold only letters, digits, “.”, “_” and “-”."))
+                return
+            is_private = private.get_active()
+
+            def done(entry):
+                self.toast(_("“{name}” is on GitHub now").format(name=target))
+                self.repos.load()
+            self.run_task(lambda: self.ws.publish(plan.path, target, is_private), done)
+        d.connect("response", answer)
+        d.present(self)
 
     def on_free(self, path: str) -> None:
         dialogs.confirm(

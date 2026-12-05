@@ -5,6 +5,7 @@ the CLI and the GUI share. The GUI must not need logic that lives elsewhere.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -40,6 +41,36 @@ class StatusRow:
     effective: Effective
     repo: RepoStatus | None = None
     error: str | None = None
+
+
+@dataclass
+class PublishPlan:
+    """What "Publish to GitHub" would upload from one folder (D46)."""
+    path: str
+    files: int = 0
+    size: int = 0
+    too_big: list[str] = field(default_factory=list)   # over GitHub's 100 MB file limit
+    has_git: bool = False           # already a git repo (without a remote)
+    has_commits: bool = False
+    nested: list[str] = field(default_factory=list)    # git repos inside: git would not upload them
+
+
+GITHUB_FILE_LIMIT = 100 * 1024 * 1024
+_REPO_NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
+
+
+def valid_repo_name(name: str) -> bool:
+    return bool(_REPO_NAME.fullmatch(name)) and name not in (".", "..") and not name.endswith(".git")
+
+
+_TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+
+
+def suggest_repo_name(folder: str) -> str:
+    """A GitHub-safe name from a folder name: "Arzu Şanlı" -> "Arzu-Sanli"."""
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", folder.translate(_TR)).strip("-.")
+    name = name.removesuffix(".git")[:100]
+    return name if valid_repo_name(name) else "repo"
 
 
 @dataclass
@@ -705,6 +736,96 @@ class Workspace:
                 continue
             rows.append(RepoRow(repo, where))
         return rows
+
+    # ---- publishing a folder to GitHub (D46) ---------------------------
+
+    def publish_plan(self, path: str) -> PublishPlan:
+        path = self.tree_path(path)
+        if not path:
+            raise OpError("the root itself cannot become a repo")
+        self._check_allowed(path)
+        if path in self.tree.entries or self.tree.entry_containing(path):
+            raise OpError(f"{path} is already a repo or inside one")
+        below = [p for p in self.tree.entries if paths.is_within(p, path)]
+        if below:
+            raise OpError(f"{path} holds {len(below)} repo(s) of the tree; a repo cannot contain them")
+        folder = self._abs(path)
+        if not folder.is_dir():
+            raise OpError(f"{path} is not a folder")
+        plan = PublishPlan(path, has_git=gitops.is_repo(folder))
+        if plan.has_git:
+            if gitops.origin_url(folder):
+                raise OpError(f"{path} is already linked to a remote repository")
+            head = gitops.run(["rev-parse", "--verify", "-q", "HEAD"], cwd=folder, check=False)
+            plan.has_commits = head.returncode == 0
+        for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+            if ".git" in dirnames or ".git" in filenames:
+                if Path(dirpath) != folder:
+                    plan.nested.append(str(Path(dirpath).relative_to(folder)))
+            dirnames[:] = [d for d in dirnames if d != ".git"]
+            for f in filenames:
+                p = Path(dirpath) / f
+                try:
+                    size = p.lstat().st_size
+                except OSError:
+                    continue
+                plan.files += 1
+                plan.size += size
+                if size > GITHUB_FILE_LIMIT:
+                    plan.too_big.append(str(p.relative_to(folder)))
+        return plan
+
+    def publish(self, path: str, name: str, private: bool = True, description: str = "") -> Entry:
+        """Create a GitHub repo and upload the folder to it: git init if
+        needed, commit everything (respecting .gitignore) when there is no
+        commit yet, push. The folder becomes a tree entry. Nothing on disk is
+        removed; on failure the folder keeps whatever git state it reached."""
+        plan = self.publish_plan(path)
+        path = plan.path
+        if not valid_repo_name(name):
+            raise OpError(f"{name!r} cannot be a GitHub repository name (letters, digits, . _ -)")
+        if plan.too_big:
+            raise OpError("GitHub refuses files over 100 MB: " + ", ".join(plan.too_big[:5]))
+        if plan.nested:
+            raise OpError("git repos inside would not be uploaded: " + ", ".join(plan.nested[:5]))
+        if plan.files == 0 and not plan.has_commits:
+            raise OpError(f"{path} is empty: there is nothing to upload")
+        cred = self.auth.credential(auth.GITHUB)
+        if cred is None:
+            raise OpError("not logged in to GitHub")
+        client = github.Client(cred.token)
+        folder = self._abs(path)
+        # Everything that can fail on this computer happens before the repo
+        # exists on GitHub, so a refusal leaves no empty repo behind.
+        try:
+            if client.repo(f"{client.user().login}/{name}"):
+                raise OpError(f"a repository named {name} already exists on your GitHub account")
+            if not plan.has_git:
+                gitops.run(["init", "-q", "-b", "main"], cwd=folder)
+            if not plan.has_commits and not gitops.commit_all(folder, "Initial commit"):
+                raise OpError(f"every file in {path} is ignored by .gitignore: nothing to upload")
+            branch = gitops.run(["symbolic-ref", "--short", "HEAD"], cwd=folder).stdout.strip()
+            remote = client.create_repo(name, private, description)
+            gitops.run(["remote", "add", "origin", remote.clone_url], cwd=folder)
+        except github.LoginRejected as exc:
+            raise OpError(f"the {cred.source} login for GitHub no longer works: log in again") from exc
+        except github.GitHubError as exc:
+            raise OpError(str(exc)) from exc
+        except gitops.GitError as exc:
+            raise OpError(f"preparing {path} for upload failed: {gitops.scrub(str(exc))}") from exc
+        # The folder is linked now: record it before the upload, so a failed
+        # push still leaves the tree describing what is on disk.
+        self.tree.folders = {f for f in self.tree.folders if not paths.is_within(f, path)}
+        entry = Entry(path, remotes.redact(remote.clone_url))
+        self.tree.entries[path] = entry
+        self.save()
+        try:
+            gitops.run(["push", "--quiet", "-u", "origin", branch], cwd=folder,
+                       timeout=gitops.NETWORK_TIMEOUT, env=self.auth.git_env(remote.clone_url))
+        except gitops.GitError as exc:
+            raise OpError(f"{remote.full_name} was created and linked, but the upload failed: "
+                          f"{gitops.scrub(str(exc))}") from exc
+        return entry
 
     def _record(self, results: list[Result]) -> None:
         for r in results:

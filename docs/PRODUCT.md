@@ -41,6 +41,10 @@ No online account, no server of ours, no mirror of anyone's remote.
 - Or let Arboretum do it: per folder (or for everything) choose how far it
   goes: keep a place only, download and keep current, full sync with push,
   full sync with automatic commits.
+- A plain folder on this computer can become a new GitHub repo ("Publish to
+  GitHub…" in its menu): the repo is created on the user's account, the
+  folder's files are uploaded, and the folder is a repo of the tree from then
+  on (D46).
 - Those folders and repo placements are the tree. On other machines the same
   folders appear, repos as empty folders until downloaded.
 

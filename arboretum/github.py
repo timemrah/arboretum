@@ -188,22 +188,34 @@ class Client:
         return "Client(<token>)"
 
     def _get(self, url: str) -> tuple[int, dict[str, str], dict | list | None]:
+        return self._send("GET", url)
+
+    def _send(self, method: str, url: str, payload: dict | None = None
+              ) -> tuple[int, dict[str, str], dict | list | None]:
         if not url.startswith(API + "/"):
             raise GitHubError(f"refusing to send the login to {url}")
         headers = {**_ua(), "Accept": "application/vnd.github+json",
                    "X-GitHub-Api-Version": "2022-11-28", "Authorization": f"Bearer {self._token}"}
-        status, h, body = _transport(self._transport)("GET", url, headers, None)
+        body = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(payload).encode()
+        status, h, raw = _transport(self._transport)(method, url, headers, body)
         if status == 401:
             raise LoginRejected("GitHub rejected the login (expired or revoked)", status)
-        if status == 404:
+        if status == 404 and method == "GET":
             return status, h, None
         if status >= 400:
             msg = ""
-            data = _json(body) if body else None
+            data = _json(raw) if raw else None
             if isinstance(data, dict):
                 msg = data.get("message", "")
+                errors = data.get("errors") or []
+                if any(isinstance(e, dict) and "already exists" in str(e.get("message", ""))
+                       for e in errors):
+                    msg = "a repository with this name already exists on this account"
             raise GitHubError(f"GitHub error {status}: {msg}".rstrip(": "), status)
-        return status, h, _json(body)
+        return status, h, _json(raw)
 
     def user(self) -> User:
         _, h, data = self._get(f"{API}/user")
@@ -228,6 +240,14 @@ class Client:
             m = _NEXT.search(h.get("link", ""))
             url = m.group(1) if m else ""
         return out
+
+    def create_repo(self, name: str, private: bool = True, description: str = "") -> RemoteRepo:
+        """A new, empty repo on the logged-in user's account (D46)."""
+        _, _, data = self._send("POST", f"{API}/user/repos", {
+            "name": name, "private": private, "description": description, "auto_init": False})
+        if not isinstance(data, dict) or not data.get("clone_url"):
+            raise GitHubError("GitHub did not return the new repository")
+        return RemoteRepo.from_api(data)
 
     def repo(self, full_name: str) -> RemoteRepo | None:
         """None: no such repo, or this login cannot see it."""

@@ -272,3 +272,18 @@ folder is touched; a copy of the tree is always kept in the state dir; the
 folder choice starts with this machine's excluded folders switched off so a
 secrets folder is not read by accident. Refines D30 (still one root at a
 time).
+
+## D46 — A folder can be published as a new GitHub repo (maintainer, 2026-12-06, M3)
+The maintainer wanted to turn a plain folder of their root into a repo and
+upload it from the app. Folder menu "Publish to GitHub…" (GitHub'a yükle):
+the user confirms a repo name (suggested from the folder name, Turkish
+letters folded) and private or public (private preselected); the app checks
+the name is free, runs `git init` if needed, commits everything once
+(respecting `.gitignore`) unless the folder already has commits, creates the
+repo with `POST /user/repos` and pushes. The folder becomes a tree entry.
+Claude added the refusals: files over GitHub's 100 MB limit, git repos nested
+inside (git would leave their files out silently), folders that hold tree
+repos, an empty folder. Everything that can fail locally happens before the
+repo is created on GitHub, so a refusal leaves no empty repo there. Nothing
+on disk is removed; uncommitted changes of a folder that already has commits
+stay local.

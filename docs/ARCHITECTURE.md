@@ -132,6 +132,20 @@ they describe the old folder; the folder choice (D41) opens with the
 machine's current exclusions switched off. A failure restores the in-memory
 state, so the app stays on the old root.
 
+## Publishing a folder (D46)
+
+`Workspace.publish_plan(path)` walks the folder (no symlinks followed,
+`.git` skipped): file count, size, files over 100 MB, nested git repos.
+Refused: the root, a repo or a path inside one, a folder holding tree
+entries, a folder with an origin already. `Workspace.publish(path, name,
+private)`: name free on the account (`GET /repos/<login>/<name>`), `git init
+-b main` if needed, one "Initial commit" of everything (`.gitignore` holds)
+when there is no commit yet, then `POST /user/repos` (`auto_init` false),
+`remote add origin`, the tree records the entry (tree folders below it
+dropped) and saves, then `push -u` with the token in the environment (D40).
+A failed push leaves the folder linked and recorded; a later sync pushes it
+once the level allows, or the user retries.
+
 ## Entry state on disk
 
 | Disk at `root/path` | State | Action |
@@ -237,7 +251,7 @@ normalized remote is a move.
 - Clone failing with "not found" on GitHub while logged in: the API decides
   between "repo exists" (error shown as is) and "deleted, or this login cannot
   see it".
-- REST: `/user` (login, scopes), `/user/repos` with
+- REST: `/user` (login, scopes), `POST /user/repos` (D46), `/user/repos` with
   `affiliation=owner,organization_member`, paginated by the `Link` header;
   the token is only ever sent to `https://api.github.com`.
 - SSH remotes (D38): the user's `~/.ssh/config` and agent; the app never
