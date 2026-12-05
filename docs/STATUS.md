@@ -26,8 +26,23 @@ OPEN-QUESTIONS.
 All eight rounds done on 2026-12-05 (D21-D38). Only Q8 remains open, for
 after the first release.
 
+- M1 (2026-12-05): pure core, gitops, disk, scanner, engine, workspace, file
+  tree store, CLI. 71 tests, all local. Dogfooded read-only on the real
+  tree (26 repos) plus import into a scratch root and real clones from
+  GitHub through the user's gh credential helper.
+
+## Known gaps (carry into later milestones)
+- Folder-level sync settings are not re-keyed when an import renames a folder
+  (entry-level ones are). Dangling keys are harmless but may be inherited if
+  a folder of the same name reappears.
+- "repository not found" from GitHub can mean deleted/renamed repo or missing
+  login; the clone error is shown as is. M2 (API access) can tell them apart
+  and could offer the repo's new URL.
+- The scanner does not look inside repos, so nested independent repos are
+  not discovered (submodules are handled by git).
+
 ## Next
-1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on
-   local bare repos. Needs no maintainer answers.
-   Dev setup first: `.venv` with `--system-site-packages` + pytest (see local.md).
-2. At M2 start: walk the maintainer through registering the OAuth App (D32).
+1. M2: GitHub login (D32) and repo listing for the panel. Start by walking
+   the maintainer through registering the OAuth App; meanwhile build on the
+   `gh` token path, which needs no registration.
+2. M3: GTK4/Adw app on top of `workspace`.

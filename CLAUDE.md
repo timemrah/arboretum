@@ -79,7 +79,33 @@ Names: app "Arboretum", binary `arboretum`, Debian package `arboretum`, app id
 
 ## Commands
 
-None yet; add them here when the first code lands.
+```bash
+.venv/bin/pytest                  # full suite, ~2 s, no network, isolated git config
+.venv/bin/ruff check .            # must be clean before committing
+.venv/bin/python -m arboretum --help
+```
+
+Dogfooding the CLI: always with throwaway XDG dirs, so the maintainer's real
+config is never touched before the app is installed:
+`XDG_CONFIG_HOME=<scratch>/config XDG_STATE_HOME=<scratch>/state .venv/bin/python -m arboretum ...`.
+Against the real project root only read-only commands (`init` on an existing
+tree creates nothing, `status`, `export` to scratch) and always with the
+off-limits folders from local.md passed as `--exclude`.
+
+## Code map
+
+| Module | Holds |
+|---|---|
+| `paths`, `remotes`, `tree`, `levels`, `syncrules` | pure core: path rules, URL keys, tree model + diff + 3-way merge, levels, next sync step |
+| `gitops` | git CLI wrapper, status parser, credential scrubbing |
+| `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |
+| `scanner` | read an existing tree, adopt into the tree |
+| `engine` | clone (Getir) and sync loop per repo, parallel runner |
+| `workspace` | everything the CLI and GUI do; the GUI must call this, not lower layers |
+| `config` | XDG paths, Config/State, atomic JSON writes |
+| `treestore` | TreeStore protocol, FileStore |
+| `trash` | Gio trash; raises instead of deleting |
+| `cli` | argparse front end; exit 0 ok, 1 error, 3 needs attention |
 
 ## Conventions
 

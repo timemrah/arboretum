@@ -1,0 +1,193 @@
+"""Workspace operations end to end on temp dirs: two 'machines' share a tree file."""
+
+from pathlib import Path
+
+import pytest
+
+from arboretum import config, gitops
+from arboretum.config import Config, State
+from arboretum.disk import DiskState
+from arboretum.tree import Tree
+from arboretum.workspace import NeedsConfirmation, OpError, Workspace
+
+from .conftest import git
+
+
+def machine(tmp_path: Path, name: str, monkeypatch, trash) -> Workspace:
+    """Point XDG dirs at a per-machine folder and load a fresh workspace."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / name / "config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / name / "state"))
+    return Workspace(Config.load(), config.load_tree() or Tree(), State.load(), trash_fn=trash)
+
+
+def build_existing_tree(root: Path, make_remote) -> dict:
+    """A machine that already has a tree in use."""
+    rems = {n: make_remote(n) for n in ("site", "app", "blog")}
+    for rel, n in (("WEB/site", "site"), ("DESKTOP/app-local-name", "app"), ("WEB/MY/blog", "blog")):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        git("clone", "-q", rems[n].url, str(root / rel))
+    (root / "TEST").mkdir()
+    (root / "DESKTOP/notes-project").mkdir()
+    (root / "DESKTOP/notes-project/todo.txt").write_text("x")
+    (root / "PRIVATE").mkdir()
+    (root / "PRIVATE/keys.txt").write_text("secret")
+    return rems
+
+
+def test_init_adopts_existing_tree(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "A-root"
+    build_existing_tree(root, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    adoption, result, _ = ws.init(root, exclude=["PRIVATE"])
+    assert sorted(ws.tree.entries) == ["DESKTOP/app-local-name", "WEB/MY/blog", "WEB/site"]
+    assert "TEST" in ws.tree.all_folders()
+    assert result.projects == ["DESKTOP/notes-project"]
+    assert "PRIVATE" not in ws.tree.all_folders() and "PRIVATE" not in result.projects
+    assert ws.tree.revision is not None
+
+
+def test_export_import_reproduces_tree_with_placeholders(tmp_path, make_remote, monkeypatch, fake_trash):
+    root_a = tmp_path / "A-root"
+    build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    file = a.export(tmp_path / "carry" / "my-tree")
+    assert file.name == "my-tree.arboretum"
+
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    root_b = tmp_path / "B-root"
+    rep = b.import_(file, root=root_b)
+    assert rep.first
+    for rel in ("WEB/site", "WEB/MY/blog", "DESKTOP/app-local-name"):
+        assert (root_b / rel).is_dir() and not any((root_b / rel).iterdir())
+    assert (root_b / "TEST").is_dir()
+    assert not (root_b / "DESKTOP/notes-project").exists()
+    rows = {r.path: r.state for r in b.status()}
+    assert set(rows.values()) == {DiskState.PLACEHOLDER}
+
+    res = b.get(["WEB"])
+    assert sorted(r.path for r in res) == ["WEB/MY/blog", "WEB/site"]
+    assert all(r.outcome == "ok" for r in res)
+    assert b.status("DESKTOP")[0].state == DiskState.PLACEHOLDER
+
+
+def test_place_mkdir_and_levels(tmp_path, make_remote, monkeypatch, fake_trash):
+    rem = make_remote("tool")
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(tmp_path / "root")
+    ws.mkdir("PYTHON")
+    e = ws.place(rem.url, "PYTHON")
+    assert e.path == "PYTHON/tool"
+    assert (tmp_path / "root/PYTHON/tool").is_dir()
+    with pytest.raises(OpError):
+        ws.place(rem.url, "")                  # already placed
+    ws.set_level("PYTHON", "L1")
+    res = ws.sync(auto=True)
+    assert [r.actions for r in res] == [["clone"]]
+    ws.set_level("PYTHON", trigger="manual")
+    assert ws.sync(auto=True) == []
+
+
+def test_move_renames_on_disk_and_in_tree(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "root"
+    build_existing_tree(root, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(root, exclude=["PRIVATE"])
+    ws.set_level("WEB/MY", "L2")
+    ws.move("WEB/MY", "SITES")
+    assert "SITES/blog" in ws.tree.entries and gitops.is_repo(root / "SITES/blog")
+    assert ws.cfg.levels == {"SITES": {"level": "L2"}}
+    ws.move("WEB/site", "SITES")              # into an existing folder
+    assert "SITES/site" in ws.tree.entries
+
+
+def test_remove_this_machine_vs_tree(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "root"
+    build_existing_tree(root, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(root, exclude=["PRIVATE"])
+    (root / "WEB/site/wip.txt").write_text("unsaved")
+    with pytest.raises(NeedsConfirmation) as info:
+        ws.remove("WEB/site")
+    assert any("uncommitted" in w for w in info.value.warnings)
+    ws.remove("WEB/site", force=True)
+    assert (root / "WEB/site").is_dir() and not any((root / "WEB/site").iterdir())
+    assert "WEB/site" in ws.tree.entries
+    ws.remove("DESKTOP/app-local-name", from_tree=True)
+    assert "DESKTOP/app-local-name" not in ws.tree.entries
+    assert "DESKTOP" in ws.tree.all_folders() or (root / "DESKTOP").is_dir()
+    assert len(fake_trash.trashed) == 2
+
+
+def test_changes_flow_to_other_machine(tmp_path, make_remote, monkeypatch, fake_trash):
+    root_a, root_b = tmp_path / "A-root", tmp_path / "B-root"
+    build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    f = a.export(tmp_path / "t.arboretum")
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(f, root=root_b)
+    b.get(["WEB/site", "WEB/MY/blog"])
+    (root_b / "WEB/MY/blog/draft.md").write_text("unsaved")
+
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.move("WEB/site", "SITES/site")
+    a.move("WEB/MY/blog", "SITES/blog")
+    a.remove("DESKTOP/app-local-name", from_tree=True)
+    a.mkdir("PYTHON")
+    a.export(f)
+
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    rep = b.import_(f)
+    assert ("WEB/site", "SITES/site") in rep.disk.moved
+    assert gitops.is_repo(root_b / "SITES/site")
+    assert ("WEB/MY/blog", "SITES/blog") in rep.disk.needs_confirmation
+    assert gitops.is_repo(root_b / "WEB/MY/blog")              # dirty: not moved
+    assert not (root_b / "DESKTOP/app-local-name").exists()     # placeholder removed
+    assert (root_b / "PYTHON").is_dir()
+    b.relocate("WEB/MY/blog", "SITES/blog", force=True)
+    assert (root_b / "SITES/blog/draft.md").read_text() == "unsaved"
+
+
+def test_fetched_repo_removed_elsewhere_becomes_orphan(tmp_path, make_remote, monkeypatch, fake_trash):
+    root_a, root_b = tmp_path / "A-root", tmp_path / "B-root"
+    build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    f = a.export(tmp_path / "t.arboretum")
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(f, root=root_b)
+    b.get(["WEB/site"])
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.remove("WEB/site", from_tree=True, force=True)
+    a.export(f)
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    rep = b.import_(f)
+    assert rep.disk.orphaned == ["WEB/site"]
+    assert gitops.is_repo(root_b / "WEB/site")
+    adoption, _ = b.scan()
+    assert "WEB/site" not in adoption.added                      # orphans are not re-adopted
+
+
+def test_import_finds_repo_already_elsewhere(tmp_path, make_remote, monkeypatch, fake_trash):
+    root_a, root_b = tmp_path / "A-root", tmp_path / "B-root"
+    rems = build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    f = a.export(tmp_path / "t.arboretum")
+    (root_b / "old-place").mkdir(parents=True)
+    git("clone", "-q", rems["site"].url, str(root_b / "old-place/site"))
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    rep = b.import_(f, root=root_b)
+    assert rep.duplicates == [("old-place/site", "WEB/site")]
+    b.relocate("old-place/site", "WEB/site")
+    assert b.status("WEB/site")[0].state == DiskState.FETCHED
+
+
+def test_off_limits_paths_are_refused(tmp_path, monkeypatch, fake_trash):
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(tmp_path / "root", exclude=["PRIVATE"])
+    with pytest.raises(OpError):
+        ws.mkdir("PRIVATE/x")
+    with pytest.raises(OpError):
+        ws.tree_path("/etc")

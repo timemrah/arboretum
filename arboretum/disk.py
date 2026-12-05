@@ -1,0 +1,171 @@
+"""Bring the disk in line with the tree, without ever deleting user data.
+
+Only empty directories are removed, with os.rmdir, which refuses anything
+non-empty. Everything else that does not fit is reported.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+
+from arboretum import gitops, paths, remotes
+from arboretum.tree import Changes, Entry, Tree
+
+
+class DiskState(Enum):
+    MISSING = "missing"
+    PLACEHOLDER = "placeholder"
+    FETCHED = "fetched"
+    WRONG_ORIGIN = "wrong-origin"
+    NOT_EMPTY = "not-empty"
+    NOT_A_DIR = "not-a-dir"
+
+
+def probe(root: Path, entry: Entry) -> DiskState:
+    p = root / entry.path
+    if not p.exists() and not p.is_symlink():
+        return DiskState.MISSING
+    if p.is_symlink() or not p.is_dir():
+        return DiskState.NOT_A_DIR
+    if gitops.is_repo(p):
+        origin = gitops.origin_url(p)
+        if origin and remotes.same(origin, entry.remote):
+            return DiskState.FETCHED
+        return DiskState.WRONG_ORIGIN
+    if any(p.iterdir()):
+        return DiskState.NOT_EMPTY
+    return DiskState.PLACEHOLDER
+
+
+@dataclass
+class DiskReport:
+    created: list[str] = field(default_factory=list)
+    moved: list[tuple[str, str]] = field(default_factory=list)
+    removed_empty: list[str] = field(default_factory=list)
+    orphaned: list[str] = field(default_factory=list)
+    needs_confirmation: list[tuple[str, str]] = field(default_factory=list)  # (old, new)
+    problems: list[str] = field(default_factory=list)
+
+    def extend(self, other: DiskReport) -> None:
+        for name in self.__dataclass_fields__:
+            getattr(self, name).extend(getattr(other, name))
+
+
+def _excluded(path: str, exclude: list[str]) -> bool:
+    return any(paths.is_within(path, x) for x in exclude)
+
+
+def ensure_tree(root: Path, tree: Tree, exclude: list[str] = ()) -> DiskReport:
+    """Create every tree folder and every placeholder that is missing."""
+    rep = DiskReport()
+    root.mkdir(parents=True, exist_ok=True)
+    for f in sorted(tree.all_folders()):
+        if _excluded(f, exclude):
+            continue
+        p = root / f
+        if p.is_dir() and not p.is_symlink():
+            continue
+        if p.exists() or p.is_symlink():
+            rep.problems.append(f"{f}: expected a folder, found a file")
+            continue
+        p.mkdir(parents=True)
+        rep.created.append(f)
+    for e in tree.entries_within(""):
+        if _excluded(e.path, exclude):
+            continue
+        state = probe(root, e)
+        if state == DiskState.MISSING:
+            (root / e.path).mkdir(parents=True)
+            rep.created.append(e.path)
+        elif state == DiskState.WRONG_ORIGIN:
+            rep.problems.append(f"{e.path}: a different repository is there")
+        elif state == DiskState.NOT_EMPTY:
+            rep.problems.append(f"{e.path}: folder is not empty and not a repository")
+        elif state == DiskState.NOT_A_DIR:
+            rep.problems.append(f"{e.path}: expected a folder, found a file")
+    return rep
+
+
+def is_clean(path: Path) -> bool:
+    st = gitops.status(path)
+    return not st.has_local_edits and not st.in_progress
+
+
+def _rename(src: Path, dst: Path) -> None:
+    """Rename *src* to *dst*; *dst* may exist only as an empty directory."""
+    if dst.exists():
+        dst.rmdir()                      # raises if not empty: nothing is lost
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    os.rename(src, dst)
+
+
+def remove_empty_dirs(root: Path, candidates: list[str], keep: set[str]) -> list[str]:
+    """rmdir each candidate (deepest first) that is empty and not in *keep*."""
+    removed = []
+    for rel in sorted(set(candidates), key=lambda p: p.count("/"), reverse=True):
+        if rel in keep:
+            continue
+        try:
+            (root / rel).rmdir()
+            removed.append(rel)
+        except OSError:
+            pass
+    return removed
+
+
+def apply_changes(root: Path, changes: Changes, new: Tree, exclude: list[str] = (),
+                  confirmed_moves: set[str] = frozenset()) -> DiskReport:
+    """Carry tree changes that came from elsewhere onto this disk (D35).
+
+    *confirmed_moves*: old paths of fetched repos with local edits that the
+    user agreed to move anyway.
+    """
+    rep = DiskReport()
+    vacated: list[str] = []
+    for old, new_e in changes.moved:
+        if _excluded(old.path, exclude) or _excluded(new_e.path, exclude):
+            continue
+        state = probe(root, old)
+        src, dst = root / old.path, root / new_e.path
+        if state == DiskState.MISSING:
+            continue
+        if state == DiskState.PLACEHOLDER:
+            src.rmdir()
+            vacated.append(old.path)
+            continue
+        if state != DiskState.FETCHED:
+            rep.problems.append(f"{old.path}: cannot move, unexpected content")
+            continue
+        if dst.exists() and (not dst.is_dir() or any(dst.iterdir())):
+            rep.problems.append(f"{new_e.path}: target is not empty, {old.path} not moved")
+            continue
+        if not is_clean(src) and old.path not in confirmed_moves:
+            rep.needs_confirmation.append((old.path, new_e.path))
+            continue
+        _rename(src, dst)
+        rep.moved.append((old.path, new_e.path))
+        vacated.append(old.path)
+    for e in changes.removed:
+        if _excluded(e.path, exclude):
+            continue
+        state = probe(root, e)
+        if state == DiskState.PLACEHOLDER:
+            (root / e.path).rmdir()
+            rep.removed_empty.append(e.path)
+            vacated.append(e.path)
+        elif state in (DiskState.FETCHED, DiskState.WRONG_ORIGIN, DiskState.NOT_EMPTY):
+            rep.orphaned.append(e.path)
+    for _old, new_e in changes.remote_changed:
+        if probe(root, new_e) == DiskState.WRONG_ORIGIN:
+            rep.problems.append(f"{new_e.path}: tree now points to {remotes.redact(new_e.remote)}")
+    # Folders left empty by moves and removals go, unless the tree still has them.
+    candidates = list(changes.folders_removed)
+    for v in vacated:
+        candidates.extend(paths.ancestors(v))
+    keep = new.all_folders() | set(new.entries)
+    rep.removed_empty.extend(remove_empty_dirs(root, candidates, keep))
+    rep.extend(ensure_tree(root, new, exclude))
+    return rep
