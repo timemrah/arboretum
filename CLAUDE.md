@@ -54,7 +54,8 @@ record the answer in DECISIONS, update ARCHITECTURE if it changes the design.
 
 ## Language
 
-- Conversation with the maintainer: Turkish.
+- Conversation with the maintainer: Turkish, always. Working on English files
+  (README, docs, code) never switches the reply language.
 - UI: English source strings through gettext, Turkish translation shipped; the
   system locale picks (D18). The maintainer sees Turkish.
 - Everything else in the repo (code, comments, docs, commit messages, logs,
