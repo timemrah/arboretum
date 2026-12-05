@@ -4,7 +4,7 @@ Last update: 2026-12-05.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
-  made public same day), docs, GPL-3.0 license. No code.
+  made public same day), docs, GPL-3.0 license, public README (D19). No code.
 
 ## Next
 1. M1: core + gitops + scanner + tree file import/export + CLI, with tests on

@@ -68,3 +68,8 @@ toolchain; revisit if the package goes to Debian proper.
 ## D18 — UI strings via gettext: English source, Turkish shipped (Claude, 2026-12-05)
 Public app needs English; the maintainer's Turkish locale shows Turkish.
 Cheap at the start, costly to retrofit.
+
+## D19 — Public README in English, revised only on request (maintainer, 2026-12-05)
+Explains the idea and status in plain terms and lets people follow
+development. The maintainer says when it needs revising; Claude does not
+update it on its own.

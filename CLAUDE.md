@@ -12,8 +12,10 @@ from `docs/local.md.example` by probing the machine, before any other work.
   or reads code. They use the app and judge it by using it.
 - Every document in this repo exists for Claude, in any session on any machine.
   Nothing is written for human developers: no contributor guide. The only
-  human-facing texts are for end users of the app (README with install steps,
-  release notes, UI strings), and they come with the first release.
+  human-facing texts are for end users of the app: `README.md`, release notes,
+  UI strings.
+- `README.md` (English, for the public) changes only when the maintainer asks
+  (D19). Do not update it on your own when a milestone completes.
 - Never hand the maintainer a development step (install a dependency, run
   tests, edit a file). Do it. Ask the maintainer only for product decisions,
   passwords or approvals, and hands-on checks of the running app. For a check,
