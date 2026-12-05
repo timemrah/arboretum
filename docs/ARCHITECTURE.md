@@ -160,15 +160,17 @@ the panel.
 ## Sync levels (D24)
 
 Every folder and repo has a level; unset means inherited from the parent. The
-root's level is the machine's global mode: "Esnek" (flexible) = L0,
-"Tam senkron" (full sync) = L2 or L3.
+root's level is the machine's global mode: Serbest = L0, full sync = L2 or L3.
 
 | Level | UI (tr) | Effect, applied periodically and on demand |
 |---|---|---|
-| L0 | Yer tut | placeholder only; Getir by hand |
-| L1 | İndir ve güncel tut | clone if missing; fetch; fast-forward when clean |
-| L2 | Senkron | L1 + push local commits; rebase local commits onto remote when diverged |
-| L3 | Senkron + otomatik commit | L2 + commit uncommitted changes first |
+| L0 | Serbest | nothing by itself; Getir and Şimdi senkronla by hand |
+| L2 | Senkron | clone if missing; fetch; fast-forward when clean; push local commits; rebase local commits onto remote when diverged |
+| L3 | Senkron(commit) | L2 + commit uncommitted changes first |
+
+L1 ("İndir ve güncel tut", pull only) was retired (D44). The numbers stay so
+stored L2/L3 keep their meaning; a stored L1 is read as L0 and cannot be set.
+For L0 the trigger means nothing: the GUI disables it.
 
 One-shot actions on any folder or repo, independent of level:
 - **Getir / Hepsini indir**: clone every missing repo below.
@@ -186,11 +188,11 @@ Lowering a level never removes a clone; it only stops syncing.
 1. `git fetch --prune`.
 2. L3 and dirty: `git add -A` (respects .gitignore) and commit with message
    `Arboretum auto-commit (<machine name>)`.
-3. Dirty after step 2 (L1/L2 with local edits): report, change nothing else.
+3. Dirty after step 2 (L2 with local edits): report, change nothing else.
 4. Behind, not ahead: `git merge --ff-only @{u}`.
 5. L2/L3, ahead, not behind: `git push`.
 6. L2/L3, diverged: `git rebase @{u}`; on conflict `git rebase --abort` and
-   report; on success push. L1 diverged: report.
+   report; on success push.
 7. Detached HEAD, no upstream, rebase/merge already in progress: report.
 8. Never force push, never leave the repo mid-rebase or mid-merge.
 
@@ -235,7 +237,7 @@ normalized remote is a move.
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (sync level and trigger drop-downs that save at once, asking first before a level that pushes; Get All, Sync Now), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
-| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is L1+ (D23) |
+| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is above L0 (D23) |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
 | `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |

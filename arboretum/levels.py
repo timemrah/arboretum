@@ -12,18 +12,23 @@ from arboretum import paths
 
 
 class Level(IntEnum):
-    PLACE = 0       # Yer tut: placeholder only
-    FETCH = 1       # İndir ve güncel tut: clone, fetch, fast-forward
-    SYNC = 2        # Senkron: + push, rebase when diverged
-    AUTOCOMMIT = 3  # Senkron + otomatik commit
+    FREE = 0        # Serbest: Arboretum does nothing by itself
+    SYNC = 2        # Senkron: clone if missing, pull, push, rebase when diverged
+    AUTOCOMMIT = 3  # Senkron(commit): Senkron, committing uncommitted changes first
+    # 1 was "İndir ve güncel tut" (pull, never push); retired by the maintainer
+    # (D44). The numbers stay so L2/L3 in existing configs keep their meaning.
 
     @classmethod
-    def parse(cls, text: str) -> Level:
+    def parse(cls, text: str, legacy: bool = False) -> Level:
+        """*legacy*: reading a stored config, which may predate D44."""
         t = text.strip().upper()
-        aliases = {"L0": 0, "PLACE": 0, "L1": 1, "FETCH": 1, "L2": 2, "SYNC": 2,
-                   "L3": 3, "AUTOCOMMIT": 3}
+        if legacy and t in ("L1", "FETCH"):
+            # Stopping automatic work is safe; starting to push would not be.
+            return cls.FREE
+        aliases = {"L0": 0, "FREE": 0, "PLACE": 0, "L2": 2, "SYNC": 2,
+                   "L3": 3, "AUTOCOMMIT": 3, "COMMIT": 3}
         if t not in aliases:
-            raise ValueError(f"unknown level {text!r} (use L0-L3)")
+            raise ValueError(f"unknown level {text!r} (use L0, L2 or L3)")
         return cls(aliases[t])
 
     @property
@@ -35,7 +40,7 @@ AUTO = "auto"
 MANUAL = "manual"
 TRIGGERS = (AUTO, MANUAL)
 
-DEFAULT_LEVEL = Level.PLACE
+DEFAULT_LEVEL = Level.FREE
 DEFAULT_TRIGGER = AUTO
 
 
@@ -57,7 +62,7 @@ def resolve(settings: dict[str, dict], path: str) -> Effective:
         if not s:
             continue
         if "level" in s:
-            level, level_from = Level.parse(str(s["level"])), p
+            level, level_from = Level.parse(str(s["level"]), legacy=True), p
         if s.get("trigger") in TRIGGERS:
             trigger, trigger_from = s["trigger"], p
     return Effective(level, trigger, level_from, trigger_from)

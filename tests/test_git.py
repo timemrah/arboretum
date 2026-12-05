@@ -36,27 +36,29 @@ def test_get_into_placeholder_and_failure_keeps_placeholder(make_remote, tmp_pat
     assert (root / "x").is_dir() and not any((root / "x").iterdir())
 
 
-def test_fetch_level_fast_forwards(make_remote, tmp_path):
+def test_sync_level_fast_forwards(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
     rem.push_change("f.txt", "1")
-    r = engine.sync_repo(root, e, Level.FETCH, "m")
+    r = engine.sync_repo(root, e, Level.SYNC, "m")
     assert r.outcome == "ok" and r.actions == ["fast-forward"]
     assert gitops.status(root / "r").behind == 0
 
 
-def test_fetch_level_never_pushes(make_remote, tmp_path):
+def test_free_level_does_nothing(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
     (root / "r/local.txt").write_text("l")
     git("add", ".", cwd=root / "r")
     git("commit", "-qm", "local", cwd=root / "r")
+    rem.push_change("f.txt", "1")
     before = rem.head()
-    r = engine.sync_repo(root, e, Level.FETCH, "m")
-    assert r.outcome == "ok" and "push" not in r.actions
+    r = engine.sync_repo(root, e, Level.FREE, "m")
+    assert r.outcome == "skipped" and r.actions == []
     assert rem.head() == before
+    assert gitops.status(root / "r").behind == 0       # not even fetched
 
 
 def test_sync_level_pushes_and_rebases(make_remote, tmp_path):
@@ -113,7 +115,7 @@ def test_uncommitted_changes_block_pull_at_sync_level(make_remote, tmp_path):
 def test_sync_clones_missing_repo(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
-    r = engine.sync_repo(root, Entry("deep/r", rem.url), Level.FETCH, "m")
+    r = engine.sync_repo(root, Entry("deep/r", rem.url), Level.SYNC, "m")
     assert r.actions == ["clone"]
     assert gitops.is_repo(root / "deep/r")
 

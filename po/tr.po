@@ -76,29 +76,8 @@ msgstr "Git'te değil; bu bilgisayarda kalır"
 msgid "Link"
 msgstr "Kısayol"
 
-msgid "Placeholder only"
-msgstr "Yer tut"
-
-msgid "Download and keep current"
-msgstr "İndir ve güncel tut"
-
 msgid "Sync"
 msgstr "Senkron"
-
-msgid "Sync + automatic commit"
-msgstr "Senkron + otomatik commit"
-
-msgid "Only an empty folder marks the place. Download it with Get when you need it."
-msgstr "Yalnız boş bir klasör yerini tutar. Gerektiğinde “Getir” ile indirirsiniz."
-
-msgid "Downloads the repo and pulls new commits when there are no local edits. Never pushes."
-msgstr "Repoyu indirir; yerelde değişiklik yoksa yeni commit'leri çeker. Asla push etmez."
-
-msgid "Also pushes your commits. Diverged work is rebased; on a conflict nothing changes and you are told."
-msgstr "Ayrıca commit'lerinizi push eder. Ayrışan iş rebase edilir; çakışma olursa hiçbir şey değişmez ve size haber verilir."
-
-msgid "Also commits uncommitted changes automatically before syncing."
-msgstr "Ayrıca senkrondan önce kaydedilmemiş değişiklikleri otomatik commit eder."
 
 msgid "Folder missing; it is created again on the next refresh"
 msgstr "Klasör yok; bir sonraki yenilemede yeniden oluşturulur"
@@ -184,9 +163,6 @@ msgstr "Fork'ları göster"
 
 msgid "Show Archived"
 msgstr "Arşivlenenleri göster"
-
-msgid "GitHub Repos"
-msgstr "GitHub repoları"
 
 msgid "Reload"
 msgstr "Yeniden yükle"
@@ -306,9 +282,6 @@ msgstr "Hepsini indir"
 msgid "Sync Now"
 msgstr "Şimdi senkronla"
 
-msgid "Sync Settings"
-msgstr "Senkron ayarı"
-
 msgid "Get"
 msgstr "Getir"
 
@@ -399,9 +372,6 @@ msgstr[1] "{n} repo senkronlandı"
 msgid "Nothing to do"
 msgstr "Yapılacak bir şey yok"
 
-msgid "Sync level: {level} · {trigger}"
-msgstr "Senkron düzeyi: {level} · {trigger}"
-
 msgid "Create folders, or open Repos and place your GitHub repos here."
 msgstr "Klasör oluşturun ya da “Repolar”ı açıp GitHub repolarınızı buraya yerleştirin."
 
@@ -443,12 +413,6 @@ msgstr "bu bilgisayardaki hali korundu"
 
 msgid "Repos"
 msgstr "Repolar"
-
-msgid "(inherited)"
-msgstr "(üstten)"
-
-msgid "(default)"
-msgstr "(varsayılan)"
 
 msgid "Open"
 msgstr "Aç"
@@ -516,3 +480,21 @@ msgstr "“{level}” açılsın mı?"
 
 msgid "Turn On"
 msgstr "Aç"
+
+msgid "Free"
+msgstr "Serbest"
+
+msgid "Sync (commit)"
+msgstr "Senkron(commit)"
+
+msgid "Arboretum does nothing here by itself. Get downloads the repo and Sync Now syncs it once; nothing else happens."
+msgstr "Arboretum burada kendiliğinden hiçbir şey yapmaz. Getir repoyu indirir, Şimdi senkronla bir kez senkronlar; başka bir şey olmaz."
+
+msgid "Downloads the repo if it is missing, pulls new commits and pushes yours. Diverged work is rebased; on a conflict nothing changes and you are told. Uncommitted changes are left alone."
+msgstr "Repo yoksa indirir, yeni commit'leri çeker, sizinkileri push eder. Ayrışan iş rebase edilir; çakışmada hiçbir şey değişmez ve size haber verilir. Commit'lenmemiş değişikliklere dokunulmaz."
+
+msgid "Like Sync, and first commits uncommitted changes by itself."
+msgstr "Senkron gibi; ayrıca commit'lenmemiş değişiklikleri önce kendisi commit'ler."
+
+msgid "Not used at “{level}”"
+msgstr "“{level}” düzeyinde kullanılmaz"

@@ -18,7 +18,8 @@ means visiting each one.
 3. When the user says **"Getir"** (Fetch) for a repo or a folder, the app
    clones into the empty folders. Sync levels can make this automatic.
 4. The app keeps repos current with their remotes as far as the user allows:
-   pull only, or pull and push, optionally with automatic commits.
+   nothing by itself (Serbest), or pull and push (Senkron), optionally with
+   automatic commits (Senkron(commit)).
 5. A tree already in use on a computer (folders + repos) can be taken as is.
 6. The tree lives in one portable **tree file**. The user takes it to another
    computer by any means, installs the `.deb`, shows the file to the app, and
@@ -52,7 +53,7 @@ No online account, no server of ours, no mirror of anyone's remote.
 | tree | the list of entries and extra folders; the machine's active copy lives in its config |
 | tree file | portable export of the tree, `<name>.arboretum`; no credentials, no machine state |
 | placeholder | entry whose folder exists but is empty on this machine |
-| sync level | how far Arboretum goes for a folder or repo: L0-L3, inherited downward |
+| sync level | how far Arboretum goes for a folder or repo: Serbest (L0), Senkron (L2), Senkron(commit) (L3); inherited downward |
 | fetched | entry cloned on this machine |
 | orphan | folder of an entry that is no longer in the tree; kept, flagged |
 | remote host | server the entries point to (github.com now, SSH servers later) |

@@ -81,7 +81,7 @@ def test_place_mkdir_and_levels(tmp_path, make_remote, monkeypatch, fake_trash):
     assert (tmp_path / "root/PYTHON/tool").is_dir()
     with pytest.raises(OpError):
         ws.place(rem.url, "")                  # already placed
-    ws.set_level("PYTHON", "L1")
+    ws.set_level("PYTHON", "L2")
     res = ws.sync(auto=True)
     assert [r.actions for r in res] == [["clone"]]
     ws.set_level("PYTHON", trigger="manual")

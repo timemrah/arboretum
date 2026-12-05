@@ -55,7 +55,8 @@ after the first release.
   Repos can be placed into a folder selected with one click (D43). Repos
   panel: placed repos tinted, filter All / Not Placed / Placed. Folder bar:
   sync level and trigger as drop-downs at its start (gear button gone; row
-  menus keep the settings dialog).
+  menus keep the settings dialog). Levels cut to Serbest / Senkron /
+  Senkron(commit), trigger disabled for Serbest (D44).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

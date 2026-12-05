@@ -160,9 +160,9 @@ def test_levels_inherit_and_override():
     s = {"": {"level": "L0"}, "WEB": {"level": "L2", "trigger": "manual"}, "WEB/site": {"level": "L3"}}
     e = levels.resolve(s, "WEB/site")
     assert e.level == Level.AUTOCOMMIT and e.trigger == "manual" and e.trigger_from == "WEB"
-    assert levels.resolve(s, "DESKTOP/app").level == Level.PLACE
+    assert levels.resolve(s, "DESKTOP/app").level == Level.FREE
     assert levels.resolve({}, "x").trigger == "auto"
-    assert levels.one_shot(Level.FETCH) == Level.SYNC
+    assert levels.one_shot(Level.FREE) == Level.SYNC
     assert levels.one_shot(Level.AUTOCOMMIT) == Level.AUTOCOMMIT
     assert levels.rebase_keys(s, "WEB", "SITES")["SITES/site"] == {"level": "L3"}
 
@@ -176,12 +176,10 @@ def st(**kw) -> RepoStatus:
 
 
 @pytest.mark.parametrize("level,status,expected", [
-    (Level.PLACE, st(behind=1), Action.DONE),
-    (Level.FETCH, st(behind=2), Action.FAST_FORWARD),
-    (Level.FETCH, st(behind=1, changed=1), Action.REPORT),
-    (Level.FETCH, st(behind=1, untracked=3), Action.FAST_FORWARD),
-    (Level.FETCH, st(ahead=1), Action.DONE),
-    (Level.FETCH, st(ahead=1, behind=1), Action.REPORT),
+    (Level.FREE, st(behind=1), Action.DONE),
+    (Level.SYNC, st(behind=2), Action.FAST_FORWARD),
+    (Level.SYNC, st(behind=1, changed=1), Action.REPORT),
+    (Level.SYNC, st(behind=1, untracked=3), Action.FAST_FORWARD),
     (Level.SYNC, st(ahead=1), Action.PUSH),
     (Level.SYNC, st(ahead=1, behind=1), Action.REBASE),
     (Level.SYNC, st(changed=1, ahead=1), Action.REPORT),
@@ -198,3 +196,12 @@ def test_next_action(level, status, expected):
 
 def test_autocommit_happens_once_per_run():
     assert next_action(Level.AUTOCOMMIT, st(untracked=1), committed=True).action != Action.COMMIT
+
+
+def test_retired_pull_only_level_reads_as_free():
+    # D44: a config written before the change may still say L1. Reading it as
+    # Free stops automatic work instead of starting to push.
+    assert levels.resolve({"WEB": {"level": "L1"}}, "WEB/site").level == Level.FREE
+    with pytest.raises(ValueError):
+        Level.parse("L1")                      # cannot be chosen any more
+    assert [lv.label for lv in Level] == ["L0", "L2", "L3"]

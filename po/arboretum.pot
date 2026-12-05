@@ -73,28 +73,22 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
-msgid "Placeholder only"
-msgstr ""
-
-msgid "Download and keep current"
+msgid "Free"
 msgstr ""
 
 msgid "Sync"
 msgstr ""
 
-msgid "Sync + automatic commit"
+msgid "Sync (commit)"
 msgstr ""
 
-msgid "Only an empty folder marks the place. Download it with Get when you need it."
+msgid "Arboretum does nothing here by itself. Get downloads the repo and Sync Now syncs it once; nothing else happens."
 msgstr ""
 
-msgid "Downloads the repo and pulls new commits when there are no local edits. Never pushes."
+msgid "Downloads the repo if it is missing, pulls new commits and pushes yours. Diverged work is rebased; on a conflict nothing changes and you are told. Uncommitted changes are left alone."
 msgstr ""
 
-msgid "Also pushes your commits. Diverged work is rebased; on a conflict nothing changes and you are told."
-msgstr ""
-
-msgid "Also commits uncommitted changes automatically before syncing."
+msgid "Like Sync, and first commits uncommitted changes by itself."
 msgstr ""
 
 msgid "Folder missing; it is created again on the next refresh"
@@ -442,6 +436,9 @@ msgid "kept this computer’s version"
 msgstr ""
 
 msgid "Repos"
+msgstr ""
+
+msgid "Not used at “{level}”"
 msgstr ""
 
 msgid "Turn on “{level}”?"

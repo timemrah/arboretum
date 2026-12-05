@@ -62,8 +62,8 @@ def _rejected(exc: gitops.GitError) -> bool:
 
 def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
               env: dict[str, str] | None = None) -> Result:
-    if level == Level.PLACE:
-        return Result(entry.path, SKIPPED, "placeholder level")
+    if level == Level.FREE:
+        return Result(entry.path, SKIPPED, "free level")
     state = probe(root, entry)
     if state in (DiskState.MISSING, DiskState.PLACEHOLDER):
         return get(root, entry, env)

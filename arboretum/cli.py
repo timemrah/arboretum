@@ -314,7 +314,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_relocate)
 
-    p = sub.add_parser("level", help="show or set sync levels (L0-L3) and triggers")
+    p = sub.add_parser("level",
+                       help="show or set sync levels (L0 free, L2 sync, L3 sync + commit) and triggers")
     p.add_argument("path", nargs="?")
     p.add_argument("level", nargs="?")
     p.add_argument("--trigger", choices=["auto", "manual"])

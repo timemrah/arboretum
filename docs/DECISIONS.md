@@ -176,7 +176,8 @@ secret, so users would be logged out every 8 hours.
 Besides the level, every folder/repo has a trigger: automatic (runs on the
 timer) or manual (runs only on "Şimdi senkronla"). Inherited downward like
 levels, per machine (D26). Root default: automatic (Claude); a user who picks
-"İndir ve güncel tut" expects it to happen by itself.
+"İndir ve güncel tut" expects it to happen by itself. (That level is gone,
+D44; for Serbest the trigger is disabled.)
 
 ## D35 — Move, rename, delete, and how other machines follow (maintainer, 2026-12-05, R5)
 - Move/rename on one machine: other machines move placeholders and clean
@@ -246,3 +247,17 @@ target path above its button, with a button to drop back to the open folder.
 The selection survives the refresh after placing. Folders that can take
 repos: tree folders, plain folders, project folders; never a repo, a loose
 git repo, a file or a link.
+
+## D44 — Three levels: Serbest, Senkron, Senkron(commit) (maintainer, 2026-12-06, M3)
+After using the app the maintainer renamed and cut the levels:
+- L0 "Yer tut" becomes **Serbest** (free): Arboretum does nothing by itself;
+  Getir and Şimdi senkronla still work by hand.
+- L1 "İndir ve güncel tut" (pull, never push) is dropped as an unneeded step;
+  Senkron covers it.
+- L3 is named **Senkron(commit)**, written that way.
+- With Serbest the trigger list is meaningless, so it is disabled.
+
+Implementation (Claude): the level numbers stay (L0, L2, L3) so values in
+existing configs keep their meaning. A stored L1 is read as L0, the safe
+direction: automatic work stops instead of pushes starting. L1 can no longer
+be set from the CLI or the GUI.

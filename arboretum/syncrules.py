@@ -52,8 +52,8 @@ class Decision:
 def next_action(level: Level, st: RepoStatus, committed: bool = False) -> Decision:
     """*committed* is True once this run already made its auto-commit, so a
     hook that leaves files behind cannot cause a commit loop."""
-    if level == Level.PLACE:
-        return Decision(Action.DONE, "placeholder level")
+    if level == Level.FREE:
+        return Decision(Action.DONE, "free level")
     if st.in_progress:
         return Decision(Action.REPORT, f"{st.in_progress} in progress", needs_user=True)
     if st.conflicted:
@@ -68,12 +68,9 @@ def next_action(level: Level, st: RepoStatus, committed: bool = False) -> Decisi
         return Decision(Action.REPORT, "branch has no upstream")
     if st.behind and not st.ahead:
         return Decision(Action.FAST_FORWARD)
+    # Every level above FREE pushes (D44 retired the pull-only level).
     if st.ahead and not st.behind:
-        if level >= Level.SYNC:
-            return Decision(Action.PUSH)
-        return Decision(Action.DONE, f"{st.ahead} local commit(s) not pushed")
+        return Decision(Action.PUSH)
     if st.ahead and st.behind:
-        if level >= Level.SYNC:
-            return Decision(Action.REBASE)
-        return Decision(Action.REPORT, "diverged from upstream")
+        return Decision(Action.REBASE)
     return Decision(Action.DONE, "up to date")

@@ -524,7 +524,7 @@ class Workspace:
             jobs = []
             for e in self.entries(""):
                 eff = self.effective(e.path)
-                if eff.trigger == levels.AUTO and eff.level > Level.PLACE:
+                if eff.trigger == levels.AUTO and eff.level > Level.FREE:
                     jobs.append((e, eff.level))
         else:
             jobs = [(e, levels.one_shot(self.effective(e.path).level)) for e in self._targets(targets or [])]

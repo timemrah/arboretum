@@ -408,7 +408,12 @@ class MainWindow(Adw.ApplicationWindow):
         finally:
             self._filling_bar = False
         self.level_dd.set_tooltip_text(_("Sync level") + ": " + labels.level_help(eff.level))
-        self.trigger_dd.set_tooltip_text(_("When") + ": " + dialogs.when_help(self.ws, eff.trigger))
+        # The trigger means nothing for Free: nothing runs by itself (D44).
+        free = eff.level == Level.FREE
+        self.trigger_dd.set_sensitive(not free)
+        self.trigger_dd.set_tooltip_text(
+            _("Not used at “{level}”").format(level=labels.level_name(Level.FREE)) if free
+            else _("When") + ": " + dialogs.when_help(self.ws, eff.trigger))
 
     def _on_bar_setting(self, *_a) -> None:
         if self._filling_bar or self._bar_choices is None:
@@ -449,9 +454,9 @@ class MainWindow(Adw.ApplicationWindow):
                             use_markup=False)
         row.add_prefix(Gtk.Image(icon_name=labels.icon(item)))
         eff = item.level
-        if eff and (item.explicit or eff.level > Level.PLACE or eff.trigger == MANUAL):
+        if eff and (item.explicit or eff.level > Level.FREE):
             text = labels.level_name(eff.level)
-            if eff.trigger == MANUAL:
+            if eff.level > Level.FREE and eff.trigger == MANUAL:
                 text += " · " + labels.trigger_name(MANUAL)
             row.add_suffix(Gtk.Label(label=text, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"]))
         last = item.last
@@ -791,7 +796,7 @@ class MainWindow(Adw.ApplicationWindow):
                                   button_label=_("Details"), timeout=0)
                 toast.connect("button-clicked", lambda *_a: self.report_results(bad, "sync"))
                 self.toasts.add_toast(toast)
-        if any(self.ws.effective(e.path).level > Level.PLACE for e in self.ws.entries("")):
+        if any(self.ws.effective(e.path).level > Level.FREE for e in self.ws.entries("")):
             self.run_task(lambda: self.ws.sync(auto=True), done, quiet=True)
         return GLib.SOURCE_CONTINUE
 

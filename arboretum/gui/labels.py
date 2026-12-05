@@ -10,18 +10,17 @@ from arboretum.syncrules import RepoStatus
 
 
 def level_name(level: Level) -> str:
-    return {Level.PLACE: _("Placeholder only"), Level.FETCH: _("Download and keep current"),
-            Level.SYNC: _("Sync"), Level.AUTOCOMMIT: _("Sync + automatic commit")}[level]
+    return {Level.FREE: _("Free"), Level.SYNC: _("Sync"), Level.AUTOCOMMIT: _("Sync (commit)")}[level]
 
 
 def level_help(level: Level) -> str:
     return {
-        Level.PLACE: _("Only an empty folder marks the place. Download it with Get when you need it."),
-        Level.FETCH: _("Downloads the repo and pulls new commits when there are no local edits. "
-                       "Never pushes."),
-        Level.SYNC: _("Also pushes your commits. Diverged work is rebased; on a conflict nothing "
-                      "changes and you are told."),
-        Level.AUTOCOMMIT: _("Also commits uncommitted changes automatically before syncing."),
+        Level.FREE: _("Arboretum does nothing here by itself. Get downloads the repo and Sync Now "
+                      "syncs it once; nothing else happens."),
+        Level.SYNC: _("Downloads the repo if it is missing, pulls new commits and pushes yours. "
+                      "Diverged work is rebased; on a conflict nothing changes and you are told. "
+                      "Uncommitted changes are left alone."),
+        Level.AUTOCOMMIT: _("Like Sync, and first commits uncommitted changes by itself."),
     }[level]
 
 

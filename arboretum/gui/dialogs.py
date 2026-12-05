@@ -88,7 +88,7 @@ def level_choices(ws, path: str) -> LevelChoices:
     return LevelChoices(
         [inherit.format(value=level_name(base_level))] + [level_name(lv) for lv in Level],
         [inherit.format(value=trigger_name(base_trigger)), trigger_name(AUTO), trigger_name(MANUAL)],
-        1 + int(Level.parse(current["level"])) if "level" in current else 0,
+        1 + list(Level).index(Level.parse(current["level"], legacy=True)) if "level" in current else 0,
         1 + (AUTO, MANUAL).index(current["trigger"]) if current.get("trigger") in (AUTO, MANUAL) else 0,
         base_level, base_trigger)
 
@@ -129,7 +129,9 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
         level = Level.parse(lv) if lv else base_level
         trigger = tr or base_trigger
         when = when_help(ws, trigger)
-        help_label.set_label(level_help(level) + ("\n\n" + when if level > Level.PLACE else ""))
+        help_label.set_label(level_help(level) + ("\n\n" + when if level > Level.FREE else ""))
+        # "When" means nothing for Free: nothing runs by itself (D44).
+        trigger_row.set_sensitive(level > Level.FREE)
     level_row.connect("notify::selected", update)
     trigger_row.connect("notify::selected", update)
     update()
