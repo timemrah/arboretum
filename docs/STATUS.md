@@ -49,7 +49,9 @@ after the first release.
   auto sync while open). Turkish translation complete. Checked with
   screenshots under broadway and a scripted smoke run (init with exclusion,
   place, get, rename, refused remove with uncommitted work). Icon drawn
-  (D37). A local launcher for the maintainer is installed (see local.md).
+  (D37). Until the .deb exists, `tools/install-local.sh` installs a per-user
+  launcher that runs the checkout (app menu + `arboretum` in the terminal);
+  run it on each new machine, `--remove` once the package is installed.
   First hands-on feedback (2026-12-06): the path in the header read as a
   window title and went unnoticed; it is now an address row of its own.
   Repos can be placed into a folder selected with one click (D43). Repos
@@ -66,6 +68,9 @@ after the first release.
   with the task, its current step and a percent instead of the header
   spinner (D47). README revised at the maintainer's request (2026-12-06) to
   describe the app as it is; update it again only when asked (D19).
+  Fixed (2026-12-06): on a machine with no root yet the window crashed while
+  being built, before the first-run dialog (repos panel asked for the root
+  name); found on the second machine.
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in
@@ -86,4 +91,5 @@ after the first release.
 1. The maintainer tries the app (local launcher) and the device-flow login;
    fix what they find. Pending answer: D41 (a) or (b).
 2. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
-   launcher when the package is installed).
+   launcher with `tools/install-local.sh --remove` when the package is
+   installed).

@@ -86,6 +86,7 @@ Names: app "Arboretum", binary `arboretum`, Debian package `arboretum`, app id
 python3 tools/i18n.py extract     # after changing GUI strings; then translate po/tr.po
 python3 tools/i18n.py check       # must pass before committing GUI strings
 python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkish from the repo
+tools/install-local.sh            # per-user launcher for the checkout (pre-.deb); --remove undoes
 ```
 
 Looking at the GUI without touching the user's screen: start
