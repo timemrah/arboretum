@@ -46,3 +46,16 @@ def test_progress_text():
     counting = Progress(progress.COUNT, "SECRETS", detail="1500")
     assert labels.progress_text(counting) == ("SECRETS · counting files · 1500 files", None)
     assert labels.progress_text(Progress(progress.CREATE, "notes"))[1] is None
+
+
+def test_display_path_before_first_root():
+    # The window is built before the first-run dialog picks a root; this used
+    # to raise and the app never opened on a fresh machine.
+    window = pytest.importorskip("arboretum.gui.window")
+    from types import SimpleNamespace
+
+    fake = SimpleNamespace(ws=Workspace(Config(), Tree(), State()))
+    assert window.MainWindow.display_path(fake, "") == ""
+    assert window.MainWindow.display_path(fake, "WEB/site") == "WEB › site"
+    fake.ws.cfg.root = "/home/u/PROJECTS"
+    assert window.MainWindow.display_path(fake, "WEB") == "PROJECTS › WEB"

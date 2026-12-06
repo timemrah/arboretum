@@ -639,7 +639,9 @@ class MainWindow(Adw.ApplicationWindow):
         return browse.place_target(self.cwd, row.item if row is not None else None)
 
     def display_path(self, rel: str) -> str:
-        return " › ".join([Path(self.ws.root).name] + (rel.split("/") if rel else []))
+        # Built before the first-run dialog has picked a root, so no root is normal here.
+        head = [Path(self.ws.cfg.root).name] if self.ws.cfg.root else []
+        return " › ".join(head + (rel.split("/") if rel else []))
 
     def _on_selected(self, fn) -> None:
         row = self.list.get_selected_row()
