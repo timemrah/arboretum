@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-05.
+Last update: 2026-12-06.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
@@ -64,7 +64,8 @@ after the first release.
   A plain folder can be published as a new GitHub repo from its menu (D46);
   not yet tried against the real GitHub. Running tasks show a bottom bar
   with the task, its current step and a percent instead of the header
-  spinner (D47).
+  spinner (D47). README revised at the maintainer's request (2026-12-06) to
+  describe the app as it is; update it again only when asked (D19).
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

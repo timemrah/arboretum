@@ -2,7 +2,8 @@
 
 **Carry your folder tree of git repositories to any machine. Repos clone on demand.**
 
-> **Status: early development.** There is no release and nothing to install yet.
+> **Status: early development.** The desktop app works and is used daily by its
+> maintainer, but there is no release and no package to install yet.
 > This page follows the project as it grows.
 
 ## The idea
@@ -21,9 +22,9 @@ Arboretum keeps that tree in a single small file:
    cloud drive.
 3. Install Arboretum there and open the file. The whole folder tree appears at
    once. Repository folders start empty.
-4. Click **Fetch** on a project when you need it, and Arboretum clones it into
-   its place. You can also fetch everything at once.
-5. Arboretum helps keep fetched repositories up to date with their remotes.
+4. Click **Get** on a project when you need it, and Arboretum clones it into
+   its place. You can also get everything in a folder at once.
+5. Arboretum keeps the repositories you choose in sync with their remotes.
 
 The only thing you provide on the new computer is your login for the remote
 server, starting with GitHub.
@@ -31,19 +32,46 @@ server, starting with GitHub.
 There is no online account, no Arboretum server, and no copy of your code
 anywhere except your own remotes.
 
+## What the app does today
+
+- **A file manager for your projects folder.** Browse, create, rename, move
+  and remove folders, with an address bar that shows where you are. Folders,
+  repositories and plain project folders each have their own look.
+- **Your GitHub repositories in a side panel.** Filter them by placed or not
+  placed, tick a few, click a folder once and place them there. Each one gets
+  an empty folder until you get it.
+- **Sync levels, per folder or per repository**, inherited downward:
+  - *Free*: Arboretum does nothing on its own. **Sync Now** still updates the
+    repository once when you ask.
+  - *Sync*: new commits are pulled and your commits are pushed.
+  - *Sync (commit)*: like Sync, and your changes are committed automatically
+    first.
+
+  Each level can run automatically on a timer or only when you click.
+- **Publish a folder to GitHub.** Turn a plain folder into a new repository
+  on your account, private by default, in one step.
+- **Progress you can follow.** Long work shows a bar with the current repo,
+  what git is doing, size, speed and a percent.
+- **Change the projects folder** at any time: carry your tree to the new
+  folder, or start over from what the new folder holds.
+- **English and Turkish** user interface, chosen by your system language.
+
 ## Your work is safe
 
-- Arboretum never deletes or overwrites your files.
-- It never discards local changes: no forced resets, no automatic merges.
-  Updates happen only when a repository is clean and can fast-forward.
-- It never pushes your code.
-- Your credentials stay in your system keyring. They are never written to the
-  tree file.
+- Arboretum never deletes your files. Anything you remove goes to the trash.
+  Removing a repository from the tree leaves its folder where it is.
+- It never discards local changes: no forced resets, no forced pushes. If your
+  commits and the remote's conflict, the update is cancelled, nothing changes,
+  and you are told.
+- It pushes and commits only in the folders where you chose a level that
+  allows it.
+- Your credentials stay in your system keyring or come from the GitHub CLI.
+  They are never written to the tree file.
 
 ## Platform
 
-- **Now:** Debian 13 (trixie), installed from a `.deb` package. A native GNOME
-  app built with GTK4 and libadwaita.
+- **Now:** Debian 13 (trixie). A native GNOME app built with GTK4 and
+  libadwaita. It will be installed from a `.deb` package.
 - **Later:** macOS and Windows.
 
 ## Roadmap
@@ -51,12 +79,12 @@ anywhere except your own remotes.
 | Step | What | Status |
 |---|---|---|
 | 0 | Design and project setup | done |
-| 1 | Core engine: scan a tree, create a tree, fetch repos, tree file | planned |
-| 2 | GitHub login for private repositories | planned |
-| 3 | Desktop app | planned |
+| 1 | Core engine: scan a tree, create a tree, get repos, tree file | done |
+| 2 | GitHub login for private repositories | done |
+| 3 | Desktop app | in progress, usable |
 | 4 | `.deb` package and first release | planned |
-| 5 | Automatic updates and notifications | planned |
-| 6 | Find GitHub repositories that are not in your tree yet | planned |
+| 5 | Automatic updates and notifications | started |
+| 6 | Find GitHub repositories that are not in your tree yet | started |
 | 7 | Git servers over SSH | planned |
 
 Step 4 is the first version you can install. Watch this repository or its
