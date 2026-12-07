@@ -335,7 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="*")
     p.set_defaults(fn=cmd_get)
 
-    p = sub.add_parser("sync", help="sync now, or with --auto the timer run")
+    p = sub.add_parser("sync", help="sync downloaded repos now, or with --auto the timer run")
     p.add_argument("paths", nargs="*")
     p.add_argument("--auto", action="store_true")
     p.set_defaults(fn=cmd_sync)

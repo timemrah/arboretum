@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from arboretum import auth, engine, github, gitops
+from arboretum import auth, disk, engine, github, gitops
 from arboretum.auth import Auth
 from arboretum.auth import gh_token as real_gh_token  # bound before the fixture replaces it
 from arboretum.cli import main
@@ -251,6 +251,7 @@ def test_get_and_sync_hand_the_token_to_git(tmp_path, keyring, monkeypatch):
     seen.clear()
     monkeypatch.setattr(engine, "sync_repo",
                         lambda root, e, lv, m, env=None, report=None: fake_get(root, e, env))
+    monkeypatch.setattr(disk, "probe", lambda root, e: disk.DiskState.FETCHED)
     ws.sync([])
     assert seen["a"][auth.TOKEN_ENV] == "tok-good"
 

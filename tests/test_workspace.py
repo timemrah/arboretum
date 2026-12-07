@@ -88,6 +88,20 @@ def test_place_mkdir_and_levels(tmp_path, make_remote, monkeypatch, fake_trash):
     assert ws.sync(auto=True) == []
 
 
+def test_sync_now_leaves_repos_not_downloaded_alone(tmp_path, make_remote, monkeypatch, fake_trash):
+    # D48: "Sync Now" pulls and pushes what is on this computer; Getir downloads.
+    here, away = make_remote("here"), make_remote("away")
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(tmp_path / "root")
+    ws.place(here.url, "")
+    ws.place(away.url, "")
+    ws.get(["here"])
+    res = ws.sync([])
+    assert [r.path for r in res] == ["here"]
+    assert not gitops.is_repo(tmp_path / "root/away")
+    assert ws.sync(["away"]) == []
+
+
 def test_move_renames_on_disk_and_in_tree(tmp_path, make_remote, monkeypatch, fake_trash):
     root = tmp_path / "root"
     build_existing_tree(root, make_remote)

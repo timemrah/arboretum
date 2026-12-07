@@ -671,7 +671,8 @@ class Workspace:
     def sync(self, targets: list[str] | None = None, auto: bool = False,
              report: progress.Reporter | None = None) -> list[Result]:
         """auto=True: the timer run (D34): every entry whose trigger is automatic.
-        auto=False: "Şimdi senkronla" on the targets (D24)."""
+        auto=False: "Şimdi senkronla" on the targets (D24), downloaded repos
+        only (D48): downloading is Getir's job."""
         if auto:
             jobs = []
             for e in self.entries(""):
@@ -679,7 +680,8 @@ class Workspace:
                 if eff.trigger == levels.AUTO and eff.level > Level.FREE:
                     jobs.append((e, eff.level))
         else:
-            jobs = [(e, levels.one_shot(self.effective(e.path).level)) for e in self._targets(targets or [])]
+            jobs = [(e, levels.one_shot(self.effective(e.path).level))
+                    for e in self._targets(targets or []) if self.downloaded(e)]
         level_of = {e.path: lv for e, lv in jobs}
         envs = self._envs([e for e, _ in jobs])
         results = self._run_entries(
@@ -690,6 +692,11 @@ class Workspace:
         self._explain_not_found(results)
         self._record(results)
         return results
+
+    def downloaded(self, entry: Entry) -> bool:
+        """On disk in some form. A folder in a wrong state still counts: sync
+        reports it instead of silently passing it over."""
+        return disk.probe(self.root, entry) not in (DiskState.MISSING, DiskState.PLACEHOLDER)
 
     def _envs(self, entries: list[Entry]) -> dict[str, dict[str, str]]:
         # Resolved before the worker threads start: one keyring/gh lookup per host.
