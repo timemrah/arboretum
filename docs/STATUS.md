@@ -112,7 +112,9 @@ after the first release.
   fetched, 16 clean placeholders), no git process left behind.
   Repos panel: GraphQL list (20x less data) and cached list shown at once
   (D57); measured 5.7 s on the maintainer's slow line instead of over a
-  minute.
+  minute. Then: Sync Now a plain drop-down, actions at the right edge of
+  the bar; sync setting shown as ⇅ Varsayılan / Kapalı / Açık / Açık
+  (commit), no Varsayılan at the root (D58).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

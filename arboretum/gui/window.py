@@ -255,7 +255,10 @@ class MainWindow(Adw.ApplicationWindow):
         # A wrap box, so a narrow window (a wide terminal beside it, D52) puts
         # the buttons on a second line instead of refusing to get narrower.
         self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, justify=Adw.JustifyMode.SPREAD)
+        # Spread: New Folder and the setting at the left edge, the actions at
+        # the right (maintainer, D52); also on a single line.
+        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, justify=Adw.JustifyMode.SPREAD,
+                           justify_last_line=True)
         self._filling_bar = False
         self._bar_choices = None
         self.level_dd = self._dropdown()
@@ -264,15 +267,14 @@ class MainWindow(Adw.ApplicationWindow):
                                    action_name="win.new-folder", valign=Gtk.Align.CENTER))
         settings.append(self.level_dd)
         self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
-        # One click for the usual run, the arrow for the others (D54).
+        # A plain drop-down: every run is picked from the three (maintainer,
+        # D54; a split button with a default click came first).
         modes = Gio.Menu()
         for mode, action in ((Mode.PULL, "win.pull-here"), (Mode.SYNC, "win.sync-here"),
                              (Mode.COMMIT, "win.commit-here")):
             modes.append(labels.mode_name(mode), action)
-        self.sync_here_btn = Adw.SplitButton(label=_("Sync Now"), action_name="win.sync-here",
-                                             menu_model=modes,
-                                             tooltip_text=labels.mode_name(Mode.SYNC),
-                                             dropdown_tooltip=_("More ways to sync"))
+        self.sync_here_btn = Gtk.MenuButton(label=_("Sync Now"), menu_model=modes,
+                                            always_show_arrow=True)
         acts = Gtk.Box(spacing=6)
         for b in (self.get_here_btn, self.sync_here_btn):
             acts.append(b)
@@ -605,16 +607,38 @@ class MainWindow(Adw.ApplicationWindow):
                 if holder is None else "")
 
     def _dropdown(self) -> Gtk.DropDown:
-        def setup(label_args):
+        """The automatic sync setting: the sync icon, then Default / Off /
+        On / On (commit) (D58). The open list adds what Default means here."""
+        def button_setup(_f, li):
+            box = Gtk.Box(spacing=6)
+            box.append(Gtk.Image(icon_name=labels.SYNC_ICON))
+            box.append(Gtk.Label(xalign=0))
+            li.set_child(box)
+
+        def button_bind(_f, li):
+            li.get_child().get_last_child().set_label(li.get_item().get_string())
+
+        def list_setup(_f, li):
+            box = Gtk.Box(spacing=8)
+            box.append(Gtk.Label(xalign=0))
+            box.append(Gtk.Label(xalign=0, css_classes=["dim-label"]))
+            li.set_child(box)
+
+        def list_bind(_f, li):
+            name, hint = li.get_child().get_first_child(), li.get_child().get_last_child()
+            name.set_label(li.get_item().get_string())
+            ch = self._bar_choices
+            default = ch is not None and ch.inherit and li.get_position() == 0
+            hint.set_label(ch.hint if default else "")
+            hint.set_visible(default)
+
+        factories = []
+        for setup, bind in ((button_setup, button_bind), (list_setup, list_bind)):
             f = Gtk.SignalListItemFactory()
-            f.connect("setup", lambda _f, li: li.set_child(Gtk.Label(xalign=0, **label_args)))
-            f.connect("bind", lambda _f, li: li.get_child().set_label(li.get_item().get_string()))
-            return f
-        # The button text is cut short so the bar fits beside the repos
-        # panel; the open list shows the full names.
-        dd = Gtk.DropDown(valign=Gtk.Align.CENTER,
-                          factory=setup({"ellipsize": Pango.EllipsizeMode.END, "max_width_chars": 32}),
-                          list_factory=setup({}))
+            f.connect("setup", setup)
+            f.connect("bind", bind)
+            factories.append(f)
+        dd = Gtk.DropDown(valign=Gtk.Align.CENTER, factory=factories[0], list_factory=factories[1])
         dd.connect("notify::selected", self._on_bar_setting)
         return dd
 
@@ -636,12 +660,13 @@ class MainWindow(Adw.ApplicationWindow):
         if self._filling_bar or self._bar_choices is None:
             return
         path, ch = self.cwd, self._bar_choices
-        lv = dialogs.chosen_setting(self.level_dd.get_selected())
+        lv = dialogs.chosen_setting(ch, self.level_dd.get_selected())
         new = Level.parse(lv) if lv else ch.base_level
         if new >= Level.SYNC and new > self.ws.effective(path).level:
             # Pushing (and auto commit) should not start from a slip of the mouse.
             dialogs.confirm(
-                self, _("Turn on “{level}”?").format(level=labels.level_name(new)),
+                self, _("Turn on automatic sync with commits?") if new == Level.AUTOCOMMIT
+                else _("Turn on automatic sync?"),
                 labels.level_help(new) + "\n\n" + dialogs.when_help(self.ws) + "\n\n"
                 + _("Applies to this item and to everything inside it that has no setting of its "
                     "own. Only this computer is affected."),
@@ -673,8 +698,11 @@ class MainWindow(Adw.ApplicationWindow):
         row.add_prefix(Gtk.Image(icon_name=labels.icon(item)))
         eff = item.level
         if eff and (item.explicit or eff.level > Level.FREE):
-            text = labels.level_name(eff.level)
-            row.add_suffix(Gtk.Label(label=text, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"]))
+            badge = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"],
+                            tooltip_text=_("Automatic sync") + ": " + labels.level_help(eff.level))
+            badge.append(Gtk.Image(icon_name=labels.SYNC_ICON, pixel_size=12))
+            badge.append(Gtk.Label(label=labels.level_name(eff.level)))
+            row.add_suffix(badge)
         last = item.last
         if last and last.get("outcome") in (engine.ATTENTION, engine.ERROR):
             row.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=last.get("message")))

@@ -451,9 +451,6 @@ msgstr "Yerleşmemiş"
 msgid "Placed"
 msgstr "Yerleşmiş"
 
-msgid "Turn on “{level}”?"
-msgstr "“{level}” açılsın mı?"
-
 msgid "Turn On"
 msgstr "Aç"
 
@@ -684,23 +681,11 @@ msgstr "“{name}” için otomatik senkron"
 msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
 msgstr "İndirilmemiş repolara dokunulmaz. Hiçbir zaman zorla push yapılmaz; çakışma olan yerde hiçbir şey değişmez ve size haber verilir."
 
-msgid "Auto: Off"
-msgstr "Otomatik: kapalı"
-
-msgid "Auto: Sync"
-msgstr "Otomatik: senkron"
-
-msgid "Auto: Commit and Sync"
-msgstr "Otomatik: commit ve senkron"
-
 msgid "Nothing runs by itself here. Sync Now and Get work whenever you click them."
 msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi senkronla ve Getir, tıkladığınızda çalışır."
 
 msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr "Yeni commit'leri kendiliğinden çeker, sizin commit'lerinizi gönderir. Commit etmediğiniz değişiklikler olduğu gibi kalır. İndirilmemiş repolara dokunulmaz."
-
-msgid "Like Auto: Sync, and first commits your changes, new files included, by itself."
-msgstr "Otomatik: senkron gibi; ayrıca önce değişikliklerinizi, yeni dosyalar dahil, kendiliğinden commit eder."
 
 msgid "Pull Only"
 msgstr "Sadece çek"
@@ -725,9 +710,6 @@ msgid_plural "Pull {n} downloaded repos now?"
 msgstr[0] "İndirilmiş {n} repo şimdi çekilsin mi?"
 msgstr[1] "İndirilmiş {n} repo şimdi çekilsin mi?"
 
-msgid "More ways to sync"
-msgstr "Diğer senkron seçenekleri"
-
 msgid "Saving the automatic sync setting"
 msgstr "Otomatik senkron ayarı kaydediliyor"
 
@@ -751,12 +733,6 @@ msgstr "{machine} üzerindeki değişiklikler"
 msgid "Pull"
 msgstr "Çek"
 
-msgid "{value} (inherited)"
-msgstr "{value} (üstten)"
-
-msgid "{value} (default)"
-msgstr "{value} (varsayılan)"
-
 msgid "Stop"
 msgstr "Durdur"
 
@@ -776,3 +752,27 @@ msgstr "Güncelleniyor…"
 
 msgid "Could not update"
 msgstr "Güncellenemedi"
+
+msgid "parent folder: {value}"
+msgstr "üst klasör: {value}"
+
+msgid "Default"
+msgstr "Varsayılan"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "On"
+msgstr "Açık"
+
+msgid "On (commit)"
+msgstr "Açık (commit)"
+
+msgid "Like On, and first commits your changes, new files included, by itself."
+msgstr "Açık gibi; ayrıca önce değişikliklerinizi, yeni dosyalar dahil, kendiliğinden commit eder."
+
+msgid "Turn on automatic sync with commits?"
+msgstr "Commit'li otomatik senkron açılsın mı?"
+
+msgid "Turn on automatic sync?"
+msgstr "Otomatik senkron açılsın mı?"

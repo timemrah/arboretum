@@ -208,23 +208,26 @@ window closed, D33, D50). Per machine (D26), stored as levels:
 
 | Level | UI (tr) | What the timer does (downloaded repos only) |
 |---|---|---|
-| L0 | Otomatik: kapalı | nothing |
-| L2 | Otomatik: senkron | `Mode.SYNC` |
-| L3 | Otomatik: commit ve senkron | `Mode.COMMIT` with `Arboretum auto-commit (<machine>)` |
+| L0 | ⇅ Kapalı | nothing |
+| L2 | ⇅ Açık | `Mode.SYNC` |
+| L3 | ⇅ Açık (commit) | `Mode.COMMIT` with `Arboretum auto-commit (<machine>)` |
+
+Below the root the list starts with ⇅ Varsayılan (inherit); the root has no
+such item (D58).
 
 There is no trigger any more: picking L2/L3 is what makes it automatic.
 Configs from before D54 are migrated on load (`levels.migrate`): each key
 gets the level that actually ran there, L0 under a "manual" trigger. L1 was
 retired (D44); a stored L1 reads as L0.
 
-**Sync Now**, a split button in the folder bar and a submenu in row menus,
+**Sync Now**, a drop-down in the folder bar and a submenu in row menus,
 runs once on the downloaded repos below the folder in the mode the user
 picks, whatever the automatic setting:
 
 | Mode | UI (tr) | Effect |
 |---|---|---|
 | `PULL` | Sadece çek | fetch, fast-forward, rebase local commits when diverged; never push or commit |
-| `SYNC` | Senkronla (çek ve gönder) | `PULL` + push local commits (the main click) |
+| `SYNC` | Senkronla (çek ve gönder) | `PULL` + push local commits |
 | `COMMIT` | Commit et ve senkronla… | asks one message, `git add -A` + commit, then `SYNC` |
 
 Nothing syncs, places or times its way into a download: Getir / Hepsini
@@ -287,7 +290,7 @@ normalized remote is a move.
 |---|---|
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
-| `gui/window` | main window: welcome page, list over the current folder with a folder bar (New Folder; the automatic sync drop-down that saves at once, asking first before a level that pushes; Get All; Sync Now as a split button: main click Mode.SYNC, arrow for PULL / COMMIT, D54), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
+| `gui/window` | main window: welcome page, list over the current folder with a folder bar (New Folder; the automatic sync drop-down that saves at once, asking first before a level that pushes; Get All; Sync Now as a drop-down of PULL / SYNC / COMMIT, D54), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.cached_repos` at once, then `Workspace.repos` in the background, D57), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; placing never downloads (D54) |
 | `gui/terminal` | terminal panel (D49, D53): one VTE shell per folder keyed by tree path ("" is the root), started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header mark from `browse.git_folder` and the tree: green repo, yellow repo not downloaded, red plain folder (CSS `folder-mark`); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
 | `gui/watchdog` | stall log (D55): faulthandler re-armed every second from the main loop; a 6 s stall writes all stacks to `state_dir/hang.log` |

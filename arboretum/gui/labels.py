@@ -9,11 +9,13 @@ from arboretum.gui.i18n import _, ngettext
 from arboretum.levels import Level
 from arboretum.syncrules import Mode, RepoStatus
 
+SYNC_ICON = "arboretum-sync-symbolic"
+
 
 def level_name(level: Level) -> str:
-    """The automatic sync setting (D54): only what runs by itself."""
-    return {Level.FREE: _("Auto: Off"), Level.SYNC: _("Auto: Sync"),
-            Level.AUTOCOMMIT: _("Auto: Commit and Sync")}[level]
+    """The automatic sync setting (D54), shown after SYNC_ICON (D58): only
+    what runs by itself."""
+    return {Level.FREE: _("Off"), Level.SYNC: _("On"), Level.AUTOCOMMIT: _("On (commit)")}[level]
 
 
 def level_help(level: Level) -> str:
@@ -21,7 +23,7 @@ def level_help(level: Level) -> str:
         Level.FREE: _("Nothing runs by itself here. Sync Now and Get work whenever you click them."),
         Level.SYNC: _("Pulls new commits and pushes the ones you made, by itself. Changes you have "
                       "not committed stay as they are. Repos that are not downloaded are left alone."),
-        Level.AUTOCOMMIT: _("Like Auto: Sync, and first commits your changes, new files included, "
+        Level.AUTOCOMMIT: _("Like On, and first commits your changes, new files included, "
                             "by itself."),
     }[level]
 

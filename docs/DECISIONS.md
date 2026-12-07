@@ -384,6 +384,8 @@ The maintainer asked for four changes:
   GTK's first focus used to land on the first row and select it.
 - The address row, folder bar and list fill the window's width at any size;
   they used to stop at 980 px and sit in the middle of a wide window.
+- In the folder bar New Folder and the automatic sync setting sit at the
+  left edge, Get All and Sync Now at the right edge.
 
 ## D53 — A terminal for any folder, with a colored mark (maintainer, 2026-12-08, M3)
 Changes D49's "downloaded repos only". The terminal panel opens a shell in
@@ -412,10 +414,12 @@ the trigger part of D44.
   senkron (L3: commit changes, new files included, then sync). Runs at start
   and every 15 minutes while the app runs. Stored configs are migrated: each
   key keeps exactly what ran there (L0 under "manual").
-- Sync Now is a split button (maintainer's choice): the main click syncs
-  (pull and push), the arrow offers Sadece çek and Commit et ve senkronla…,
-  which asks one commit message (prefilled "Changes from <machine>"). Row
-  menus get the same three under a Sync Now submenu.
+- Sync Now is a drop-down: a click opens Sadece çek / Senkronla (çek ve
+  gönder) / Commit et ve senkronla…, the last asking one commit message
+  (prefilled "Changes from <machine>"). It began as a split button with
+  sync as the main click; after using it the maintainer wanted every run
+  picked from the list (same day). Row menus get the same three under a
+  Sync Now submenu.
 - Nothing downloads except Getir / Hepsini indir: not the timer, not Sync
   Now, not placing a repo (maintainer: "never"). It happened the same night:
   turning the root to automatic in the old model started cloning all 67
@@ -478,4 +482,14 @@ error). Claude chose:
   the update fails the old list stays, marked "Could not update". Logging
   out deletes the file. The cache is also the "repos already seen" list M6
   needs.
+
+## D58 — The sync setting reads Default / Off / On / On (commit) (maintainer, 2026-12-08, M3)
+"Otomatik: kapalı (varsayılan)" next to "Otomatik: kapalı" confused the
+maintainer: at the root both mean the same. Their naming: the setting is
+shown as a sync icon (Claude drew ⇅ for pull and push; Adwaita's refresh
+icon is already the repos panel's reload) followed by Varsayılan / Kapalı /
+Açık / Açık (commit). The root has no Default: there is nothing above it to
+follow, and Off there keeps no setting at all. Below the root Default comes
+first; the open list adds what it means right now ("üst klasör: Açık"), the
+button shows only "Varsayılan". Row badges use the same icon and word.
 

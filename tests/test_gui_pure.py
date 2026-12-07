@@ -59,3 +59,21 @@ def test_display_path_before_first_root():
     assert window.MainWindow.display_path(fake, "WEB/site") == "WEB › site"
     fake.ws.cfg.root = "/home/u/PROJECTS"
     assert window.MainWindow.display_path(fake, "WEB") == "PROJECTS › WEB"
+
+
+def test_sync_setting_choices(tmp_path):
+    # D58: the root lists Off / On / On (commit); below it Default comes first.
+    dialogs = pytest.importorskip("arboretum.gui.dialogs")
+    ws = Workspace(Config(root=str(tmp_path)), Tree(), State())
+    ws.tree.add_folder("WEB")
+    root = dialogs.level_choices(ws, "")
+    assert root.levels == ["Off", "On", "On (commit)"] and not root.inherit and root.level == 0
+    assert dialogs.chosen_setting(root, 0) is None              # Off at the root: no setting kept
+    assert dialogs.chosen_setting(root, 2) == "L3"
+    ws.cfg.levels = {"": {"level": "L2"}}
+    web = dialogs.level_choices(ws, "WEB")
+    assert web.levels == ["Default", "Off", "On", "On (commit)"] and web.level == 0
+    assert web.hint == "parent folder: On"
+    assert dialogs.chosen_setting(web, 0) is None and dialogs.chosen_setting(web, 1) == "L0"
+    ws.cfg.levels["WEB"] = {"level": "L0"}
+    assert dialogs.level_choices(ws, "WEB").level == 1

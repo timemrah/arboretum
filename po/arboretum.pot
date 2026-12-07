@@ -22,12 +22,6 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-msgid "{value} (inherited)"
-msgstr ""
-
-msgid "{value} (default)"
-msgstr ""
-
 msgid "Save"
 msgstr ""
 
@@ -53,6 +47,12 @@ msgid "Arboretum reads the folders switched on and adds the repos in them to the
 msgstr ""
 
 msgid "Enter this code on the GitHub page:"
+msgstr ""
+
+msgid "parent folder: {value}"
+msgstr ""
+
+msgid "Default"
 msgstr ""
 
 msgid "Log In to GitHub"
@@ -82,13 +82,13 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
-msgid "Auto: Off"
+msgid "Off"
 msgstr ""
 
-msgid "Auto: Sync"
+msgid "On"
 msgstr ""
 
-msgid "Auto: Commit and Sync"
+msgid "On (commit)"
 msgstr ""
 
 msgid "Nothing runs by itself here. Sync Now and Get work whenever you click them."
@@ -97,7 +97,7 @@ msgstr ""
 msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr ""
 
-msgid "Like Auto: Sync, and first commits your changes, new files included, by itself."
+msgid "Like On, and first commits your changes, new files included, by itself."
 msgstr ""
 
 msgid "Pull Only"
@@ -453,9 +453,6 @@ msgstr ""
 msgid "Get All"
 msgstr ""
 
-msgid "More ways to sync"
-msgstr ""
-
 msgid "On This Computer"
 msgstr ""
 
@@ -609,6 +606,12 @@ msgstr ""
 msgid "Create folders, or open Repos and place your GitHub repos here."
 msgstr ""
 
+msgid "Turn on automatic sync with commits?"
+msgstr ""
+
+msgid "Turn on automatic sync?"
+msgstr ""
+
 msgid "Automatic sync saved"
 msgstr ""
 
@@ -689,9 +692,6 @@ msgid "Stopped: {done} finished, {left} repo left as it was"
 msgid_plural "Stopped: {done} finished, {left} repos left as they were"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Turn on “{level}”?"
-msgstr ""
 
 msgid "Turn On"
 msgstr ""

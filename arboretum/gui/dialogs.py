@@ -66,30 +66,39 @@ def message(parent: Gtk.Widget, heading: str, body: str) -> None:
 
 @dataclass
 class LevelChoices:
-    """The automatic sync setting list for one tree path (D54). Item 0 is
-    "inherit" (or "default" at the root); the rest are the levels."""
+    """The automatic sync choices for one tree path (D54, D58). Below the
+    root the first item is Default: follow the parent folder. The root has
+    no parent to follow, so it lists the three levels only."""
     levels: list[str]
-    level: int
-    base_level: Level
+    level: int                  # position of the current setting
+    base_level: Level           # what Default means here (the parent's level)
+    inherit: bool               # the list starts with Default
+
+    @property
+    def hint(self) -> str:
+        """Shown beside Default in the open list."""
+        return _("parent folder: {value}").format(value=level_name(self.base_level))
 
 
 def level_choices(ws, path: str) -> LevelChoices:
     current = ws.cfg.levels.get(path, {})
-    if path:
-        base_level = ws.effective(paths.parent(path)).level
-        inherit = _("{value} (inherited)")
-    else:
-        base_level = levels.DEFAULT_LEVEL
-        inherit = _("{value} (default)")
-    return LevelChoices(
-        [inherit.format(value=level_name(base_level))] + [level_name(lv) for lv in Level],
-        1 + list(Level).index(Level.parse(current["level"], legacy=True)) if "level" in current else 0,
-        base_level)
+    stored = Level.parse(current["level"], legacy=True) if "level" in current else None
+    names = [level_name(lv) for lv in Level]
+    if not path:
+        level = stored if stored is not None else levels.DEFAULT_LEVEL
+        return LevelChoices(names, list(Level).index(level), levels.DEFAULT_LEVEL, False)
+    base = ws.effective(paths.parent(path)).level
+    return LevelChoices([_("Default")] + names,
+                        0 if stored is None else 1 + list(Level).index(stored), base, True)
 
 
-def chosen_setting(level: int) -> str | None:
-    """List position back to a Workspace.set_level argument; None = inherit."""
-    return None if level == 0 else list(Level)[level - 1].label
+def chosen_setting(ch: LevelChoices, position: int) -> str | None:
+    """A list position back to a Workspace.set_level argument; None = no
+    setting of its own (Default; at the root, Off, which is the default)."""
+    if ch.inherit:
+        return None if position == 0 else list(Level)[position - 1].label
+    level = list(Level)[position]
+    return None if level == levels.DEFAULT_LEVEL else level.label
 
 
 def when_help(ws) -> str:
@@ -100,8 +109,11 @@ def when_help(ws) -> str:
 def level_dialog(parent: Gtk.Widget, ws, path: str,
                  on_save: Callable[[str | None], None]) -> None:
     ch = level_choices(ws, path)
+    shown = list(ch.levels)
+    if ch.inherit:
+        shown[0] = f"{shown[0]} ({ch.hint})"
     level_row = Adw.ComboRow(title=_("Automatic sync"), use_subtitle=True,
-                             model=Gtk.StringList.new(ch.levels), selected=ch.level)
+                             model=Gtk.StringList.new(shown), selected=ch.level)
     rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     rows.append(level_row)
     help_label = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"], max_width_chars=48)
@@ -110,7 +122,7 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     box.append(help_label)
 
     def update(*_a):
-        lv = chosen_setting(level_row.get_selected())
+        lv = chosen_setting(ch, level_row.get_selected())
         level = Level.parse(lv) if lv else ch.base_level
         help_label.set_label(level_help(level) + ("\n\n" + when_help(ws) if level > Level.FREE else ""))
     level_row.connect("notify::selected", update)
@@ -127,7 +139,7 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     d.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
     d.set_default_response("save")
     d.set_close_response("cancel")
-    d.connect("response", lambda _d, r: r == "save" and on_save(chosen_setting(level_row.get_selected())))
+    d.connect("response", lambda _d, r: r == "save" and on_save(chosen_setting(ch, level_row.get_selected())))
     d.present(parent)
 
 
