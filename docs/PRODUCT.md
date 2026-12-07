@@ -46,6 +46,10 @@ No online account, no server of ours, no mirror of anyone's remote.
 - A Terminal panel on the right (in the place of the repos panel) gives every
   downloaded repo its own terminal in its folder: click a repo, or go into
   it, and its terminal shows; the others keep running (D49).
+- Closing the window keeps Arboretum running: it keeps syncing, and an icon
+  in the top bar opens it again; Quit ends it (D50). It can start by itself
+  at login, in the background, if the user turns that on in the main menu
+  (D51; off by default).
 - A plain folder on this computer can become a new GitHub repo ("Publish to
   GitHub…" in its menu): the repo is created on the user's account, the
   folder's files are uploaded, and the folder is a repo of the tree from then

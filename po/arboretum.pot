@@ -7,6 +7,15 @@ msgstr ""
 msgid "Carry a folder tree of git repositories between computers. Written by Claude (Anthropic) under the maintainer's direction."
 msgstr ""
 
+msgid "Open Arboretum"
+msgstr ""
+
+msgid "Sync Now"
+msgstr ""
+
+msgid "Quit"
+msgstr ""
+
 msgid "Cancel"
 msgstr ""
 
@@ -341,6 +350,9 @@ msgstr ""
 msgid "Log In to GitHub…"
 msgstr ""
 
+msgid "Start at Login"
+msgstr ""
+
 msgid "About Arboretum"
 msgstr ""
 
@@ -395,10 +407,19 @@ msgstr ""
 msgid "Get All"
 msgstr ""
 
-msgid "Sync Now"
+msgid "Get"
 msgstr ""
 
-msgid "Get"
+msgid "Arboretum starts in the background when you log in"
+msgstr ""
+
+msgid "Arboretum no longer starts when you log in"
+msgstr ""
+
+msgid "Arboretum is still running"
+msgstr ""
+
+msgid "It keeps your repos in sync in the background. Open it again from its icon in the top bar or from the app list; Quit in the icon's menu ends it."
 msgstr ""
 
 msgid "Working…"

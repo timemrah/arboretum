@@ -280,6 +280,7 @@ normalized remote is a move.
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (sync level and trigger drop-downs that save at once, asking first before a level that pushes; Get All, Sync Now), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is above L0 (D23) |
 | `gui/terminal` | terminal panel (D49): one VTE shell per repo keyed by tree path, started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected downloaded or loose repo, else the entry containing the open folder, else unchanged); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
+| `gui/tray` | top bar icon (D50): StatusNotifierItem at `/StatusNotifierItem` and com.canonical.dbusmenu at `/MenuBar`, served with Gio only; registers with `org.kde.StatusNotifierWatcher` whenever it appears; no GTK import; tested on `Gio.TestDBus` with a fake watcher |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
 | `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |
@@ -295,12 +296,20 @@ normalized remote is a move.
 - While the app is open, entries with an automatic trigger and level > L0 are
   synced at start and every `sync_interval_minutes` (D33); the systemd timer
   for a closed app is M5.
+- Closing the window hides it once a root exists; the app stays (held by the
+  tray) until Quit (D50). `arboretum --background` builds the window without
+  showing it (autostart, D51); the next activation presents it.
 - Translations: `po/tr.po`, compiled by `tools/i18n.py` (no gettext tools
   needed); `tools/i18n.py check` fails on any untranslated GUI string.
 - Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
   `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
   `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
-  `gtk4-broadwayd` so nothing opens on the user's screen.
+  `gtk4-broadwayd` so nothing opens on the user's screen. Snapshot runs never
+  create the tray. To check tray, close-to-hide or `--background` without
+  touching the user's session, run the app under `dbus-run-session` with
+  `ADW_DISABLE_PORTAL=1 GTK_A11Y=none GIO_USE_VFS=local` (a private bus has no
+  portal; libadwaita would hang waiting for it). Override `do_startup` in a
+  subclass for hooks: vfuncs cannot be monkeypatched.
 
 ## Packaging (D17)
 
@@ -308,6 +317,7 @@ normalized remote is a move.
   staged tree. Attached to GitHub Releases.
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
   `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
+- Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50).
 - Installs: code under `/usr/lib/arboretum/`, launcher `/usr/bin/arboretum`,
   desktop file, icon, AppStream metainfo, MIME definition for `.arboretum`,
   locale files.

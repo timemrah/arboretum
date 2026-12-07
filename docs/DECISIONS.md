@@ -330,3 +330,31 @@ moved) is closed on the next refresh, so nobody keeps working in a trashed
 folder. Runtime dependency: VTE for GTK4 (`gir1.2-vte-3.91`, Debian 13
 package). The import is optional: without VTE the Terminal button is hidden,
 which also keeps macOS/Windows builds open.
+
+## D50 — Closing the window leaves the app running, with a top bar icon (maintainer, 2026-12-08, M3)
+The maintainer asked whether the app runs after the window is closed and, if
+so, for an icon at the top right as their other apps have. It did not run.
+They chose: keep running in the background (the auto sync timer goes on) and
+show an icon; a click on it opens the window, its menu has Open Arboretum,
+Sync Now and Quit. Quit is also in the main menu (and Ctrl+Q). Before a
+projects folder is chosen, closing ends the app: there is nothing to do in
+the background. The first close of a run sends one notification saying the
+app is still running and how to quit. This also keeps the terminal panel's
+shells (D49) alive while the window is closed. Claude chose: GTK4 has no tray
+API and libayatana-appindicator is GTK3 only, so the app serves the
+StatusNotifierItem and dbusmenu D-Bus protocols itself with Gio (no new
+dependency). GNOME shows such icons only through the "AppIndicator and
+KStatusNotifierItem Support" extension (Debian `gnome-shell-extension-appindicator`):
+a Recommends of the package; without it the icon is missing and the app is
+reopened from the app list. The item registers again whenever a host appears.
+This partly overlaps D33's "runs with the app closed": the systemd timer of M5
+is still the way to sync when the app is not running at all.
+
+## D51 — Start at login is a setting, off by default (maintainer, 2026-12-08, M3)
+Asked whether Arboretum should start by itself at login, the maintainer said
+no by default, but wants a setting to turn it on. "Start at Login" is a check
+item in the main menu (there is no settings window yet). On, it writes an XDG
+autostart entry (`~/.config/autostart/io.github.timemrah.Arboretum.desktop`)
+that runs `arboretum --background`: the window is built (timer, icon) but not
+shown; the next launch shows it. Off removes only the entry the app wrote
+(marked `X-Arboretum-Autostart=true`); a hand-made one is left alone.

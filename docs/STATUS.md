@@ -74,11 +74,21 @@ after the first release.
   Second round of hands-on feedback (2026-12-08, home laptop, app installed
   through the local launcher): "Sync Now" no longer downloads, it syncs the
   downloaded repos only (D48); Terminal panel with one shell per repo in the
-  right-hand side, sharing the place with the repos panel (D49). Checked with
+  right-hand side, sharing the place with the repos panel (D49), closing to the top bar icon (D50), Start at Login (D51). Checked with
   broadway screenshots (tr) and a scripted run: switching repos keeps each
   shell, entering a repo shows its shell, `exit` leaves "Open Again", a
   removed folder closes its shell, the two header toggles exclude each other.
   Not yet tried by the maintainer.
+  Same day: the local launcher pointed at a checkout path that no longer
+  existed on this machine, so the app did not open; re-running
+  `tools/install-local.sh` from the new checkout fixed it (do that whenever a
+  checkout moves). Closing the window now hides it and the app runs on with a
+  top bar icon (D50); start at login is a main-menu setting, off by default
+  (D51). Checked on a private session bus: tray registers and its menu works
+  (test), close hides, the icon reopens, Quit ends, `--background` builds the
+  window hidden with the timer running. The icon itself needs the GNOME
+  AppIndicator extension; installed and enabled on the home laptop, visible
+  after the next login. Not yet seen by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in

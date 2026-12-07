@@ -14,7 +14,7 @@ import gi
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from arboretum import browse, disk, engine, gitops, paths  # noqa: E402
+from arboretum import autostart, browse, disk, engine, gitops, paths  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
@@ -46,6 +46,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._token = 0
         self._timer = 0
         self._switching_panel = False
+        self._told_background = False
+        self.connect("close-request", self._on_close)
         self._build()
         self._actions(app)
         if self.ws.cfg.root:
@@ -157,8 +159,12 @@ class MainWindow(Adw.ApplicationWindow):
         tree.append(_("Export Tree File…"), "win.export")
         tree.append(_("Log In to GitHub…"), "win.login")
         menu.append_section(None, tree)
+        app = Gio.Menu()
+        app.append(_("Start at Login"), "win.autostart")
+        menu.append_section(None, app)
         about = Gio.Menu()
         about.append(_("About Arboretum"), "app.about")
+        about.append(_("Quit"), "app.quit")
         menu.append_section(None, about)
         return menu
 
@@ -276,6 +282,10 @@ class MainWindow(Adw.ApplicationWindow):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda _a, _v, fn=fn: fn())
             self.add_action(a)
+        start = Gio.SimpleAction.new_stateful("autostart", None,
+                                              GLib.Variant.new_boolean(autostart.enabled()))
+        start.connect("change-state", self._autostart_changed)
+        self.add_action(start)
         for name in ("show-forks", "show-archived"):
             a = Gio.SimpleAction.new_stateful(name, None, GLib.Variant.new_boolean(False))
             a.connect("change-state", self._flag_changed)
@@ -284,6 +294,32 @@ class MainWindow(Adw.ApplicationWindow):
                                ("win.new-folder", ["<primary><shift>n"]),
                                ("win.rename-selected", ["F2"])):
             app.set_accels_for_action(action, accels)
+
+    def _autostart_changed(self, action, value) -> None:
+        try:
+            autostart.set_enabled(value.get_boolean())
+        except OSError as exc:
+            self.show_error(exc)
+            return
+        action.set_state(GLib.Variant.new_boolean(autostart.enabled()))
+        self.toast(_("Arboretum starts in the background when you log in") if autostart.enabled()
+                   else _("Arboretum no longer starts when you log in"))
+
+    def _on_close(self, *_a) -> bool:
+        """Closing hides the window and the app keeps syncing in the background
+        (D50); Quit in the menus ends it. Before a projects folder exists
+        there is nothing to do in the background, so the app ends."""
+        if not self.ws.cfg.root or self.get_application().tray is None:
+            return False
+        self.set_visible(False)
+        if not self._told_background:
+            self._told_background = True
+            note = Gio.Notification.new(_("Arboretum is still running"))
+            note.set_body(_("It keeps your repos in sync in the background. Open it again from "
+                            "its icon in the top bar or from the app list; Quit in the icon's "
+                            "menu ends it."))
+            self.get_application().send_notification("background", note)
+        return True
 
     def flag(self, name: str) -> bool:
         return self.lookup_action(name).get_state().get_boolean()

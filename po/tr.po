@@ -695,3 +695,24 @@ msgstr "Taşınıyor"
 
 msgid "Publishing “{name}” to GitHub"
 msgstr "“{name}” GitHub'a yükleniyor"
+
+msgid "Open Arboretum"
+msgstr "Arboretum'u aç"
+
+msgid "Quit"
+msgstr "Çık"
+
+msgid "Start at Login"
+msgstr "Oturum açılınca başlat"
+
+msgid "Arboretum starts in the background when you log in"
+msgstr "Arboretum oturum açılınca arka planda başlayacak"
+
+msgid "Arboretum no longer starts when you log in"
+msgstr "Arboretum artık oturum açılınca başlamayacak"
+
+msgid "Arboretum is still running"
+msgstr "Arboretum çalışmaya devam ediyor"
+
+msgid "It keeps your repos in sync in the background. Open it again from its icon in the top bar or from the app list; Quit in the icon's menu ends it."
+msgstr "Repolarınızı arka planda senkronlamayı sürdürür. Üst çubuktaki simgesinden ya da uygulama listesinden yeniden açın; tamamen kapatmak için simgenin menüsünden Çık'ı seçin."

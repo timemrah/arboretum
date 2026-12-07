@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from arboretum import __version__  # noqa: E402
 from arboretum.gui.i18n import _  # noqa: E402
@@ -32,11 +32,15 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
 
 
 class Application(Adw.Application):
-    def __init__(self) -> None:
+    def __init__(self, background: bool = False) -> None:
         flags = Gio.ApplicationFlags.HANDLES_OPEN
         if os.environ.get("ARBORETUM_SNAPSHOT"):
             flags |= Gio.ApplicationFlags.NON_UNIQUE    # tests never meet a running instance
         super().__init__(application_id=APP_ID, flags=flags)
+        # Started at login (D51): build the window for the timer and the icon,
+        # but show it only when the user asks.
+        self.background = background
+        self.tray = None
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -51,13 +55,46 @@ class Application(Adw.Application):
             self.add_action(action)
             if accels:
                 self.set_accels_for_action(f"app.{name}", accels)
+        self._start_tray()
+
+    def _start_tray(self) -> None:
+        """The top bar icon (D50). Never in screenshot runs: they must not
+        show up in the maintainer's session."""
+        if os.environ.get("ARBORETUM_SNAPSHOT"):
+            return
+        from arboretum.gui import tray
+        try:
+            self.tray = tray.Tray(APP_ID, "Arboretum", self.show_window, [
+                tray.MenuItem(_("Open Arboretum"), self.show_window),
+                tray.MenuItem(_("Sync Now"), self._tray_sync),
+                tray.SEPARATOR,
+                tray.MenuItem(_("Quit"), self.quit),
+            ])
+        except GLib.Error as exc:
+            print(f"no top bar icon: {exc.message}", file=sys.stderr)
+            return
+        # The window may be hidden with nothing on screen: keep running.
+        self.hold()
+
+    def show_window(self) -> None:
+        self._window().present()
+
+    def _tray_sync(self) -> None:
+        win = self._window()
+        win.present()
+        if win.ws.cfg.root:
+            win.on_sync("")
 
     def _window(self):
         from arboretum.gui.window import MainWindow
         return self.props.active_window or MainWindow(self)
 
     def do_activate(self) -> None:
-        self._window().present()
+        win = self._window()
+        if self.background:
+            self.background = False    # the next launch shows the window
+            return
+        win.present()
 
     def do_open(self, files, n_files, hint) -> None:
         win = self._window()
@@ -79,4 +116,6 @@ class Application(Adw.Application):
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    return Application().run([sys.argv[0] if sys.argv else "arboretum", *argv])
+    background = "--background" in argv
+    argv = [a for a in argv if a != "--background"]
+    return Application(background).run([sys.argv[0] if sys.argv else "arboretum", *argv])

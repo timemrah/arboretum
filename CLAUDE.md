@@ -122,6 +122,7 @@ off-limits folders from local.md passed as `--exclude`.
 | `config` | XDG paths, Config/State, atomic JSON writes |
 | `treestore` | TreeStore protocol, FileStore |
 | `trash` | Gio trash; raises instead of deleting |
+| `autostart` | XDG autostart entry for start at login (D51); removes only its own |
 | `cli` | argparse front end; exit 0 ok, 1 error, 3 needs attention; no args opens the GUI (D42) |
 | `gui/*` | GTK app; only shows `workspace`; see ARCHITECTURE "GTK app" |
 
