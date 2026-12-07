@@ -300,3 +300,33 @@ commit, creating the repo on GitHub) pulse. The bar appears only for tasks
 that last longer than 0.4 s, so quick ones do not flicker. The core reports
 through a plain callable (`arboretum.progress`), so it stays free of GTK, and
 a failing display never stops the work.
+
+## D48 — "Sync Now" syncs only downloaded repos (maintainer, 2026-12-08, M3)
+The maintainer wanted one button that syncs every repo they have downloaded
+(Getir), without downloading the rest of the tree. "Sync Now" on a folder or
+the root used to clone missing repos too (D24). Asked whether to add a second
+button or change the existing one, the maintainer chose to change it: Sync
+Now pulls and pushes repos on this computer and leaves not-downloaded ones
+alone; Get All / Getir is the only way to download by hand. The timer run is
+unchanged: an automatic L2/L3 level still clones missing repos below it,
+since that is what the level was set for. A folder in a wrong state (not
+empty, other origin) still counts as on disk, so sync reports it instead of
+passing it over.
+
+## D49 — A terminal per repo in the right-hand panel (maintainer, 2026-12-08, M3)
+The maintainer wants to go to any repo and work in a terminal there. A
+Terminal button in the header opens a panel on the right in the place of the
+repos panel: one or the other, never both (maintainer's choice over a third
+column or a bottom panel). The panel shows the repo selected with one click,
+else the tree repo the user has entered; anything else leaves the panel on
+the terminal it shows (maintainer chose this over selection only). Each repo
+gets its own shell, started in its folder the first time it is shown and
+kept running while other repos are viewed. Claude chose: the user's login
+shell with the app's environment, no token in it (D40 keeps tokens to git
+processes the app starts); Ctrl+Shift+C/V and a right-click menu for copy and
+paste; GNOME's palette in light and dark; a shell that exits leaves an "Open
+Again" page; the shell of a repo whose folder disappears (removed, renamed,
+moved) is closed on the next refresh, so nobody keeps working in a trashed
+folder. Runtime dependency: VTE for GTK4 (`gir1.2-vte-3.91`, Debian 13
+package). The import is optional: without VTE the Terminal button is hidden,
+which also keeps macOS/Windows builds open.

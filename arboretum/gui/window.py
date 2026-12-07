@@ -12,12 +12,12 @@ from pathlib import Path
 import gi
 
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
 from arboretum import browse, disk, engine, gitops, paths  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
-from arboretum.gui import dialogs, labels  # noqa: E402
+from arboretum.gui import dialogs, labels, terminal  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
 from arboretum.levels import MANUAL, Level  # noqa: E402
@@ -45,6 +45,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.rows: dict[str, Adw.ActionRow] = {}
         self._token = 0
         self._timer = 0
+        self._switching_panel = False
         self._build()
         self._actions(app)
         if self.ws.cfg.root:
@@ -64,11 +65,16 @@ class MainWindow(Adw.ApplicationWindow):
         outer.append(self._build_status())
         self.toasts.set_child(outer)
         self.stack.add_named(self._build_welcome(), "welcome")
-        self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False,
-                                          min_sidebar_width=320, max_sidebar_width=420,
-                                          sidebar_width_fraction=0.33)
+        self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False)
+        # One place on the right, two panels: the repos or a terminal, never
+        # both (maintainer, D49).
         self.repos = ReposPanel(self)
-        self.split.set_sidebar(self.repos.view)
+        self.term = terminal.TerminalPanel(self) if terminal.AVAILABLE else None
+        self.side = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
+        self.side.add_named(self.repos.view, "repos")
+        if self.term is not None:
+            self.side.add_named(self.term.view, "terminal")
+        self.split.set_sidebar(self.side)
         self.split.set_content(self._build_browser())
         self.split.connect("notify::show-sidebar", self._sidebar_toggled)
         self.stack.add_named(self.split, "main")
@@ -188,9 +194,14 @@ class MainWindow(Adw.ApplicationWindow):
         self.repos_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
             icon_name="view-list-bullet-symbolic", label=_("Repos")),
             tooltip_text=_("Your GitHub repos"))
-        self.repos_btn.bind_property("active", self.split, "show-sidebar",
-                                     GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        self.term_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
+            icon_name="utilities-terminal-symbolic", label=_("Terminal")),
+            tooltip_text=_("A terminal in the selected repo"), visible=self.term is not None)
+        self._panel_btns = {"repos": self.repos_btn, "terminal": self.term_btn}
+        for name, btn in self._panel_btns.items():
+            btn.connect("toggled", self._panel_toggled, name)
         header.pack_end(self.repos_btn)
+        header.pack_end(self.term_btn)
         view.add_top_bar(header)
 
         # Address row: the maintainer missed the path when it sat in the header
@@ -228,7 +239,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
                                 activate_on_single_click=False, valign=Gtk.Align.START)
         self.list.connect("row-activated", self.on_row_activated)
-        self.list.connect("row-selected", lambda *_a: self.repos.update_button())
+        self.list.connect("row-selected", lambda *_a: self._selection_changed())
         self.empty = Adw.StatusPage(icon_name="folder-symbolic", vexpand=True)
         self.empty_get = Gtk.Button(label=_("Get"), halign=Gtk.Align.CENTER,
                                     css_classes=["pill", "suggested-action"], action_name="win.get-here")
@@ -394,7 +405,9 @@ class MainWindow(Adw.ApplicationWindow):
             self.list.select_row(self.rows[keep])
         self._update_pathbar()
         self._update_bar(bool(items))
-        self.repos.update_button()
+        self._selection_changed()
+        if self.term is not None:
+            self.term.prune()
         self._token += 1
         self._load_details(self._token, items)
 
@@ -648,9 +661,50 @@ class MainWindow(Adw.ApplicationWindow):
         if row is not None:
             fn(row.item.path)
 
+    def _selection_changed(self) -> None:
+        self.repos.update_button()
+        if self.term is not None:
+            row = self.list.get_selected_row()
+            self.term.follow(browse.terminal_target(
+                self.cwd, row.item if row is not None else None, self.ws.tree.entry_containing))
+
+    # Panel widths: the repos list reads fine narrow, a shell needs room.
+    _PANEL_SIZE = {"repos": (320, 420, 0.33), "terminal": (420, 900, 0.5)}
+
+    def _panel_toggled(self, btn, name: str) -> None:
+        if self._switching_panel:
+            return
+        self._switching_panel = True
+        try:
+            if btn.get_active():
+                for other, b in self._panel_btns.items():
+                    if other != name:
+                        b.set_active(False)
+                lo, hi, frac = self._PANEL_SIZE[name]
+                self.split.set_min_sidebar_width(lo)
+                self.split.set_max_sidebar_width(hi)
+                self.split.set_sidebar_width_fraction(frac)
+                self.side.set_visible_child_name(name)
+                self.split.set_show_sidebar(True)
+            else:
+                self.split.set_show_sidebar(False)
+        finally:
+            self._switching_panel = False
+        self._sidebar_toggled()
+
     def _sidebar_toggled(self, *_a) -> None:
-        if self.split.get_show_sidebar():
+        shown = self.split.get_show_sidebar()
+        if not shown and not self._switching_panel:
+            # Closed from outside the buttons (overlay mode: a click beside it).
+            self._switching_panel = True
+            for b in self._panel_btns.values():
+                b.set_active(False)
+            self._switching_panel = False
+        page = self.side.get_visible_child_name()
+        if shown and page == "repos":
             self.repos.ensure_loaded()
+        if self.term is not None:
+            self.term.set_shown(shown and page == "terminal", focus=shown and page == "terminal")
 
     # ---- operations ----------------------------------------------------
 
@@ -679,14 +733,20 @@ class MainWindow(Adw.ApplicationWindow):
         if path in self.ws.tree.entries:
             run()
             return
-        n = self._count(path)
-        if n == 0:
+        if self._count(path) == 0:
             self.toast(_("No repos here"))
             return
+        # D48: only what is on this computer; Get All downloads the rest.
+        n = sum(1 for e in self.ws.entries(path) if self.ws.downloaded(e))
+        if n == 0:
+            self.toast(_("No downloaded repos here; use Get All to download them"))
+            return
         dialogs.confirm(
-            self, ngettext("Sync {n} repo now?", "Sync {n} repos now?", n).format(n=n),
-            _("Missing repos are downloaded, new commits are pulled and your commits are pushed. "
-              "Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."),
+            self, ngettext("Sync {n} downloaded repo now?", "Sync {n} downloaded repos now?",
+                           n).format(n=n),
+            _("New commits are pulled and your commits are pushed. Repos that are not downloaded "
+              "are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes "
+              "and you are told."),
             [("go", _("Sync Now"), "suggested")], run)
 
     def on_level(self, path: str) -> None:
@@ -1024,6 +1084,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.navigate(os.environ["ARBORETUM_START"])
         if os.environ.get("ARBORETUM_SIDEBAR"):
             self.repos_btn.set_active(True)
+        if os.environ.get("ARBORETUM_TERMINAL"):
+            self.term_btn.set_active(True)
         if (sel := os.environ.get("ARBORETUM_SELECT")) in self.rows:
             self.list.select_row(self.rows[sel])
         action = os.environ.get("ARBORETUM_ACTION")

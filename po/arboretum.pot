@@ -299,6 +299,30 @@ msgid_plural "{n} repos placed in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Copy"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Open Again"
+msgstr ""
+
+msgid "Terminal closed"
+msgstr ""
+
+msgid "No repo selected"
+msgstr ""
+
+msgid "Click a downloaded repo in the list, or open one, to get a terminal in its folder. Each repo keeps its own terminal."
+msgstr ""
+
+msgid "The terminal could not start"
+msgstr ""
+
 msgid "Refresh"
 msgstr ""
 
@@ -323,7 +347,7 @@ msgstr ""
 msgid "That did not work"
 msgstr ""
 
-msgid "Missing repos are downloaded, new commits are pulled and your commits are pushed. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgid "New commits are pulled and your commits are pushed. Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
 msgstr ""
 
 msgid "New Folder"
@@ -363,6 +387,9 @@ msgid "Open a Tree File…"
 msgstr ""
 
 msgid "Your GitHub repos"
+msgstr ""
+
+msgid "A terminal in the selected repo"
 msgstr ""
 
 msgid "Get All"
@@ -414,6 +441,9 @@ msgid "Every repo below this folder that is not downloaded yet is cloned now."
 msgstr ""
 
 msgid "No repos here"
+msgstr ""
+
+msgid "No downloaded repos here; use Get All to download them"
 msgstr ""
 
 msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
@@ -521,8 +551,8 @@ msgstr ""
 msgid "Syncing"
 msgstr ""
 
-msgid "Sync {n} repo now?"
-msgid_plural "Sync {n} repos now?"
+msgid "Sync {n} downloaded repo now?"
+msgid_plural "Sync {n} downloaded repos now?"
 msgstr[0] ""
 msgstr[1] ""
 

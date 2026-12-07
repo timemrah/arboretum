@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-06.
+Last update: 2026-12-08.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
@@ -71,6 +71,14 @@ after the first release.
   Fixed (2026-12-06): on a machine with no root yet the window crashed while
   being built, before the first-run dialog (repos panel asked for the root
   name); found on the second machine.
+  Second round of hands-on feedback (2026-12-08, home laptop, app installed
+  through the local launcher): "Sync Now" no longer downloads, it syncs the
+  downloaded repos only (D48); Terminal panel with one shell per repo in the
+  right-hand side, sharing the place with the repos panel (D49). Checked with
+  broadway screenshots (tr) and a scripted run: switching repos keeps each
+  shell, entering a repo shows its shell, `exit` leaves "Open Again", a
+  removed folder closes its shell, the two header toggles exclude each other.
+  Not yet tried by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - GUI shows core messages (OpError, engine results, risk warnings) in
@@ -81,6 +89,9 @@ after the first release.
 - Folder-level sync settings are not re-keyed when an import renames a folder
   (entry-level ones are). Dangling keys are harmless but may be inherited if
   a folder of the same name reappears.
+- Terminal panel: closing the window ends running shells without asking
+  (no check for a running command); a rename re-opens the repo's shell fresh
+  (the old one is closed by `prune`); no font size control.
 - The scanner does not look inside repos, so nested independent repos are
   not discovered (submodules are handled by git).
 
@@ -89,7 +100,8 @@ after the first release.
 
 ## Next
 1. The maintainer tries the app (local launcher) and the device-flow login;
-   fix what they find. Pending answer: D41 (a) or (b).
+   fix what they find. Newest to try: Sync Now at the top (D48), Terminal
+   panel (D49). Pending answer: D41 (a) or (b).
 2. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
    launcher with `tools/install-local.sh --remove` when the package is
    installed).

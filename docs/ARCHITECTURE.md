@@ -214,7 +214,8 @@ For L0 the trigger means nothing: the GUI disables it.
 
 One-shot actions on any folder or repo, independent of level:
 - **Getir / Hepsini indir**: clone every missing repo below.
-- **Şimdi senkronla**: clone missing, pull, push once (auto-commit only where L3).
+- **Şimdi senkronla**: pull and push once the repos below that are downloaded;
+  not-downloaded ones are left alone (D48). Auto-commit only where L3.
 
 Trigger (D34): every folder/repo is also automatic (applied on the timer,
 every 15 min and at app start, D33) or manual (applied only on "Şimdi
@@ -278,12 +279,16 @@ normalized remote is a move.
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (sync level and trigger drop-downs that save at once, asking first before a level that pushes; Get All, Sync Now), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is above L0 (D23) |
+| `gui/terminal` | terminal panel (D49): one VTE shell per repo keyed by tree path, started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected downloaded or loose repo, else the entry containing the open folder, else unchanged); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
 | `gui/i18n` | gettext; `build/locale` when running from the repo, else the system |
 
 - Workspace calls that touch disk or network run in a worker thread, one at a
   time (`run_task`); the UI thread only lists folders and draws.
+- The right-hand side is one `Gtk.Stack` in the `Adw.OverlaySplitView`
+  sidebar: repos panel or terminal panel, switched by two header toggles that
+  turn each other off (D49); the terminal page widens the sidebar.
 - Double-click enters a folder or opens a file with the default app; single
   click selects. Rows of downloaded repos get their git status after the
   listing, off the UI thread.
@@ -294,7 +299,7 @@ normalized remote is a move.
   needed); `tools/i18n.py check` fails on any untranslated GUI string.
 - Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
   `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
-  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
+  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
   `gtk4-broadwayd` so nothing opens on the user's screen.
 
 ## Packaging (D17)
@@ -302,7 +307,7 @@ normalized remote is a move.
 - `.deb`, `Architecture: all`, built by a script with `dpkg-deb --build` from a
   staged tree. Attached to GitHub Releases.
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
-  `gir1.2-secret-1`, `git`.
+  `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
 - Installs: code under `/usr/lib/arboretum/`, launcher `/usr/bin/arboretum`,
   desktop file, icon, AppStream metainfo, MIME definition for `.arboretum`,
   locale files.

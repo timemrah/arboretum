@@ -77,3 +77,18 @@ def test_place_target_is_the_selected_folder_else_the_open_one(tmp_path, make_re
     assert browse.place_target("WEB", web["project"]) == "WEB/project"  # plain folder with files
     for name in ("lib", "site", "notes.txt", "link", "loose"):          # not places for repos
         assert browse.place_target("WEB", web[name]) == "WEB"
+
+
+def test_terminal_follows_the_selected_repo_else_the_one_on_screen(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    (root / "WEB/lib/src").mkdir()
+    web = {i.name: i for i in browse.list_folder(ws, "WEB")}
+    inner = {i.name: i for i in browse.list_folder(ws, "WEB/lib/src")}
+    target = lambda cwd, sel: browse.terminal_target(cwd, sel, ws.tree.entry_containing)  # noqa: E731
+    assert target("WEB", web["lib"]) == "WEB/lib"            # downloaded repo
+    assert target("WEB", web["loose"]) == "WEB/loose"        # git repo the tree does not hold
+    for name in ("site", "project", "notes.txt", "link"):    # not downloaded, or not a repo
+        assert target("WEB", web[name]) is None
+    assert target("WEB", None) is None and target("", None) is None
+    assert target("WEB/lib", None) == "WEB/lib"              # inside the repo
+    assert target("WEB/lib/src", inner.get("x")) == "WEB/lib"

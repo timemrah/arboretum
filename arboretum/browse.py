@@ -66,6 +66,20 @@ def place_target(cwd: str, selected: Item | None) -> str:
     return cwd
 
 
+def terminal_target(cwd: str, selected: Item | None, entry_containing) -> str | None:
+    """The repo whose terminal the side panel shows (D49): a downloaded repo
+    selected in the list, else the tree repo the folder on screen is in.
+    None leaves the panel on the terminal it shows. *entry_containing* is
+    Tree.entry_containing, passed in to keep this free of I/O."""
+    if selected is not None:
+        if selected.kind == Kind.REPO and selected.state == DiskState.FETCHED:
+            return selected.path
+        if selected.kind == Kind.LOOSE_REPO:
+            return selected.path
+    entry = entry_containing(cwd) if cwd else None
+    return entry.path if entry is not None else None
+
+
 def _has_files(path: str) -> bool:
     try:
         with os.scandir(path) as it:
