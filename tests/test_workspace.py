@@ -7,6 +7,7 @@ import pytest
 from arboretum import config, gitops
 from arboretum.config import Config, State
 from arboretum.disk import DiskState
+from arboretum.syncrules import Mode
 from arboretum.tree import Tree
 from arboretum.workspace import NeedsConfirmation, OpError, Workspace
 
@@ -82,10 +83,16 @@ def test_place_mkdir_and_levels(tmp_path, make_remote, monkeypatch, fake_trash):
     with pytest.raises(OpError):
         ws.place(rem.url, "")                  # already placed
     ws.set_level("PYTHON", "L2")
+    assert (tmp_path / "root/PYTHON/tool").is_dir()
+    assert ws.sync(auto=True) == []                 # not downloaded: the timer never clones (D54)
+    ws.get(["PYTHON/tool"])
+    rem.push_change("f.txt", "1")
     res = ws.sync(auto=True)
-    assert [r.actions for r in res] == [["clone"]]
-    ws.set_level("PYTHON", trigger="manual")
+    assert [r.actions for r in res] == [["fast-forward"]]
+    ws.set_level("PYTHON", "L0")
     assert ws.sync(auto=True) == []
+    with pytest.raises(OpError):
+        ws.set_level("PYTHON", "L9")
 
 
 def test_sync_now_leaves_repos_not_downloaded_alone(tmp_path, make_remote, monkeypatch, fake_trash):
@@ -294,3 +301,19 @@ def test_multi_repo_run_reports_how_many_are_finished(tmp_path, make_remote, mon
     assert sorted(p.path for p in starts) == ["WEB/MY/blog", "WEB/site"]
     assert sorted(p.done for p in ends) == [1, 2] and all(p.total == 2 for p in events)
     assert any(p.step == progress.CLONE for p in events)
+
+
+def test_sync_now_runs_the_chosen_mode_whatever_the_setting(tmp_path, make_remote, monkeypatch, fake_trash):
+    # D54: the folder's automatic setting does not shape Sync Now.
+    rem = make_remote("tool")
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(tmp_path / "root")
+    ws.place(rem.url, "")
+    ws.get(["tool"])
+    ws.set_level("", "L3")                          # automatic commit and sync
+    (tmp_path / "root/tool/new.txt").write_text("n")
+    res = ws.sync(["tool"])                         # default: pull and push, no commit
+    assert res[0].actions == [] and gitops.status(tmp_path / "root/tool").untracked == 1
+    res = ws.sync(["tool"], mode=Mode.COMMIT, message="by hand")
+    assert res[0].actions == ["commit", "push"]
+    assert git("log", "-1", "--format=%s", cwd=rem.bare) == "by hand"

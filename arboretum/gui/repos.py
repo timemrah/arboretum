@@ -9,7 +9,6 @@ from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from arboretum import browse, paths
 from arboretum.gui.i18n import _, ngettext
-from arboretum.levels import Level
 from arboretum.workspace import OpError, RepoRow
 
 
@@ -87,7 +86,7 @@ class ReposPanel:
         self.target_clear = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
                                        css_classes=["flat", "circular"],
                                        tooltip_text=_("Place into the open folder instead"))
-        self.target_clear.connect("clicked", lambda *_a: self.win.list.unselect_all())
+        self.target_clear.connect("clicked", lambda *_a: self.win.unselect_rows())
         target = Gtk.Box(spacing=6)
         target.append(Gtk.Image(icon_name="folder-symbolic", css_classes=["dim-label"]))
         target.append(self.target_label)
@@ -108,12 +107,19 @@ class ReposPanel:
             self.load()
 
     def load(self) -> None:
+        """The last list at once, then GitHub's in the background (D57): on a
+        slow line the panel used to stay on a spinner for over a minute."""
         if self.loading:
             return
         self.loading = True
-        self.stack.set_visible_child_name("loading")
         forks = self.win.flag("show-forks")
         archived = self.win.flag("show-archived")
+        cached = self.win.ws.cached_repos(forks=forks, archived=archived)
+        if cached is not None:
+            self._show(cached, final=False)
+        elif not self.rows:
+            self.stack.set_visible_child_name("loading")
+        self.title.set_subtitle(_("Updating…"))
 
         def work():
             try:
@@ -121,9 +127,6 @@ class ReposPanel:
                     GLib.idle_add(self._show_login)
                     return
                 rows = self.win.ws.repos(forks=forks, archived=archived)
-            except OpError as exc:
-                GLib.idle_add(self._show_error, str(exc))
-                return
             except Exception as exc:
                 GLib.idle_add(self._show_error, str(exc))
                 return
@@ -132,21 +135,37 @@ class ReposPanel:
 
     def _show_login(self) -> bool:
         self.loading = False
+        self.title.set_subtitle("")
+        self.list.remove_all()
+        self.rows = []
         self.stack.set_visible_child_name("login")
         return GLib.SOURCE_REMOVE
 
     def _show_error(self, text: str) -> bool:
         self.loading = False
+        if self.rows:
+            # Keep the list on screen; it is only not the newest.
+            self.title.set_subtitle(_("Could not update"))
+            self.title.set_tooltip_text(text)
+            return GLib.SOURCE_REMOVE
+        self.title.set_subtitle("")
         self.error_page.set_description(text)
         self.stack.set_visible_child_name("error")
         return GLib.SOURCE_REMOVE
 
-    def _show(self, data: list[RepoRow]) -> bool:
-        self.loading = False
-        self.loaded = True
+    def _show(self, data: list[RepoRow], final: bool = True) -> bool:
+        if final:
+            self.loading = False
+            self.loaded = True
+            self.title.set_subtitle("")
+            self.title.set_tooltip_text(None)
+        # Ticks survive the fresh list replacing the cached one.
+        ticked = {row.data.repo.full_name for row in self.rows if row.check.get_active()}
         self.list.remove_all()
         self.rows = [self._row(r) for r in data]
         for row in self.rows:
+            if row.data.repo.full_name in ticked:
+                row.check.set_active(True)
             self.list.append(row)
         self.stack.set_visible_child_name("list" if data else "empty")
         self.remark()
@@ -249,12 +268,11 @@ class ReposPanel:
                     placed.append(ws.place(r.clone_url, folder))
                 except OpError as exc:
                     failed.append(f"{r.full_name}: {exc}")
-            # D23: nothing is cloned unless the folder's level says so.
-            auto = [e.path for e in placed if ws.effective(e.path).level > Level.FREE]
-            return placed, failed, ws.get(auto, report=self.win.report) if auto else []
+            # Placing never downloads; Get does (D54).
+            return placed, failed
 
         def done(res):
-            placed, failed, results = res
+            placed, failed = res
             for row in self.rows:
                 row.check.set_active(False)
             if placed:
@@ -263,6 +281,4 @@ class ReposPanel:
                                                             or self.win.display_path(folder)))
             if failed:
                 self.win.alert(_("Some repos were not placed"), "\n".join(failed))
-            if results:
-                self.win.report_results(results, "get")
         self.win.run_task(work, done, label=_("Placing repos"))

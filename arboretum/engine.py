@@ -9,8 +9,7 @@ from pathlib import Path
 
 from arboretum import gitops, progress
 from arboretum.disk import DiskState, UnsafePath, probe, safe_path
-from arboretum.levels import Level
-from arboretum.syncrules import Action, next_action
+from arboretum.syncrules import Action, Mode, next_action
 from arboretum.tree import Entry
 
 OK, ATTENTION, SKIPPED, ERROR = "ok", "attention", "skipped", "error"
@@ -43,9 +42,14 @@ def _failure(path: str, step: str, exc: gitops.GitError, actions: list[str]) -> 
     return Result(path, ERROR, f"{step} failed: {detail}", actions, step == "push")
 
 
+STOPPED = "stopped"      # message of a SKIPPED result the user stopped (D56)
+
+
 def get(root: Path, entry: Entry, env: dict[str, str] | None = None,
-        report: progress.Reporter | None = None) -> Result:
+        report: progress.Reporter | None = None, cancel: progress.Cancel | None = None) -> Result:
     """Clone a placeholder (Getir)."""
+    if cancel and cancel.cancelled:
+        return Result(entry.path, SKIPPED, STOPPED)
     state = probe(root, entry)
     if state == DiskState.FETCHED:
         return Result(entry.path, SKIPPED, "already fetched")
@@ -60,7 +64,11 @@ def get(root: Path, entry: Entry, env: dict[str, str] | None = None,
         if report:
             report(progress.Progress(progress.CLONE, entry.path))
         gitops.clone(entry.remote, dest, entry.branch, env,
-                     _git_reporter(report, entry.path, progress.CLONE))
+                     _git_reporter(report, entry.path, progress.CLONE), cancel)
+    except gitops.Cancelled:
+        # git removed what it had written; the placeholder stays as it was.
+        dest.mkdir(parents=True, exist_ok=True)
+        return Result(entry.path, SKIPPED, STOPPED)
     except gitops.GitError as exc:
         dest.mkdir(parents=True, exist_ok=True)   # keep the placeholder if git removed it
         return _failure(entry.path, "clone", exc, [])
@@ -72,13 +80,22 @@ def _rejected(exc: gitops.GitError) -> bool:
     return "[rejected]" in out or "fetch first" in out or "non-fast-forward" in out
 
 
-def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
-              env: dict[str, str] | None = None, report: progress.Reporter | None = None) -> Result:
-    if level == Level.FREE:
-        return Result(entry.path, SKIPPED, "free level")
+def _would_overwrite(exc: gitops.GitError) -> bool:
+    out = exc.output
+    return "would be overwritten" in out or "untracked working tree files" in out
+
+
+def sync_repo(root: Path, entry: Entry, mode: Mode, machine_name: str,
+              env: dict[str, str] | None = None, report: progress.Reporter | None = None,
+              message: str | None = None, cancel: progress.Cancel | None = None) -> Result:
+    """One sync run of a downloaded repo in *mode* (D54). A repo that is not
+    downloaded is never cloned here: downloading is Getir's job (D48, D54).
+    *message*: the commit message of Mode.COMMIT; the timer's own by default."""
+    if cancel and cancel.cancelled:
+        return Result(entry.path, SKIPPED, STOPPED)
     state = probe(root, entry)
     if state in (DiskState.MISSING, DiskState.PLACEHOLDER):
-        return get(root, entry, env, report)
+        return Result(entry.path, SKIPPED, "not downloaded")
     if state != DiskState.FETCHED:
         return Result(entry.path, ATTENTION, state.value)
     repo = root / entry.path
@@ -86,28 +103,41 @@ def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
     try:
         if report:
             report(progress.Progress(progress.FETCH, entry.path))
-        gitops.fetch(repo, env, _git_reporter(report, entry.path, progress.FETCH))
+        gitops.fetch(repo, env, _git_reporter(report, entry.path, progress.FETCH), cancel)
+    except gitops.Cancelled:
+        return Result(entry.path, SKIPPED, STOPPED)
     except gitops.GitError as exc:
         return _failure(entry.path, "fetch", exc, actions)
     committed = False
     push_retried = False
     step = "status"
     for _ in range(MAX_STEPS):
+        if cancel and cancel.cancelled:
+            # Between steps: whatever ran is complete, the repo is consistent.
+            return Result(entry.path, SKIPPED, STOPPED, actions)
         try:
             step = "status"
             st = gitops.status(repo)
-            d = next_action(level, st, committed)
+            d = next_action(mode, st, committed)
             if d.action == Action.DONE:
                 return Result(entry.path, OK, d.reason, actions)
             if d.action == Action.REPORT:
                 return Result(entry.path, ATTENTION, d.reason, actions, d.needs_user)
             step = d.action.value
             if d.action == Action.COMMIT:
-                if gitops.commit_all(repo, f"Arboretum auto-commit ({machine_name})"):
+                if gitops.commit_all(repo, message or f"Arboretum auto-commit ({machine_name})"):
                     actions.append("commit")
                 committed = True
             elif d.action == Action.FAST_FORWARD:
-                gitops.fast_forward(repo)
+                try:
+                    gitops.fast_forward(repo)
+                except gitops.GitError as exc:
+                    if not _would_overwrite(exc):
+                        raise
+                    # git refused before touching anything: the user's edits stay.
+                    return Result(entry.path, ATTENTION,
+                                  "new commits change files you are editing; nothing changed",
+                                  actions, True)
                 actions.append("fast-forward")
             elif d.action == Action.REBASE:
                 if not gitops.rebase_onto_upstream(repo):
@@ -119,14 +149,19 @@ def sync_repo(root: Path, entry: Entry, level: Level, machine_name: str,
                 try:
                     if report:
                         report(progress.Progress(progress.PUSH, entry.path))
-                    gitops.push(repo, st.branch, env, _git_reporter(report, entry.path, progress.PUSH))
+                    gitops.push(repo, st.branch, env, _git_reporter(report, entry.path, progress.PUSH),
+                                cancel)
                     actions.append("push")
+                except gitops.Cancelled:
+                    return Result(entry.path, SKIPPED, STOPPED, actions)
                 except gitops.GitError as exc:
                     if _rejected(exc) and not push_retried:
                         push_retried = True
-                        gitops.fetch(repo, env)
+                        gitops.fetch(repo, env, cancel=cancel)
                         continue
                     return _failure(entry.path, "push", exc, actions)
+        except gitops.Cancelled:
+            return Result(entry.path, SKIPPED, STOPPED, actions)
         except gitops.GitError as exc:
             return _failure(entry.path, step, exc, actions)
     return Result(entry.path, ERROR, "gave up after too many steps", actions)

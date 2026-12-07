@@ -33,6 +33,19 @@ class RepoStatus:
         return bool(self.changed or self.untracked or self.conflicted)
 
 
+class Mode(Enum):
+    """What one sync run does (D54). The user picks it for Sync Now; the
+    timer takes it from the folder's automatic setting (mode_for)."""
+    PULL = "pull"           # fetch and bring in remote commits; never push
+    SYNC = "sync"           # pull, then push local commits
+    COMMIT = "commit"       # commit local changes first, then sync
+
+
+def mode_for(level: Level) -> Mode | None:
+    """The automatic run for a folder's level; None: nothing runs by itself."""
+    return {Level.SYNC: Mode.SYNC, Level.AUTOCOMMIT: Mode.COMMIT}.get(level)
+
+
 class Action(Enum):
     COMMIT = "commit"
     FAST_FORWARD = "fast-forward"
@@ -49,28 +62,33 @@ class Decision:
     needs_user: bool = False    # worth a notification (D33)
 
 
-def next_action(level: Level, st: RepoStatus, committed: bool = False) -> Decision:
-    """*committed* is True once this run already made its auto-commit, so a
-    hook that leaves files behind cannot cause a commit loop."""
-    if level == Level.FREE:
-        return Decision(Action.DONE, "free level")
+def next_action(mode: Mode, st: RepoStatus, committed: bool = False) -> Decision:
+    """*committed* is True once this run already made its commit, so a hook
+    that leaves files behind cannot cause a commit loop.
+
+    Uncommitted changes do not stop a pull or a push (D54): a fast-forward
+    that would touch a changed file is refused by git itself and nothing is
+    lost, and a push never touches the working tree. Only replaying local
+    commits (rebase) needs a clean tree, and stashing is never done."""
     if st.in_progress:
         return Decision(Action.REPORT, f"{st.in_progress} in progress", needs_user=True)
     if st.conflicted:
         return Decision(Action.REPORT, "unresolved conflicts", needs_user=True)
     if st.detached:
         return Decision(Action.REPORT, "detached HEAD")
-    if level == Level.AUTOCOMMIT and (st.changed or st.untracked) and not committed:
+    if mode == Mode.COMMIT and (st.changed or st.untracked) and not committed:
         return Decision(Action.COMMIT)
-    if st.changed:
-        return Decision(Action.REPORT, "uncommitted changes")
     if st.upstream is None:
         return Decision(Action.REPORT, "branch has no upstream")
     if st.behind and not st.ahead:
         return Decision(Action.FAST_FORWARD)
-    # Every level above FREE pushes (D44 retired the pull-only level).
     if st.ahead and not st.behind:
+        if mode == Mode.PULL:
+            return Decision(Action.DONE, f"{st.ahead} commits not pushed")
         return Decision(Action.PUSH)
     if st.ahead and st.behind:
+        if st.changed:
+            return Decision(Action.REPORT, "uncommitted changes; local and remote commits diverged",
+                            needs_user=True)
         return Decision(Action.REBASE)
     return Decision(Action.DONE, "up to date")

@@ -87,10 +87,36 @@ after the first release.
   (D51). Checked on a private session bus: tray registers and its menu works
   (test), close hides, the icon reopens, Quit ends, `--background` builds the
   window hidden with the timer running. The icon itself needs the GNOME
-  AppIndicator extension; installed and enabled on the home laptop, visible
-  after the next login. Not yet seen by the maintainer.
+  AppIndicator extension; installed and enabled on the home laptop. The
+  maintainer saw the icon in the top bar after logging in again (2026-12-08).
+  Layout round (D52): folder bar fixed at the top, downloaded repos in their
+  own list first, icon-only header buttons with a new repos icon, a draggable
+  right-hand panel whose width is remembered. Checked with broadway
+  screenshots (tr) and a scripted run (drag kept and saved to ui.json,
+  selection moves between the two lists, window buttons shown once).
+  Then: main menu at the far left, New Folder at the start of the folder
+  bar, nothing selected at start; terminal for any folder with a green /
+  yellow / red mark (D53). Checked with broadway screenshots of the three
+  marks and a scripted start (no row selected). Content fills the window
+  width (no 980 px clamp).
+  Sync model rebuilt (D54): automatic sync is a single per-folder setting
+  (no trigger), Sync Now a split button with Pull Only / Sync / Commit and
+  Sync…, nothing downloads except Get, uncommitted edits no longer block a
+  pull or push when git can do it safely. Stall watchdog and installed copy
+  for the launcher (D55). Checked with tests (engine against local remotes:
+  pull keeps edits, a pull touching an edited file changes nothing, pull
+  mode never pushes, commit message used), broadway screenshots of the bar,
+  the pull confirmation and the commit dialog.
+  Stop button for running downloads and syncs (D56); checked in broadway:
+  20 parallel clones stopped early (all placeholders clean) and midway (4
+  fetched, 16 clean placeholders), no git process left behind.
+  Repos panel: GraphQL list (20x less data) and cached list shown at once
+  (D57); measured 5.7 s on the maintainer's slow line instead of over a
+  minute.
 
 ## Known gaps (carry into later milestones)
+- A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
+  hang.log (D55) should show it if it happens again.
 - GUI shows core messages (OpError, engine results, risk warnings) in
   English; translate them where the GUI displays them.
 - File manager: list view only (no grid), no copy, no drag and drop, no
@@ -105,13 +131,14 @@ after the first release.
 - The scanner does not look inside repos, so nested independent repos are
   not discovered (submodules are handled by git).
 
-- The repos list is fetched live on every call; M6 ("yeni" badge) needs a
-  cached list of repos already seen.
+- The repos list is cached (D57); M6 ("yeni" badge) can compare against it.
 
 ## Next
 1. The maintainer tries the app (local launcher) and the device-flow login;
-   fix what they find. Newest to try: Sync Now at the top (D48), Terminal
-   panel (D49). Pending answer: D41 (a) or (b).
+   fix what they find. Tried and liked (2026-12-08): terminal panel, tray
+   icon, repos panel speed. Still to try: Commit and Sync…, Stop on a long
+   download, automatic sync on a folder in the new model (D54). Pending
+   answer: D41 (a) or (b).
 2. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
    launcher with `tools/install-local.sh --remove` when the package is
    installed).

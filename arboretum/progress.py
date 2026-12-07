@@ -8,6 +8,7 @@ what the work does, and a reporter that fails is ignored by the caller.
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -34,6 +35,48 @@ class Progress:
 
 
 Reporter = Callable[[Progress], None]
+
+
+class Cancel:
+    """Stop asked by the user (D56), honoured by the worker threads: a repo
+    not yet started is skipped, a running network git process (clone, fetch,
+    push) is ended through the hooks gitops adds. Local steps (status,
+    fast-forward, rebase, commit) are left to finish, so a repo is never
+    left half-rebased. Plain threading, no GTK: the CLI may use it too."""
+
+    def __init__(self) -> None:
+        self._event = threading.Event()
+        self._lock = threading.Lock()
+        self._hooks: dict[int, Callable[[], None]] = {}
+        self._next = 0
+
+    @property
+    def cancelled(self) -> bool:
+        return self._event.is_set()
+
+    def cancel(self) -> None:
+        self._event.set()
+        with self._lock:
+            hooks = list(self._hooks.values())
+        for hook in hooks:
+            try:
+                hook()
+            except Exception:       # a process that just ended is fine
+                pass
+
+    def add(self, hook: Callable[[], None]) -> int:
+        """Run *hook* on cancel; at once if already cancelled."""
+        with self._lock:
+            self._next += 1
+            key = self._next
+            self._hooks[key] = hook
+        if self.cancelled:
+            hook()
+        return key
+
+    def remove(self, key: int) -> None:
+        with self._lock:
+            self._hooks.pop(key, None)
 
 # "Receiving objects:  45% (450/1000), 12.34 MiB | 5.00 MiB/s"
 # "Resolving deltas: 100% (5/5), done."   "remote: Counting objects:  50% (1/2)"

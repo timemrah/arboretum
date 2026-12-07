@@ -14,13 +14,14 @@ import gi
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from arboretum import autostart, browse, disk, engine, gitops, paths  # noqa: E402
+from arboretum import autostart, browse, config, disk, engine, gitops, paths, progress  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
-from arboretum.levels import MANUAL, Level  # noqa: E402
+from arboretum.levels import Level  # noqa: E402
+from arboretum.syncrules import Mode  # noqa: E402
 from arboretum.trash import TrashError  # noqa: E402
 from arboretum.tree import Tree  # noqa: E402
 from arboretum.workspace import (  # noqa: E402
@@ -35,6 +36,14 @@ from arboretum.workspace import (  # noqa: E402
 CONFIRM_GET_ABOVE = 5
 
 
+def _padded(widget: Gtk.Widget, top: int = 0, bottom: int = 0) -> Gtk.Widget:
+    widget.set_margin_start(12)
+    widget.set_margin_end(12)
+    widget.set_margin_top(top)
+    widget.set_margin_bottom(bottom)
+    return widget
+
+
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="Arboretum", default_width=1100, default_height=740)
@@ -46,7 +55,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._token = 0
         self._timer = 0
         self._switching_panel = False
+        self._placing = False
+        self._unselecting = False
+        self._ui = config.load_ui()
+        self._ui_timer = 0
         self._told_background = False
+        self._notified: set[tuple[str, str]] = set()
         self.connect("close-request", self._on_close)
         self._build()
         self._actions(app)
@@ -67,19 +81,23 @@ class MainWindow(Adw.ApplicationWindow):
         outer.append(self._build_status())
         self.toasts.set_child(outer)
         self.stack.add_named(self._build_welcome(), "welcome")
-        self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False)
         # One place on the right, two panels: the repos or a terminal, never
-        # both (maintainer, D49).
+        # both (maintainer, D49). Its width is dragged by hand (D52), so a
+        # Gtk.Paned and not Adw.OverlaySplitView, which has no handle.
         self.repos = ReposPanel(self)
         self.term = terminal.TerminalPanel(self) if terminal.AVAILABLE else None
-        self.side = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
+        self.side = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, visible=False,
+                              width_request=280)
         self.side.add_named(self.repos.view, "repos")
         if self.term is not None:
             self.side.add_named(self.term.view, "terminal")
-        self.split.set_sidebar(self.side)
-        self.split.set_content(self._build_browser())
-        self.split.connect("notify::show-sidebar", self._sidebar_toggled)
-        self.stack.add_named(self.split, "main")
+        self.paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True,
+                               resize_start_child=True, shrink_start_child=False,
+                               resize_end_child=False, shrink_end_child=False)
+        self.paned.set_start_child(self._build_browser())
+        self.paned.set_end_child(self.side)
+        self.paned.connect("notify::position", self._panel_dragged)
+        self.stack.add_named(self.paned, "main")
 
     def _build_status(self) -> Gtk.Widget:
         """Bottom bar of a running task: what it is, what it is doing now, how
@@ -90,8 +108,15 @@ class MainWindow(Adw.ApplicationWindow):
                                        ellipsize=Pango.EllipsizeMode.MIDDLE)
         self.status_bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=240, pulse_step=0.08)
         self.status_pct = Gtk.Label(css_classes=["numeric"], width_chars=5, xalign=1)
-        for w in (Adw.Spinner(), self.status_title, self.status_detail, self.status_bar, self.status_pct):
+        # Stop (D56): the maintainer wanted to stop a mass download and could not.
+        self.stop_btn = Gtk.Button(label=_("Stop"), valign=Gtk.Align.CENTER, visible=False,
+                                   tooltip_text=_("Stop after the step running now; half-done "
+                                                  "downloads are cleaned up"))
+        self.stop_btn.connect("clicked", lambda *_a: self.stop_task())
+        for w in (Adw.Spinner(), self.status_title, self.status_detail, self.status_bar, self.status_pct,
+                  self.stop_btn):
             bar.append(w)
+        self._cancel: progress.Cancel | None = None
         self.status = Gtk.Revealer(child=bar, reveal_child=False,
                                    transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
         self._status_timer = 0
@@ -192,17 +217,17 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_browser(self) -> Gtk.Widget:
         view = Adw.ToolbarView()
-        header = Adw.HeaderBar()
-        header.pack_start(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
-                                     action_name="win.new-folder"))
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
-                                       primary=True, tooltip_text=_("Main Menu")))
-        self.repos_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
-            icon_name="view-list-bullet-symbolic", label=_("Repos")),
-            tooltip_text=_("Your GitHub repos"))
-        self.term_btn = Gtk.ToggleButton(child=Adw.ButtonContent(
-            icon_name="utilities-terminal-symbolic", label=_("Terminal")),
-            tooltip_text=_("A terminal in the selected repo"), visible=self.term is not None)
+        header = self.main_header = Adw.HeaderBar()
+        # Main menu first on the left, New Folder down in the folder bar (D52).
+        self.menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
+                                       primary=True, tooltip_text=_("Main Menu"))
+        header.pack_start(self.menu_btn)
+        # Icons only; the repos icon used to look like the main menu's (D52).
+        self.repos_btn = Gtk.ToggleButton(icon_name="view-app-grid-symbolic",
+                                          tooltip_text=_("Your GitHub repos"))
+        self.term_btn = Gtk.ToggleButton(icon_name="utilities-terminal-symbolic",
+                                         tooltip_text=_("A terminal in the selected repo"),
+                                         visible=self.term is not None)
         self._panel_btns = {"repos": self.repos_btn, "terminal": self.term_btn}
         for name, btn in self._panel_btns.items():
             btn.connect("toggled", self._panel_toggled, name)
@@ -221,42 +246,67 @@ class MainWindow(Adw.ApplicationWindow):
         frame.append(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
                                 action_name="win.go-up", css_classes=["flat"]))
         frame.append(self.address_scroll)
-        view.add_top_bar(Adw.Clamp(maximum_size=980, child=frame, margin_start=12, margin_end=12,
-                                   margin_top=6))
+        # Full width at any window size (maintainer, D52): no clamp.
+        view.add_top_bar(_padded(frame, top=6))
 
-        # Folder bar: where we are, its sync level, and what can be done here.
-        # The sync settings sit in the bar itself as two drop-downs (the
-        # maintainer found the settings dialog one click too far).
-        self.bar = Gtk.Box(spacing=6, margin_bottom=12)
+        # Folder bar: the folder's automatic sync setting and what can be done
+        # here. The setting sits in the bar itself (the maintainer found the
+        # settings dialog one click too far); Sync Now is not tied to it (D54).
+        # A wrap box, so a narrow window (a wide terminal beside it, D52) puts
+        # the buttons on a second line instead of refusing to get narrower.
+        self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, justify=Adw.JustifyMode.SPREAD)
         self._filling_bar = False
         self._bar_choices = None
         self.level_dd = self._dropdown()
-        self.trigger_dd = self._dropdown()
-        self.bar.append(self.level_dd)
-        self.bar.append(self.trigger_dd)
-        self.bar_label = Gtk.Label(xalign=0, hexpand=True, wrap=True, css_classes=["dim-label"],
-                                   margin_start=6)
-        self.bar.append(self.bar_label)
+        settings = Gtk.Box(spacing=6)
+        settings.append(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
+                                   action_name="win.new-folder", valign=Gtk.Align.CENTER))
+        settings.append(self.level_dd)
         self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
-        self.sync_here_btn = Gtk.Button(label=_("Sync Now"), action_name="win.sync-here")
+        # One click for the usual run, the arrow for the others (D54).
+        modes = Gio.Menu()
+        for mode, action in ((Mode.PULL, "win.pull-here"), (Mode.SYNC, "win.sync-here"),
+                             (Mode.COMMIT, "win.commit-here")):
+            modes.append(labels.mode_name(mode), action)
+        self.sync_here_btn = Adw.SplitButton(label=_("Sync Now"), action_name="win.sync-here",
+                                             menu_model=modes,
+                                             tooltip_text=labels.mode_name(Mode.SYNC),
+                                             dropdown_tooltip=_("More ways to sync"))
+        acts = Gtk.Box(spacing=6)
         for b in (self.get_here_btn, self.sync_here_btn):
-            self.bar.append(b)
+            acts.append(b)
+        wrap.append(settings)
+        wrap.append(acts)
+        self.bar.append(wrap)
+        self.bar_label = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], margin_start=6)
+        self.bar.append(self.bar_label)
+        # Stays put while the list scrolls, like the address row (D52).
+        view.add_top_bar(_padded(self.bar, top=12, bottom=6))
 
-        self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
-                                activate_on_single_click=False, valign=Gtk.Align.START)
-        self.list.connect("row-activated", self.on_row_activated)
-        self.list.connect("row-selected", lambda *_a: self._selection_changed())
+        # Repos on this computer in a list of their own above the rest (D52).
+        self.lists: list[Gtk.ListBox] = []
+        self.list_heads: list[Gtk.Label] = []
+        self.lists_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.START)
+        for i, title in enumerate((_("On This Computer"), _("Not Downloaded and Folders"))):
+            head = Gtk.Label(label=title, xalign=0, css_classes=["heading"], margin_bottom=6,
+                             margin_top=18 if i else 0)
+            lb = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
+                             activate_on_single_click=False, valign=Gtk.Align.START)
+            lb.connect("row-activated", self.on_row_activated)
+            lb.connect("row-selected", self._row_selected)
+            self.lists_box.append(head)
+            self.lists_box.append(lb)
+            self.list_heads.append(head)
+            self.lists.append(lb)
         self.empty = Adw.StatusPage(icon_name="folder-symbolic", vexpand=True)
         self.empty_get = Gtk.Button(label=_("Get"), halign=Gtk.Align.CENTER,
                                     css_classes=["pill", "suggested-action"], action_name="win.get-here")
         self.empty.set_child(self.empty_get)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(self.bar)
-        box.append(self.list)
+        box.append(self.lists_box)
         box.append(self.empty)
-        clamp = Adw.Clamp(maximum_size=980, child=box, margin_top=12, margin_bottom=24,
-                          margin_start=12, margin_end=12)
-        view.set_content(Gtk.ScrolledWindow(child=clamp, vexpand=True,
+        view.set_content(Gtk.ScrolledWindow(child=_padded(box, top=6, bottom=24), vexpand=True,
                                             hscrollbar_policy=Gtk.PolicyType.NEVER))
         return view
 
@@ -265,6 +315,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _actions(self, app: Adw.Application) -> None:
         with_path = {"get": self.on_get, "free": self.on_free, "publish": self.on_publish,
                      "sync": self.on_sync, "level": self.on_level,
+                     "pull": lambda p: self.on_sync(p, Mode.PULL),
+                     "commit-sync": lambda p: self.on_sync(p, Mode.COMMIT),
                      "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
                      "go": self.navigate}
         for name, fn in with_path.items():
@@ -273,6 +325,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.add_action(a)
         plain = {"go-up": self.go_up, "new-folder": self.on_new_folder,
                  "get-here": lambda: self.on_get(self.cwd), "sync-here": lambda: self.on_sync(self.cwd),
+                 "pull-here": lambda: self.on_sync(self.cwd, Mode.PULL),
+                 "commit-here": lambda: self.on_sync(self.cwd, Mode.COMMIT),
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
                  "import": self.on_import, "export": self.on_export, "login": self.on_login,
@@ -344,14 +398,20 @@ class MainWindow(Adw.ApplicationWindow):
             traceback.print_exception(exc, file=sys.stderr)
         self.alert(_("That did not work"), str(exc))
 
-    def run_task(self, fn, done=None, fail=None, quiet: bool = False, label: str | None = None) -> None:
+    def run_task(self, fn, done=None, fail=None, quiet: bool = False, label: str | None = None,
+                 cancel: progress.Cancel | None = None) -> None:
         """Run workspace work off the UI thread, one task at a time. *fn* may
-        pass self.report to the workspace to fill the bottom bar."""
+        pass self.report to the workspace to fill the bottom bar. With
+        *cancel* (the token *fn* hands to the workspace) the bar offers Stop."""
         if self.busy:
             if not quiet:
                 self.toast(_("Wait until the current task is finished"))
             return
         self.busy = True
+        self._cancel = cancel
+        self.stop_btn.set_visible(cancel is not None)
+        self.stop_btn.set_sensitive(True)
+        self.stop_btn.set_label(_("Stop"))
         self.status_title.set_text(label or _("Working…"))
         self.status_detail.set_text("")
         self._set_fraction(None)
@@ -366,8 +426,18 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._task_done, res, exc, done, fail)
         threading.Thread(target=work, daemon=True).start()
 
+    def stop_task(self) -> None:
+        """Ask the running task to stop; it ends at its next safe point."""
+        if self._cancel is None or self._cancel.cancelled:
+            return
+        self._cancel.cancel()
+        self.stop_btn.set_sensitive(False)
+        self.stop_btn.set_label(_("Stopping…"))
+
     def _task_done(self, res, exc, done, fail) -> bool:
         self.busy = False
+        self._cancel = None
+        self.stop_btn.set_visible(False)
         self._hide_status()
         if exc is None:
             if done:
@@ -382,6 +452,11 @@ class MainWindow(Adw.ApplicationWindow):
     def report_results(self, results: list[engine.Result], kind: str) -> None:
         good = [r for r in results if r.outcome == engine.OK]
         bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
+        stopped = [r for r in results if r.message == engine.STOPPED]
+        if stopped:
+            self.toast(ngettext("Stopped: {done} finished, {left} repo left as it was",
+                                "Stopped: {done} finished, {left} repos left as they were",
+                                len(stopped)).format(done=len(good), left=len(stopped)))
         if bad:
             body = "\n".join(f"{r.path}: {r.message}" for r in bad)
             heading = ngettext("{n} repo needs attention", "{n} repos need attention",
@@ -404,6 +479,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack.set_visible_child_name("main")
         self.cwd = ""
         self.refresh()
+        # Left to GTK, the first focus lands on the first row and selects it,
+        # which also moves the terminal there; nothing is selected at start.
+        self.set_focus(self.menu_btn)
         if not self._timer and not os.environ.get("ARBORETUM_SNAPSHOT"):
             self._auto_sync()
             self._timer = GLib.timeout_add_seconds(
@@ -429,16 +507,26 @@ class MainWindow(Adw.ApplicationWindow):
             return
         self.items = {i.path: i for i in items}
         # Keep the selection across a refresh: it is the repos panel's target.
-        sel = self.list.get_selected_row()
+        sel = self.selected_row()
         keep = sel.item.path if sel is not None else None
-        self.list.remove_all()
+        self._unselecting = True
+        for lb in self.lists:
+            lb.remove_all()
+        self._unselecting = False
         self.rows = {}
-        for item in items:
-            row = self._row(item)
-            self.rows[item.path] = row
-            self.list.append(row)
+        groups = ([i for i in items if browse.downloaded(i)],
+                  [i for i in items if not browse.downloaded(i)])
+        for lb, group in zip(self.lists, groups, strict=True):
+            for item in group:
+                row = self._row(item)
+                self.rows[item.path] = row
+                lb.append(row)
+            lb.set_visible(bool(group))
+        # Headings only when there are two groups to tell apart.
+        for head in self.list_heads:
+            head.set_visible(all(groups))
         if keep in self.rows:
-            self.list.select_row(self.rows[keep])
+            self.select_item(keep)
         self._update_pathbar()
         self._update_bar(bool(items))
         self._selection_changed()
@@ -490,16 +578,19 @@ class MainWindow(Adw.ApplicationWindow):
         holder = ws.tree.entry_containing(cwd) if cwd else None
         state = disk.probe(ws.root, entry) if entry else None
         in_tree = cwd == "" or cwd in ws.tree.all_folders() or entry is not None
-        self.bar.set_visible(in_tree)
+        # The bar stays for New Folder; the sync controls only where the tree reaches.
+        self.level_dd.set_visible(in_tree)
+        self.bar_label.set_visible(False)
         self.get_here_btn.set_visible(entry is None and in_tree)
         self.sync_here_btn.set_visible(in_tree)
         if in_tree:
             self._fill_levels()
             self.bar_label.set_label(labels.subtitle(self.items_for(cwd)) if entry is not None else "")
+            self.bar_label.set_visible(bool(self.bar_label.get_label()))
         placeholder = state in (DiskState.PLACEHOLDER, DiskState.MISSING)
         inside_unfetched = holder is not None and disk.probe(ws.root, holder) != DiskState.FETCHED
         self._enable("new-folder", not inside_unfetched)
-        self.list.set_visible(has_items)
+        self.lists_box.set_visible(has_items)
         self.empty.set_visible(not has_items)
         self.empty_get.set_visible(placeholder)
         if placeholder:
@@ -522,7 +613,7 @@ class MainWindow(Adw.ApplicationWindow):
         # The button text is cut short so the bar fits beside the repos
         # panel; the open list shows the full names.
         dd = Gtk.DropDown(valign=Gtk.Align.CENTER,
-                          factory=setup({"ellipsize": Pango.EllipsizeMode.END, "max_width_chars": 22}),
+                          factory=setup({"ellipsize": Pango.EllipsizeMode.END, "max_width_chars": 32}),
                           list_factory=setup({}))
         dd.connect("notify::selected", self._on_bar_setting)
         return dd
@@ -534,37 +625,32 @@ class MainWindow(Adw.ApplicationWindow):
         try:
             self.level_dd.set_model(Gtk.StringList.new(ch.levels))
             self.level_dd.set_selected(ch.level)
-            self.trigger_dd.set_model(Gtk.StringList.new(ch.triggers))
-            self.trigger_dd.set_selected(ch.trigger)
         finally:
             self._filling_bar = False
-        self.level_dd.set_tooltip_text(_("Sync level") + ": " + labels.level_help(eff.level))
-        # The trigger means nothing for Free: nothing runs by itself (D44).
-        free = eff.level == Level.FREE
-        self.trigger_dd.set_sensitive(not free)
-        self.trigger_dd.set_tooltip_text(
-            _("Not used at “{level}”").format(level=labels.level_name(Level.FREE)) if free
-            else _("When") + ": " + dialogs.when_help(self.ws, eff.trigger))
+        tip = labels.level_help(eff.level)
+        if eff.level > Level.FREE:
+            tip += "\n\n" + dialogs.when_help(self.ws)
+        self.level_dd.set_tooltip_text(_("Automatic sync") + ": " + tip)
 
     def _on_bar_setting(self, *_a) -> None:
         if self._filling_bar or self._bar_choices is None:
             return
         path, ch = self.cwd, self._bar_choices
-        lv, tr = dialogs.chosen_setting(self.level_dd.get_selected(), self.trigger_dd.get_selected())
+        lv = dialogs.chosen_setting(self.level_dd.get_selected())
         new = Level.parse(lv) if lv else ch.base_level
         if new >= Level.SYNC and new > self.ws.effective(path).level:
             # Pushing (and auto commit) should not start from a slip of the mouse.
             dialogs.confirm(
                 self, _("Turn on “{level}”?").format(level=labels.level_name(new)),
-                labels.level_help(new) + "\n\n" + _("Applies to this item and to everything inside it "
-                                                     "that has no setting of its own. Only this "
-                                                     "computer is affected."),
+                labels.level_help(new) + "\n\n" + dialogs.when_help(self.ws) + "\n\n"
+                + _("Applies to this item and to everything inside it that has no setting of its "
+                    "own. Only this computer is affected."),
                 [("on", _("Turn On"), "suggested")],
-                lambda _r: self._save_level(path, lv, tr), on_cancel=self._fill_levels)
+                lambda _r: self._save_level(path, lv), on_cancel=self._fill_levels)
         else:
-            self._save_level(path, lv, tr)
+            self._save_level(path, lv)
 
-    def _save_level(self, path: str, level: str | None, trigger: str | None) -> None:
+    def _save_level(self, path: str, level: str | None) -> None:
         if self.busy:
             self.toast(_("Wait until the current task is finished"))
             self._fill_levels()
@@ -572,9 +658,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         def work():
             self.ws.set_level(path, clear=True)
-            if level or trigger:
-                self.ws.set_level(path, level, trigger)
-        self.run_task(work, lambda _r: self.toast(_("Sync settings saved")), label=_("Saving sync settings"))
+            if level:
+                self.ws.set_level(path, level)
+        self.run_task(work, lambda _r: self.toast(_("Automatic sync saved")),
+                      label=_("Saving the automatic sync setting"))
 
     def items_for(self, rel: str) -> Item:
         e = self.ws.tree.entries[rel]
@@ -587,8 +674,6 @@ class MainWindow(Adw.ApplicationWindow):
         eff = item.level
         if eff and (item.explicit or eff.level > Level.FREE):
             text = labels.level_name(eff.level)
-            if eff.level > Level.FREE and eff.trigger == MANUAL:
-                text += " · " + labels.trigger_name(MANUAL)
             row.add_suffix(Gtk.Label(label=text, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"]))
         last = item.last
         if last and last.get("outcome") in (engine.ATTENTION, engine.ERROR):
@@ -623,18 +708,25 @@ class MainWindow(Adw.ApplicationWindow):
     def _menu(self, item: Item) -> Gio.Menu:
         def add(section, label, action):
             section.append(label, Gio.Action.print_detailed_name(action, GLib.Variant.new_string(item.path)))
+
+        def add_syncs(section):
+            sub = Gio.Menu()
+            for mode, action in ((Mode.PULL, "win.pull"), (Mode.SYNC, "win.sync"),
+                                 (Mode.COMMIT, "win.commit-sync")):
+                add(sub, labels.mode_name(mode), action)
+            section.append_submenu(_("Sync Now"), sub)
         first, second = Gio.Menu(), Gio.Menu()
         if item.kind == Kind.REPO:
             if item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
                 add(first, _("Get"), "win.get")
             if item.state == DiskState.FETCHED:
-                add(first, _("Sync Now"), "win.sync")
+                add_syncs(first)
                 add(first, _("Open in Files"), "win.open")
-            add(first, _("Sync Settings…"), "win.level")
+            add(first, _("Automatic Sync…"), "win.level")
         elif item.kind == Kind.FOLDER:
             add(first, _("Get All"), "win.get")
-            add(first, _("Sync Now"), "win.sync")
-            add(first, _("Sync Settings…"), "win.level")
+            add_syncs(first)
+            add(first, _("Automatic Sync…"), "win.level")
             add(first, _("Open in Files"), "win.open")
         elif item.kind in (Kind.FILE, Kind.LINK):
             add(first, _("Open"), "win.open")
@@ -684,7 +776,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def place_target(self) -> str:
         # The repos panel asks before the list exists.
-        row = self.list.get_selected_row() if hasattr(self, "list") else None
+        row = self.selected_row()
         return browse.place_target(self.cwd, row.item if row is not None else None)
 
     def display_path(self, rel: str) -> str:
@@ -693,19 +785,47 @@ class MainWindow(Adw.ApplicationWindow):
         return " › ".join(head + (rel.split("/") if rel else []))
 
     def _on_selected(self, fn) -> None:
-        row = self.list.get_selected_row()
+        row = self.selected_row()
         if row is not None:
             fn(row.item.path)
+
+    # Two lists, one selection: selecting in one clears the other.
+    def selected_row(self):
+        for lb in getattr(self, "lists", ()):
+            if (row := lb.get_selected_row()) is not None:
+                return row
+        return None
+
+    def select_item(self, path: str) -> None:
+        row = self.rows[path]
+        row.get_parent().select_row(row)
+
+    def unselect_rows(self) -> None:
+        for lb in self.lists:
+            lb.unselect_all()
+
+    def _row_selected(self, lb, row) -> None:
+        if self._unselecting:
+            return
+        if row is not None:
+            self._unselecting = True
+            for other in self.lists:
+                if other is not lb:
+                    other.unselect_all()
+            self._unselecting = False
+        self._selection_changed()
 
     def _selection_changed(self) -> None:
         self.repos.update_button()
         if self.term is not None:
-            row = self.list.get_selected_row()
+            row = self.selected_row()
             self.term.follow(browse.terminal_target(
                 self.cwd, row.item if row is not None else None, self.ws.tree.entry_containing))
 
-    # Panel widths: the repos list reads fine narrow, a shell needs room.
-    _PANEL_SIZE = {"repos": (320, 420, 0.33), "terminal": (420, 900, 0.5)}
+    # One width for both panels, so switching between them does not move
+    # the divider (maintainer, D52); after a drag it is kept in ui.json.
+    _PANEL_WIDTH = 480
+    _MIN_CONTENT = 360
 
     def _panel_toggled(self, btn, name: str) -> None:
         if self._switching_panel:
@@ -716,27 +836,53 @@ class MainWindow(Adw.ApplicationWindow):
                 for other, b in self._panel_btns.items():
                     if other != name:
                         b.set_active(False)
-                lo, hi, frac = self._PANEL_SIZE[name]
-                self.split.set_min_sidebar_width(lo)
-                self.split.set_max_sidebar_width(hi)
-                self.split.set_sidebar_width_fraction(frac)
                 self.side.set_visible_child_name(name)
-                self.split.set_show_sidebar(True)
+                self.side.set_visible(True)
+                self._place_divider()
             else:
-                self.split.set_show_sidebar(False)
+                self.side.set_visible(False)
         finally:
             self._switching_panel = False
         self._sidebar_toggled()
 
+    def _panel_width(self) -> int:
+        width = self._ui.get("panel_width", self._PANEL_WIDTH)
+        if isinstance(width, dict):     # first build kept one width per panel
+            width = width.get("terminal") or max(width.values(), default=self._PANEL_WIDTH)
+        return int(width)
+
+    def _place_divider(self) -> None:
+        width = self._panel_width()
+        total = self.paned.get_width() or self.get_width() or self.get_default_size()[0]
+        self._placing = True
+        self.paned.set_position(max(self._MIN_CONTENT, total - int(width)))
+        self._placing = False
+
+    def _panel_dragged(self, *_a) -> None:
+        total = self.paned.get_width()
+        if self._placing or not self.side.get_visible() or total <= 0:
+            return
+        width = total - self.paned.get_position()
+        if self._ui.get("panel_width") == width:
+            return
+        self._ui["panel_width"] = width
+        if self._ui_timer:
+            GLib.source_remove(self._ui_timer)
+        self._ui_timer = GLib.timeout_add(600, self._save_ui)
+
+    def _save_ui(self) -> bool:
+        self._ui_timer = 0
+        try:
+            config.save_ui(self._ui)
+        except OSError:
+            pass        # a lost width is not worth an error dialog
+        return GLib.SOURCE_REMOVE
+
     def _sidebar_toggled(self, *_a) -> None:
-        shown = self.split.get_show_sidebar()
-        if not shown and not self._switching_panel:
-            # Closed from outside the buttons (overlay mode: a click beside it).
-            self._switching_panel = True
-            for b in self._panel_btns.values():
-                b.set_active(False)
-            self._switching_panel = False
+        shown = self.side.get_visible()
         page = self.side.get_visible_child_name()
+        # One set of window buttons, at the right edge: the panel's header has them.
+        self.main_header.set_show_end_title_buttons(not shown)
         if shown and page == "repos":
             self.repos.ensure_loaded()
         if self.term is not None:
@@ -750,9 +896,10 @@ class MainWindow(Adw.ApplicationWindow):
     def on_get(self, path: str) -> None:
         n = sum(1 for e in self.ws.entries(path)
                 if disk.probe(self.ws.root, e) in (DiskState.PLACEHOLDER, DiskState.MISSING))
-        run = lambda *_a: self.run_task(lambda: self.ws.get([path], report=self.report),  # noqa: E731
-                                        lambda res: self.report_results(res, "get"),
-                                        label=_("Downloading"))
+        def run(*_a) -> None:
+            c = progress.Cancel()
+            self.run_task(lambda: self.ws.get([path], report=self.report, cancel=c),
+                          lambda res: self.report_results(res, "get"), label=_("Downloading"), cancel=c)
         if n > CONFIRM_GET_ABOVE:
             dialogs.confirm(self, ngettext("Download {n} repo?", "Download {n} repos?", n).format(n=n),
                             _("Every repo below this folder that is not downloaded yet is cloned now."),
@@ -762,31 +909,42 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             run()
 
-    def on_sync(self, path: str) -> None:
-        run = lambda *_a: self.run_task(lambda: self.ws.sync([path], report=self.report),  # noqa: E731
-                                        lambda res: self.report_results(res, "sync"),
-                                        label=_("Syncing"))
-        if path in self.ws.tree.entries:
-            run()
-            return
+    def on_sync(self, path: str, mode: Mode = Mode.SYNC) -> None:
+        """Sync Now in the mode the user picked; the folders' automatic
+        settings play no part (D54). Downloaded repos only (D48)."""
+        def run(message: str | None = None) -> None:
+            c = progress.Cancel()
+            self.run_task(lambda: self.ws.sync([path], mode=mode, message=message, report=self.report,
+                                               cancel=c),
+                          lambda res: self.report_results(res, "sync"), label=_("Syncing"), cancel=c)
         if self._count(path) == 0:
             self.toast(_("No repos here"))
             return
-        # D48: only what is on this computer; Get All downloads the rest.
         n = sum(1 for e in self.ws.entries(path) if self.ws.downloaded(e))
         if n == 0:
             self.toast(_("No downloaded repos here; use Get All to download them"))
             return
-        dialogs.confirm(
-            self, ngettext("Sync {n} downloaded repo now?", "Sync {n} downloaded repos now?",
-                           n).format(n=n),
-            _("New commits are pulled and your commits are pushed. Repos that are not downloaded "
-              "are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes "
-              "and you are told."),
-            [("go", _("Sync Now"), "suggested")], run)
+        name = paths.name(path) if path else Path(self.ws.cfg.root).name
+        if mode == Mode.COMMIT:
+            heading = (_("Commit and sync “{name}”").format(name=name) if path in self.ws.tree.entries
+                       else ngettext("Commit and sync {n} downloaded repo",
+                                     "Commit and sync {n} downloaded repos", n).format(n=n))
+            dialogs.commit_message(self, heading, labels.mode_help(mode),
+                                   _("Changes from {machine}").format(machine=self.ws.cfg.machine_name),
+                                   run)
+            return
+        if path in self.ws.tree.entries:
+            run()
+            return
+        heading = (ngettext("Pull {n} downloaded repo now?", "Pull {n} downloaded repos now?", n)
+                   if mode == Mode.PULL else
+                   ngettext("Sync {n} downloaded repo now?", "Sync {n} downloaded repos now?", n))
+        dialogs.confirm(self, heading.format(n=n), labels.mode_help(mode),
+                        [("go", _("Pull") if mode == Mode.PULL else _("Sync Now"), "suggested")],
+                        lambda _r: run())
 
     def on_level(self, path: str) -> None:
-        dialogs.level_dialog(self, self.ws, path, lambda lv, tr: self._save_level(path, lv, tr))
+        dialogs.level_dialog(self, self.ws, path, lambda lv: self._save_level(path, lv))
 
     def on_new_folder(self) -> None:
         dialogs.ask_name(self, _("New Folder"), "", _("Create"), lambda name: self.run_task(
@@ -1094,9 +1252,22 @@ class MainWindow(Adw.ApplicationWindow):
         dialogs.LoginDialog(self.ws, success).present(self)
 
     def _auto_sync(self) -> bool:
-        """D33/D34: entries with an automatic trigger, at start and on a timer."""
+        """D33/D54: downloaded entries whose automatic sync is on, at start and
+        on a timer. With the window closed a problem becomes a notification:
+        a toast would go unseen."""
         def done(results):
             bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
+            if bad and not self.get_visible():
+                # Once per problem, not every interval while it lasts.
+                new = [r for r in bad if (r.path, r.message) not in self._notified]
+                self._notified = {(r.path, r.message) for r in bad}
+                if new:
+                    note = Gio.Notification.new(ngettext(
+                        "{n} repo needs attention", "{n} repos need attention", len(new)).format(n=len(new)))
+                    note.set_body("\n".join(f"{r.path}: {r.message}" for r in new[:5]))
+                    self.get_application().send_notification("sync-problems", note)
+                return
+            self._notified = {(r.path, r.message) for r in bad}
             if bad:
                 toast = Adw.Toast(title=ngettext("{n} repo needs attention", "{n} repos need attention",
                                                  len(bad)).format(n=len(bad)),
@@ -1104,7 +1275,9 @@ class MainWindow(Adw.ApplicationWindow):
                 toast.connect("button-clicked", lambda *_a: self.report_results(bad, "sync"))
                 self.toasts.add_toast(toast)
         if any(self.ws.effective(e.path).level > Level.FREE for e in self.ws.entries("")):
-            self.run_task(lambda: self.ws.sync(auto=True, report=self.report), done, quiet=True,
+            c = progress.Cancel()
+            self.run_task(lambda: self.ws.sync(auto=True, report=self.report, cancel=c), done, quiet=True,
+                          cancel=c,
                           label=_("Syncing in the background"))
         return GLib.SOURCE_CONTINUE
 
@@ -1123,7 +1296,7 @@ class MainWindow(Adw.ApplicationWindow):
         if os.environ.get("ARBORETUM_TERMINAL"):
             self.term_btn.set_active(True)
         if (sel := os.environ.get("ARBORETUM_SELECT")) in self.rows:
-            self.list.select_row(self.rows[sel])
+            self.select_item(sel)
         action = os.environ.get("ARBORETUM_ACTION")
         if action:
             name, _sep, arg = action.partition(":")

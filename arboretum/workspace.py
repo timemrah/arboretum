@@ -32,7 +32,7 @@ from arboretum.disk import DiskReport, DiskState
 from arboretum.engine import Result
 from arboretum.levels import Effective, Level
 from arboretum.progress import Progress
-from arboretum.syncrules import RepoStatus
+from arboretum.syncrules import Mode, RepoStatus, mode_for
 from arboretum.tree import Entry, MergeConflict, Tree, TreeError, diff, merge3
 from arboretum.treestore import FileStore
 
@@ -524,8 +524,7 @@ class Workspace:
 
     # ---- sync levels ---------------------------------------------------
 
-    def set_level(self, path: str, level: str | None = None, trigger: str | None = None,
-                  clear: bool = False) -> Effective:
+    def set_level(self, path: str, level: str | None = None, clear: bool = False) -> Effective:
         path = self.tree_path(path)
         if path and path not in self.tree.entries and path not in self.tree.all_folders():
             raise OpError(f"{path} is not in the tree")
@@ -534,11 +533,10 @@ class Workspace:
         else:
             s = dict(self.cfg.levels.get(path, {}))
             if level is not None:
-                s["level"] = Level.parse(level).label
-            if trigger is not None:
-                if trigger not in levels.TRIGGERS:
-                    raise OpError(f"trigger must be one of {', '.join(levels.TRIGGERS)}")
-                s["trigger"] = trigger
+                try:
+                    s["level"] = Level.parse(level).label
+                except ValueError as exc:
+                    raise OpError(str(exc)) from exc
             self.cfg.levels[path] = s
         self.save(stamp=False)
         return self.effective(path)
@@ -659,35 +657,41 @@ class Workspace:
                 tell(Progress(progress.FINISHED, e.path))
         return engine.run_parallel(one, entries)
 
-    def get(self, targets: list[str], report: progress.Reporter | None = None) -> list[Result]:
+    def get(self, targets: list[str], report: progress.Reporter | None = None,
+            cancel: progress.Cancel | None = None) -> list[Result]:
+        """*cancel*: stop asked by the user (D56); repos not reached are skipped."""
         entries = self._targets(targets)
         envs = self._envs(entries)
         results = self._run_entries(
-            entries, lambda e, rep: engine.get(self.root, e, envs[e.path], rep), report)
+            entries, lambda e, rep: engine.get(self.root, e, envs[e.path], rep, cancel), report)
         self._explain_not_found(results)
         self._record(results)
         return results
 
     def sync(self, targets: list[str] | None = None, auto: bool = False,
-             report: progress.Reporter | None = None) -> list[Result]:
-        """auto=True: the timer run (D34): every entry whose trigger is automatic.
-        auto=False: "Şimdi senkronla" on the targets (D24), downloaded repos
-        only (D48): downloading is Getir's job."""
+             mode: Mode = Mode.SYNC, message: str | None = None,
+             report: progress.Reporter | None = None,
+             cancel: progress.Cancel | None = None) -> list[Result]:
+        """auto=True: the timer run: every downloaded entry whose automatic
+        setting is on, in the mode that setting names (D33, D54).
+        auto=False: Sync Now on the targets, in the *mode* the user picked,
+        whatever the folders' automatic settings (D54). Downloaded repos only
+        in both: downloading is Getir's job (D48)."""
         if auto:
             jobs = []
             for e in self.entries(""):
-                eff = self.effective(e.path)
-                if eff.trigger == levels.AUTO and eff.level > Level.FREE:
-                    jobs.append((e, eff.level))
+                m = mode_for(self.effective(e.path).level)
+                if m is not None and self.downloaded(e):
+                    jobs.append((e, m, None))
         else:
-            jobs = [(e, levels.one_shot(self.effective(e.path).level))
-                    for e in self._targets(targets or []) if self.downloaded(e)]
-        level_of = {e.path: lv for e, lv in jobs}
-        envs = self._envs([e for e, _ in jobs])
+            jobs = [(e, mode, message) for e in self._targets(targets or []) if self.downloaded(e)]
+        how = {e.path: (m, msg) for e, m, msg in jobs}
+        entries = [e for e, _m, _msg in jobs]
+        envs = self._envs(entries)
         results = self._run_entries(
-            [e for e, _ in jobs],
-            lambda e, rep: engine.sync_repo(self.root, e, level_of[e.path], self.cfg.machine_name,
-                                            envs[e.path], rep),
+            entries,
+            lambda e, rep: engine.sync_repo(self.root, e, how[e.path][0], self.cfg.machine_name,
+                                            envs[e.path], rep, how[e.path][1], cancel),
             report)
         self._explain_not_found(results)
         self._record(results)
@@ -762,11 +766,16 @@ class Workspace:
             self.auth.forget(host)
         except auth.AuthError as exc:
             raise OpError(str(exc)) from exc
+        try:
+            config.clear_repo_cache()       # another account must not see this list
+        except OSError:
+            pass
         cred = self.auth.credential(host)
         return cred.source if cred else None
 
     def repos(self, forks: bool = False, archived: bool = False) -> list[RepoRow]:
-        """The user's GitHub repos with the tree paths they are placed at."""
+        """The user's GitHub repos with the tree paths they are placed at.
+        The list is kept for cached_repos (D57)."""
         cred = self.auth.credential(auth.GITHUB)
         if cred is None:
             raise OpError("not logged in to GitHub: run 'arboretum login'")
@@ -777,6 +786,25 @@ class Workspace:
                           "run 'arboretum login'") from exc
         except github.GitHubError as exc:
             raise OpError(str(exc)) from exc
+        try:
+            config.save_repo_cache([r.to_json() for r in found])
+        except OSError:
+            pass        # only the next start is slower
+        return self._repo_rows(found, forks, archived)
+
+    def cached_repos(self, forks: bool = False, archived: bool = False) -> list[RepoRow] | None:
+        """The list from the last time repos() reached GitHub, at once and
+        without the network (D57); None when there is none."""
+        data = config.load_repo_cache()
+        if data is None:
+            return None
+        try:
+            found = [github.RemoteRepo.from_json(d) for d in data]
+        except (TypeError, KeyError):
+            return None
+        return self._repo_rows(found, forks, archived)
+
+    def _repo_rows(self, found: list[github.RemoteRepo], forks: bool, archived: bool) -> list[RepoRow]:
         placed: dict[str, list[str]] = {}
         for e in self.tree.entries.values():
             placed.setdefault(remotes.key(e.remote), []).append(e.path)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from arboretum import __version__, auth, engine, github
 from arboretum.disk import DiskReport
+from arboretum.syncrules import Mode
 from arboretum.trash import TrashError
 from arboretum.workspace import NeedsConfirmation, OpError, StatusRow, Workspace
 
@@ -34,7 +35,7 @@ def _print_disk(rep: DiskReport) -> None:
 
 
 def _fmt_row(r: StatusRow) -> str:
-    lv = f"{r.effective.level.label}/{r.effective.trigger}"
+    lv = r.effective.level.label
     detail = ""
     if r.error:
         detail = f"error: {r.error}"
@@ -179,10 +180,10 @@ def cmd_level(ws, a) -> int:
         for p, s in sorted(ws.cfg.levels.items()):
             print(f"{p or '(root)'}: {s}")
         if not ws.cfg.levels:
-            print("no levels set (everything L0/auto)")
+            print("no levels set (everything L0: nothing automatic)")
         return EXIT_OK
-    eff = ws.set_level(a.path, a.level, a.trigger, a.clear)
-    print(f"{a.path}: {eff.level.label}/{eff.trigger}")
+    eff = ws.set_level(a.path, a.level, a.clear)
+    print(f"{a.path}: {eff.level.label}")
     return EXIT_OK
 
 
@@ -211,7 +212,15 @@ def cmd_get(ws, a) -> int:
 
 
 def cmd_sync(ws, a) -> int:
-    return _print_results(ws.sync(a.paths, auto=a.auto))
+    if a.auto and (a.mode or a.message):
+        print("error: --auto runs each folder's own automatic setting; no --mode or --message",
+              file=sys.stderr)
+        return EXIT_ERROR
+    mode = Mode(a.mode or ("commit" if a.message else "sync"))
+    if mode == Mode.COMMIT and not a.message:
+        print("error: --mode commit needs --message", file=sys.stderr)
+        return EXIT_ERROR
+    return _print_results(ws.sync(a.paths, auto=a.auto, mode=mode, message=a.message))
 
 
 def cmd_login(ws, a) -> int:
@@ -314,11 +323,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_relocate)
 
-    p = sub.add_parser("level",
-                       help="show or set sync levels (L0 free, L2 sync, L3 sync + commit) and triggers")
+    p = sub.add_parser("level", help="show or set the automatic sync setting "
+                                     "(L0 off, L2 auto sync, L3 auto commit and sync)")
     p.add_argument("path", nargs="?")
     p.add_argument("level", nargs="?")
-    p.add_argument("--trigger", choices=["auto", "manual"])
     p.add_argument("--clear", action="store_true")
     p.set_defaults(fn=cmd_level)
 
@@ -338,6 +346,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("sync", help="sync downloaded repos now, or with --auto the timer run")
     p.add_argument("paths", nargs="*")
     p.add_argument("--auto", action="store_true")
+    p.add_argument("--mode", choices=[m.value for m in Mode],
+                   help="pull: only bring in commits; sync (default): pull and push; "
+                        "commit: commit changes first (needs --message)")
+    p.add_argument("-m", "--message", help="commit message for --mode commit")
     p.set_defaults(fn=cmd_sync)
 
     p = sub.add_parser("login", help="log in to GitHub (device code in the browser)")

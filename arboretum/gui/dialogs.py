@@ -12,8 +12,8 @@ from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
 from arboretum import github, levels, paths
 from arboretum.gui.i18n import _
-from arboretum.gui.labels import level_help, level_name, trigger_name
-from arboretum.levels import AUTO, MANUAL, Level
+from arboretum.gui.labels import level_help, level_name
+from arboretum.levels import Level
 
 
 def valid_name(name: str) -> bool:
@@ -66,78 +66,58 @@ def message(parent: Gtk.Widget, heading: str, body: str) -> None:
 
 @dataclass
 class LevelChoices:
-    """The two sync setting lists for one tree path. Item 0 of each is
-    "inherit" (or "default" at the root); the rest are the explicit values."""
+    """The automatic sync setting list for one tree path (D54). Item 0 is
+    "inherit" (or "default" at the root); the rest are the levels."""
     levels: list[str]
-    triggers: list[str]
     level: int
-    trigger: int
     base_level: Level
-    base_trigger: str
 
 
 def level_choices(ws, path: str) -> LevelChoices:
     current = ws.cfg.levels.get(path, {})
     if path:
-        base = ws.effective(paths.parent(path))
-        base_level, base_trigger = base.level, base.trigger
-        inherit = _("Inherit: {value}")
+        base_level = ws.effective(paths.parent(path)).level
+        inherit = _("{value} (inherited)")
     else:
-        base_level, base_trigger = levels.DEFAULT_LEVEL, levels.DEFAULT_TRIGGER
-        inherit = _("Default: {value}")
+        base_level = levels.DEFAULT_LEVEL
+        inherit = _("{value} (default)")
     return LevelChoices(
         [inherit.format(value=level_name(base_level))] + [level_name(lv) for lv in Level],
-        [inherit.format(value=trigger_name(base_trigger)), trigger_name(AUTO), trigger_name(MANUAL)],
         1 + list(Level).index(Level.parse(current["level"], legacy=True)) if "level" in current else 0,
-        1 + (AUTO, MANUAL).index(current["trigger"]) if current.get("trigger") in (AUTO, MANUAL) else 0,
-        base_level, base_trigger)
+        base_level)
 
 
-def chosen_setting(level: int, trigger: int) -> tuple[str | None, str | None]:
-    """List positions back to Workspace.set_level arguments; None = inherit."""
-    return (None if level == 0 else list(Level)[level - 1].label,
-            None if trigger == 0 else (AUTO, MANUAL)[trigger - 1])
+def chosen_setting(level: int) -> str | None:
+    """List position back to a Workspace.set_level argument; None = inherit."""
+    return None if level == 0 else list(Level)[level - 1].label
 
 
-def when_help(ws, trigger: str) -> str:
-    return (_("Runs when Arboretum starts and every {n} minutes while it is open.")
-            .format(n=ws.cfg.sync_interval_minutes) if trigger == AUTO
-            else _("Runs only when you choose Sync Now."))
+def when_help(ws) -> str:
+    return (_("Runs when Arboretum starts and every {n} minutes while it runs, also with the "
+              "window closed.").format(n=ws.cfg.sync_interval_minutes))
 
 
 def level_dialog(parent: Gtk.Widget, ws, path: str,
-                 on_save: Callable[[str | None, str | None], None]) -> None:
+                 on_save: Callable[[str | None], None]) -> None:
     ch = level_choices(ws, path)
-    base_level, base_trigger = ch.base_level, ch.base_trigger
-    level_row = Adw.ComboRow(title=_("Sync level"), use_subtitle=True,
+    level_row = Adw.ComboRow(title=_("Automatic sync"), use_subtitle=True,
                              model=Gtk.StringList.new(ch.levels), selected=ch.level)
-    trigger_row = Adw.ComboRow(title=_("When"), use_subtitle=True,
-                               model=Gtk.StringList.new(ch.triggers), selected=ch.trigger)
     rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
     rows.append(level_row)
-    rows.append(trigger_row)
     help_label = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label"], max_width_chars=48)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     box.append(rows)
     box.append(help_label)
 
-    def chosen() -> tuple[str | None, str | None]:
-        return chosen_setting(level_row.get_selected(), trigger_row.get_selected())
-
     def update(*_a):
-        lv, tr = chosen()
-        level = Level.parse(lv) if lv else base_level
-        trigger = tr or base_trigger
-        when = when_help(ws, trigger)
-        help_label.set_label(level_help(level) + ("\n\n" + when if level > Level.FREE else ""))
-        # "When" means nothing for Free: nothing runs by itself (D44).
-        trigger_row.set_sensitive(level > Level.FREE)
+        lv = chosen_setting(level_row.get_selected())
+        level = Level.parse(lv) if lv else ch.base_level
+        help_label.set_label(level_help(level) + ("\n\n" + when_help(ws) if level > Level.FREE else ""))
     level_row.connect("notify::selected", update)
-    trigger_row.connect("notify::selected", update)
     update()
 
     name = paths.name(path) if path else Path(ws.root).name
-    d = Adw.AlertDialog(heading=_("Sync settings for “{name}”").format(name=name),
+    d = Adw.AlertDialog(heading=_("Automatic sync for “{name}”").format(name=name),
                         body=_("Applies to this item and to everything inside it that has no "
                                "setting of its own. Only this computer is affected."))
     d.set_extra_child(box)
@@ -147,8 +127,26 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     d.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
     d.set_default_response("save")
     d.set_close_response("cancel")
-    d.connect("response", lambda _d, r: r == "save" and on_save(*chosen()))
+    d.connect("response", lambda _d, r: r == "save" and on_save(chosen_setting(level_row.get_selected())))
     d.present(parent)
+
+
+def commit_message(parent: Gtk.Widget, heading: str, body: str, initial: str,
+                   on_ok: Callable[[str], None]) -> None:
+    """Commit and Sync (D54): the message the commits get, one for every repo."""
+    entry = Gtk.Entry(text=initial, activates_default=True)
+    d = Adw.AlertDialog(heading=heading, body=body)
+    d.add_response("cancel", _("Cancel"))
+    d.add_response("ok", _("Commit and Sync"))
+    d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+    d.set_default_response("ok")
+    d.set_close_response("cancel")
+    d.set_extra_child(entry)
+    d.set_prefer_wide_layout(True)
+    entry.connect("changed", lambda *_a: d.set_response_enabled("ok", bool(entry.get_text().strip())))
+    d.connect("response", lambda _d, r: r == "ok" and on_ok(entry.get_text().strip()))
+    d.present(parent)
+    entry.grab_focus()
 
 
 def choose_included(parent: Gtk.Widget, root: Path, on_done: Callable[[list[str]], None],

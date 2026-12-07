@@ -14,6 +14,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from arboretum import levels
 from arboretum.tree import Tree
 
 
@@ -78,6 +79,8 @@ class Config:
             cfg.save()          # machine id is generated once and kept
             return cfg
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        if isinstance(known.get("levels"), dict):
+            known["levels"] = levels.migrate(known["levels"])   # triggers are gone (D54)
         return cls(**known)
 
     def save(self) -> None:
@@ -99,6 +102,42 @@ class State:
 
     def save(self) -> None:
         _write_json(state_dir() / "state.json", asdict(self))
+
+
+def load_ui() -> dict:
+    """Window layout the user set by hand (panel widths). Kept apart from
+    state.json, which worker threads write."""
+    try:
+        data = _read_json(state_dir() / "ui.json")
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_ui(data: dict) -> None:
+    _write_json(state_dir() / "ui.json", data)
+
+
+def load_repo_cache() -> list[dict] | None:
+    """The user's GitHub repo list as last fetched (D57). Names and URLs only;
+    never a token."""
+    try:
+        data = _read_json(state_dir() / "repos.json")
+    except (OSError, ValueError):
+        return None
+    repos = data.get("repos") if isinstance(data, dict) else None
+    return repos if isinstance(repos, list) else None
+
+
+def save_repo_cache(repos: list[dict]) -> None:
+    _write_json(state_dir() / "repos.json", {"repos": repos})
+
+
+def clear_repo_cache() -> None:
+    try:
+        (state_dir() / "repos.json").unlink()
+    except FileNotFoundError:
+        pass
 
 
 def load_tree(name: str = "tree.json") -> Tree | None:

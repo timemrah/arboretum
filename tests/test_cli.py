@@ -14,6 +14,9 @@ def test_cli_roundtrip(tmp_path, make_remote, capsys, monkeypatch, fake_trash):
     assert main(["get", "PYTHON"]) == 0
     assert main(["level", "PYTHON", "L2"]) == 0
     assert main(["sync", "PYTHON"]) == 0
+    assert main(["sync", "PYTHON", "--mode", "pull"]) == 0
+    assert main(["sync", "PYTHON", "--mode", "commit"]) == 1          # needs a message
+    assert main(["sync", "--auto", "--mode", "pull"]) == 1            # the timer runs each folder's own
     assert main(["export", str(tmp_path / "t")]) == 0
     assert (tmp_path / "t.arboretum").exists()
     (root / "PYTHON/lib/wip").write_text("x")

@@ -2,7 +2,7 @@ import pytest
 
 from arboretum import levels, paths, progress, remotes
 from arboretum.levels import Level
-from arboretum.syncrules import Action, RepoStatus, next_action
+from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action
 from arboretum.tree import Entry, Tree, TreeError, diff, merge3
 
 # ---- paths ---------------------------------------------------------------
@@ -157,14 +157,26 @@ def test_stamp_chains_revisions():
 # ---- levels --------------------------------------------------------------
 
 def test_levels_inherit_and_override():
-    s = {"": {"level": "L0"}, "WEB": {"level": "L2", "trigger": "manual"}, "WEB/site": {"level": "L3"}}
+    s = {"": {"level": "L0"}, "WEB": {"level": "L2"}, "WEB/site": {"level": "L3"}}
     e = levels.resolve(s, "WEB/site")
-    assert e.level == Level.AUTOCOMMIT and e.trigger == "manual" and e.trigger_from == "WEB"
+    assert e.level == Level.AUTOCOMMIT and e.level_from == "WEB/site"
+    assert levels.resolve(s, "WEB/blog").level == Level.SYNC
     assert levels.resolve(s, "DESKTOP/app").level == Level.FREE
-    assert levels.resolve({}, "x").trigger == "auto"
-    assert levels.one_shot(Level.FREE) == Level.SYNC
-    assert levels.one_shot(Level.AUTOCOMMIT) == Level.AUTOCOMMIT
+    assert levels.resolve({}, "x") == levels.Effective(Level.FREE, None)
     assert levels.rebase_keys(s, "WEB", "SITES")["SITES/site"] == {"level": "L3"}
+
+
+def test_old_triggers_migrate_to_what_the_timer_did():
+    # D54: the trigger is gone; a level under "manual" never ran by itself.
+    old = {"": {"level": "L2"}, "WEB": {"trigger": "manual"}, "WEB/site": {"trigger": "auto"},
+           "DESK": {"level": "L3", "trigger": "manual"}, "DATA": {"level": "L3"}}
+    new = levels.migrate(old)
+    assert new == {"": {"level": "L2"}, "WEB": {"level": "L0"}, "WEB/site": {"level": "L2"},
+                   "DESK": {"level": "L0"}, "DATA": {"level": "L3"}}
+    for path in ("", "WEB", "WEB/x", "WEB/site/y", "DESK/a", "DATA/b", "OTHER"):
+        assert all("trigger" not in v for v in new.values())
+        assert levels.resolve(new, path).level in (Level.FREE, Level.SYNC, Level.AUTOCOMMIT)
+    assert levels.migrate(new) is new            # nothing left to migrate
 
 
 # ---- sync rules ----------------------------------------------------------
@@ -175,27 +187,37 @@ def st(**kw) -> RepoStatus:
     return RepoStatus(**base)
 
 
-@pytest.mark.parametrize("level,status,expected", [
-    (Level.FREE, st(behind=1), Action.DONE),
-    (Level.SYNC, st(behind=2), Action.FAST_FORWARD),
-    (Level.SYNC, st(behind=1, changed=1), Action.REPORT),
-    (Level.SYNC, st(behind=1, untracked=3), Action.FAST_FORWARD),
-    (Level.SYNC, st(ahead=1), Action.PUSH),
-    (Level.SYNC, st(ahead=1, behind=1), Action.REBASE),
-    (Level.SYNC, st(changed=1, ahead=1), Action.REPORT),
-    (Level.AUTOCOMMIT, st(changed=1), Action.COMMIT),
-    (Level.AUTOCOMMIT, st(untracked=1), Action.COMMIT),
-    (Level.SYNC, st(in_progress="rebase"), Action.REPORT),
-    (Level.SYNC, st(branch=None), Action.REPORT),
-    (Level.SYNC, st(upstream=None, ahead=0), Action.REPORT),
-    (Level.SYNC, st(), Action.DONE),
+@pytest.mark.parametrize("mode,status,expected", [
+    (Mode.SYNC, st(behind=2), Action.FAST_FORWARD),
+    (Mode.SYNC, st(behind=1, changed=1), Action.FAST_FORWARD),     # git refuses if it would overwrite
+    (Mode.SYNC, st(behind=1, untracked=3), Action.FAST_FORWARD),
+    (Mode.SYNC, st(ahead=1), Action.PUSH),
+    (Mode.SYNC, st(ahead=1, changed=1), Action.PUSH),               # a push leaves the files alone
+    (Mode.SYNC, st(ahead=1, behind=1), Action.REBASE),
+    (Mode.SYNC, st(ahead=1, behind=1, changed=1), Action.REPORT),   # rebase needs a clean tree
+    (Mode.SYNC, st(ahead=1, behind=1, untracked=1), Action.REBASE),
+    (Mode.PULL, st(behind=1), Action.FAST_FORWARD),
+    (Mode.PULL, st(ahead=1), Action.DONE),                          # pull never pushes
+    (Mode.PULL, st(ahead=1, behind=1), Action.REBASE),
+    (Mode.PULL, st(changed=1), Action.DONE),                        # nor commits
+    (Mode.COMMIT, st(changed=1), Action.COMMIT),
+    (Mode.COMMIT, st(untracked=1), Action.COMMIT),
+    (Mode.SYNC, st(in_progress="rebase"), Action.REPORT),
+    (Mode.SYNC, st(branch=None), Action.REPORT),
+    (Mode.SYNC, st(upstream=None, ahead=0), Action.REPORT),
+    (Mode.SYNC, st(), Action.DONE),
 ])
-def test_next_action(level, status, expected):
-    assert next_action(level, status).action == expected
+def test_next_action(mode, status, expected):
+    assert next_action(mode, status).action == expected
 
 
-def test_autocommit_happens_once_per_run():
-    assert next_action(Level.AUTOCOMMIT, st(untracked=1), committed=True).action != Action.COMMIT
+def test_commit_happens_once_per_run():
+    assert next_action(Mode.COMMIT, st(untracked=1), committed=True).action != Action.COMMIT
+
+
+def test_automatic_setting_names_the_timer_run():
+    assert mode_for(Level.FREE) is None
+    assert mode_for(Level.SYNC) == Mode.SYNC and mode_for(Level.AUTOCOMMIT) == Mode.COMMIT
 
 
 def test_retired_pull_only_level_reads_as_free():

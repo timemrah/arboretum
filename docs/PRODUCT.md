@@ -37,12 +37,14 @@ No online account, no server of ours, no mirror of anyone's remote.
   The user organizes the root their own way (WEB, DESKTOP, PYTHON ...).
 - A side panel lists the user's GitHub repos. Select some, say "these belong
   in this folder": each gets an empty folder there. Nothing is downloaded yet.
-- Download when wanted: one repo, or every repo in a folder at once.
-- Or let Arboretum do it: per folder (or for everything) choose how far it
-  goes: keep a place only, download and keep current, full sync with push,
-  full sync with automatic commits.
-- "Sync Now" on a folder, or at the top for everything, pulls and pushes the
-  repos already downloaded; it never downloads (D48).
+- Download when wanted: one repo, or every repo in a folder at once. Only
+  the user downloads; nothing downloads by itself (D54).
+- Each folder (or repo) has one setting, its automatic sync: off, sync
+  (pull and push own commits) or commit and sync. It runs by itself every
+  15 minutes; inherited by everything inside (D54).
+- "Sync Now" is separate and chosen each time: sync (pull and push), pull
+  only, or commit and sync with a message. It works on the downloaded repos
+  of the folder on screen; nothing ever downloads except Get (D48, D54).
 - A Terminal panel on the right (in the place of the repos panel) gives every
   downloaded repo its own terminal in its folder: click a repo, or go into
   it, and its terminal shows; the others keep running (D49).

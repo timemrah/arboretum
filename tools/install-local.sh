@@ -1,7 +1,9 @@
 #!/bin/sh
 # Make the repo checkout runnable as an installed app, for this user only, until
-# the .deb exists (M4). No root, nothing copied but the icon and the desktop
-# file: the launcher runs the checkout, so a `git pull` updates the app.
+# the .deb exists (M4). No root. The code is copied to a folder of its own and
+# the launcher runs that copy: the checkout may be in the middle of an edit
+# (the maintainer once opened the app while Claude was changing it, and it
+# failed to start). Run this again after a pull or a finished change.
 #   tools/install-local.sh           install or refresh
 #   tools/install-local.sh --remove  take it away (do this once the .deb is in)
 set -e
@@ -9,6 +11,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 APP=io.github.timemrah.Arboretum
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN="$HOME/.local/bin/arboretum"
+APPDIR="$DATA/arboretum/app"
 DESKTOP="$DATA/applications/$APP.desktop"
 ICON="$DATA/icons/hicolor/scalable/apps/$APP.svg"
 
@@ -21,6 +24,7 @@ if [ "$1" = "--remove" ]; then
     # Remove only what this script wrote; a file that is not ours stays.
     if [ -f "$BIN" ] && grep -q "arboretum local launcher" "$BIN"; then rm -f "$BIN"; fi
     rm -f "$DESKTOP" "$ICON"
+    rm -rf "$APPDIR"
     refresh_caches
     echo "Removed the local launcher. The repo checkout and your settings are untouched."
     exit 0
@@ -49,11 +53,21 @@ fi
 # Translations are built, not committed; without them the GUI is English only.
 python3 "$REPO/tools/i18n.py" compile >/dev/null
 
+# The copy keeps the checkout's layout (build/locale next to the package), so
+# the app finds its translations the same way. Swapped in whole.
+rm -rf "$APPDIR.new"
+mkdir -p "$APPDIR.new/build"
+cp -r "$REPO/arboretum" "$APPDIR.new/"
+cp -r "$REPO/build/locale" "$APPDIR.new/build/"
+find "$APPDIR.new" -name __pycache__ -prune -exec rm -rf {} +
+rm -rf "$APPDIR"
+mv "$APPDIR.new" "$APPDIR"
+
 mkdir -p "$(dirname "$BIN")" "$(dirname "$DESKTOP")"
 cat > "$BIN" <<EOF
 #!/bin/sh
-# arboretum local launcher (tools/install-local.sh); runs $REPO
-export PYTHONPATH="$REPO\${PYTHONPATH:+:\$PYTHONPATH}"
+# arboretum local launcher (tools/install-local.sh); runs a copy of $REPO
+export PYTHONPATH="$APPDIR\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m arboretum "\$@"
 EOF
 chmod 755 "$BIN"

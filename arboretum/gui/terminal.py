@@ -13,7 +13,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from arboretum import disk
+from arboretum import browse, disk
 from arboretum.gui.i18n import _
 
 try:
@@ -54,13 +54,17 @@ class TerminalPanel:
         header = Adw.HeaderBar()
         self.title = Adw.WindowTitle(title=_("Terminal"))
         header.set_title_widget(self.title)
+        # What the shell sits in, at a glance (D53): a git repo in green, a
+        # repo not downloaded yet in yellow, a plain folder in red.
+        self.kind = Gtk.Image(visible=False, margin_start=6)
+        header.pack_start(self.kind)
         self.view.add_top_bar(header)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True)
         self.stack.add_named(Adw.StatusPage(
-            icon_name="utilities-terminal-symbolic", title=_("No repo selected"),
-            description=_("Click a downloaded repo in the list, or open one, to get a terminal "
-                          "in its folder. Each repo keeps its own terminal."),
+            icon_name="utilities-terminal-symbolic", title=_("No folder selected"),
+            description=_("Click a folder in the list, or open one, to get a terminal in it. "
+                          "Each folder keeps its own terminal."),
             css_classes=["compact"]), "none")
         again = Gtk.Button(label=_("Open Again"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         again.connect("clicked", lambda *_a: self._show(self.current, focus=True))
@@ -117,10 +121,12 @@ class TerminalPanel:
         if path is None:
             self.title.set_title(_("Terminal"))
             self.title.set_subtitle("")
+            self.kind.set_visible(False)
             self.stack.set_visible_child_name("none")
             return
-        self.title.set_title(Path(path).name)
+        self.title.set_title(Path(path).name if path else Path(self.win.ws.cfg.root).name)
         self.title.set_subtitle(self.win.display_path(path))
+        self._mark(path)
         term = self.terms.get(path)
         if term is None:
             term = self._start(path)
@@ -129,6 +135,19 @@ class TerminalPanel:
         self.stack.set_visible_child_name(self._page(path))
         if focus:
             term.grab_focus()
+
+    def _mark(self, path: str) -> None:
+        if browse.git_folder(self.win.ws.root, path):
+            icon, style, tip = "arboretum-repo-symbolic", "repo", _("Git repo")
+        elif path in self.win.ws.tree.entries:
+            # The maintainer's yellow: a repo of the tree, its folder still empty.
+            icon, style, tip = "arboretum-repo-symbolic", "absent", _("Repo not downloaded yet")
+        else:
+            icon, style, tip = "folder-symbolic", "plain", _("Plain folder, not a git repo")
+        self.kind.set_from_icon_name(icon)
+        self.kind.set_css_classes(["folder-mark", style])
+        self.kind.set_tooltip_text(tip)
+        self.kind.set_visible(True)
 
     @staticmethod
     def _page(path: str) -> str:
@@ -185,7 +204,7 @@ class TerminalPanel:
             self.stack.remove(page)
 
     def _visible(self):
-        return self.terms.get(self.current) if self.current else None
+        return self.terms.get(self.current) if self.current is not None else None
 
     def copy(self) -> None:
         if (t := self._visible()) is not None and t.get_has_selection():

@@ -6,7 +6,8 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -53,7 +54,7 @@ def urllib_transport(method: str, url: str, headers: dict[str, str],
             return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read()
     except HTTPError as exc:
         return exc.code, {k.lower(): v for k, v in exc.headers.items()}, exc.read()
-    except (URLError, OSError) as exc:
+    except (URLError, OSError, HTTPException) as exc:     # HTTPException: a cut-off answer
         raise NetworkError(f"cannot reach GitHub: {getattr(exc, 'reason', exc)}") from exc
 
 
@@ -139,6 +140,19 @@ def poll_device_flow(code: DeviceCode, transport: Transport | None = None,
 
 # ---- REST ----------------------------------------------------------------
 
+_REPOS_QUERY = """
+query($after: String) {
+  viewer {
+    repositories(first: 100, after: $after, ownerAffiliations: [OWNER, ORGANIZATION_MEMBER]) {
+      pageInfo { hasNextPage endCursor }
+      nodes { nameWithOwner url isPrivate isFork isArchived description pushedAt
+              defaultBranchRef { name } }
+    }
+  }
+}
+"""
+
+
 @dataclass(frozen=True)
 class RemoteRepo:
     full_name: str
@@ -157,6 +171,21 @@ class RemoteRepo:
     @property
     def name(self) -> str:
         return self.full_name.split("/", 1)[-1]
+
+    @classmethod
+    def from_graphql(cls, n: dict) -> RemoteRepo:
+        branch = n.get("defaultBranchRef") or {}
+        return cls(full_name=n["nameWithOwner"], clone_url=n["url"].rstrip("/") + ".git",
+                   private=bool(n.get("isPrivate")), fork=bool(n.get("isFork")),
+                   archived=bool(n.get("isArchived")), default_branch=branch.get("name"),
+                   description=n.get("description") or "", pushed_at=n.get("pushedAt"))
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_json(cls, d: dict) -> RemoteRepo:
+        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
 
     @classmethod
     def from_api(cls, d: dict) -> RemoteRepo:
@@ -226,7 +255,40 @@ class Client:
         return User(data["login"], scopes)
 
     def repos(self) -> list[RemoteRepo]:
-        """Repos the user owns or reaches through an organization (D36)."""
+        """Repos the user owns or reaches through an organization (D36).
+        GraphQL first: it sends only the fields used here, about a twentieth
+        of REST's full repo objects (430 KB for 100 repos), which took over a
+        minute on the maintainer's slow line (D57). REST stays as the
+        fallback for a token or server GraphQL refuses."""
+        try:
+            found = self._repos_graphql()
+        except (LoginRejected, NetworkError):
+            raise
+        except GitHubError:
+            found = self._repos_rest()
+        return sorted(found, key=lambda r: r.full_name.lower())
+
+    def _repos_graphql(self) -> list[RemoteRepo]:
+        out: list[RemoteRepo] = []
+        seen: set[str] = set()
+        after = None
+        for _page in range(100):
+            _, _, data = self._send("POST", f"{API}/graphql",
+                                    {"query": _REPOS_QUERY, "variables": {"after": after}})
+            if not isinstance(data, dict) or data.get("errors") or not data.get("data"):
+                raise GitHubError("GitHub GraphQL did not answer the repo list")
+            conn = data["data"]["viewer"]["repositories"]
+            for n in conn.get("nodes") or []:
+                if n and n.get("nameWithOwner") and n["nameWithOwner"] not in seen:
+                    seen.add(n["nameWithOwner"])
+                    out.append(RemoteRepo.from_graphql(n))
+            info = conn.get("pageInfo") or {}
+            if not info.get("hasNextPage"):
+                return out
+            after = info.get("endCursor")
+        return out
+
+    def _repos_rest(self) -> list[RemoteRepo]:
         url = f"{API}/user/repos?" + urlencode(
             {"per_page": 100, "affiliation": "owner,organization_member", "sort": "full_name"})
         out: list[RemoteRepo] = []

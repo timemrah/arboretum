@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from arboretum import engine, gitops, progress
-from arboretum.levels import Level
+from arboretum.syncrules import Mode
 from arboretum.tree import Entry
 
 from .conftest import git
@@ -38,17 +38,17 @@ def test_get_into_placeholder_and_failure_keeps_placeholder(make_remote, tmp_pat
     assert (root / "x").is_dir() and not any((root / "x").iterdir())
 
 
-def test_sync_level_fast_forwards(make_remote, tmp_path):
+def test_sync_fast_forwards(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
     rem.push_change("f.txt", "1")
-    r = engine.sync_repo(root, e, Level.SYNC, "m")
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
     assert r.outcome == "ok" and r.actions == ["fast-forward"]
     assert gitops.status(root / "r").behind == 0
 
 
-def test_free_level_does_nothing(make_remote, tmp_path):
+def test_pull_mode_never_pushes(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
@@ -57,10 +57,11 @@ def test_free_level_does_nothing(make_remote, tmp_path):
     git("commit", "-qm", "local", cwd=root / "r")
     rem.push_change("f.txt", "1")
     before = rem.head()
-    r = engine.sync_repo(root, e, Level.FREE, "m")
-    assert r.outcome == "skipped" and r.actions == []
-    assert rem.head() == before
-    assert gitops.status(root / "r").behind == 0       # not even fetched
+    r = engine.sync_repo(root, e, Mode.PULL, "m")
+    assert r.outcome == "ok" and r.actions == ["rebase"], r.message
+    assert rem.head() == before                         # local commit stays local
+    st = gitops.status(root / "r")
+    assert (st.ahead, st.behind) == (1, 0)
 
 
 def test_sync_level_pushes_and_rebases(make_remote, tmp_path):
@@ -71,7 +72,7 @@ def test_sync_level_pushes_and_rebases(make_remote, tmp_path):
     git("add", ".", cwd=root / "r")
     git("commit", "-qm", "mine", cwd=root / "r")
     rem.push_change("theirs.txt", "t")
-    r = engine.sync_repo(root, e, Level.SYNC, "m")
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
     assert r.outcome == "ok", r.message
     assert r.actions == ["rebase", "push"]
     assert rem.head() == git("rev-parse", "HEAD", cwd=root / "r")
@@ -86,40 +87,74 @@ def test_conflict_aborts_rebase_and_changes_nothing(make_remote, tmp_path):
     local_head = git("rev-parse", "HEAD", cwd=root / "r")
     rem.push_change("README", "theirs\n")
     remote_head = rem.head()
-    r = engine.sync_repo(root, e, Level.SYNC, "m")
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
     assert r.outcome == "attention" and r.needs_user
     assert git("rev-parse", "HEAD", cwd=root / "r") == local_head
     assert gitops.status(root / "r").in_progress is None
     assert rem.head() == remote_head
 
 
-def test_autocommit_level_commits_and_pushes(make_remote, tmp_path):
+def test_commit_mode_commits_and_pushes(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
     (root / "r/notes.txt").write_text("n")
-    r = engine.sync_repo(root, e, Level.AUTOCOMMIT, "desk")
+    r = engine.sync_repo(root, e, Mode.COMMIT, "desk")
     assert r.actions == ["commit", "push"], r.message
     assert "Arboretum auto-commit (desk)" in git("log", "-1", "--format=%s", cwd=rem.bare)
+    (root / "r/notes.txt").write_text("n2")
+    r = engine.sync_repo(root, e, Mode.COMMIT, "desk", message="Notes from the laptop")
+    assert r.actions == ["commit", "push"], r.message
+    assert git("log", "-1", "--format=%s", cwd=rem.bare) == "Notes from the laptop"
 
 
-def test_uncommitted_changes_block_pull_at_sync_level(make_remote, tmp_path):
+def test_uncommitted_changes_elsewhere_do_not_block_a_pull(make_remote, tmp_path):
+    # D54: the remote changed other files; the edit stays, the pull happens.
     rem = make_remote()
     root = tmp_path / "root"
     e = clone_to(rem, root, "r")
     (root / "r/README").write_text("editing\n")
     rem.push_change("other.txt", "o")
-    r = engine.sync_repo(root, e, Level.SYNC, "m")
-    assert r.outcome == "attention" and "uncommitted" in r.message
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
+    assert r.outcome == "ok" and r.actions == ["fast-forward"], r.message
     assert (root / "r/README").read_text() == "editing\n"
+    assert (root / "r/other.txt").read_text() == "o"
 
 
-def test_sync_clones_missing_repo(make_remote, tmp_path):
+def test_a_pull_that_would_overwrite_an_edit_changes_nothing(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"
-    r = engine.sync_repo(root, Entry("deep/r", rem.url), Level.SYNC, "m")
-    assert r.actions == ["clone"]
-    assert gitops.is_repo(root / "deep/r")
+    e = clone_to(rem, root, "r")
+    head = git("rev-parse", "HEAD", cwd=root / "r")
+    (root / "r/README").write_text("editing\n")
+    rem.push_change("README", "theirs\n")
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
+    assert r.outcome == "attention" and r.needs_user and "editing" in r.message
+    assert (root / "r/README").read_text() == "editing\n"
+    assert git("rev-parse", "HEAD", cwd=root / "r") == head
+
+
+def test_local_commits_are_pushed_while_files_are_being_edited(make_remote, tmp_path):
+    rem = make_remote()
+    root = tmp_path / "root"
+    e = clone_to(rem, root, "r")
+    (root / "r/a.txt").write_text("a")
+    git("add", "a.txt", cwd=root / "r")
+    git("commit", "-qm", "a", cwd=root / "r")
+    (root / "r/README").write_text("still editing\n")
+    r = engine.sync_repo(root, e, Mode.SYNC, "m")
+    assert r.actions == ["push"], r.message
+    assert rem.head() == git("rev-parse", "HEAD", cwd=root / "r")
+    assert (root / "r/README").read_text() == "still editing\n"
+
+
+def test_sync_never_clones(make_remote, tmp_path):
+    # D54: downloading is Getir's job, also for the timer.
+    rem = make_remote()
+    root = tmp_path / "root"
+    r = engine.sync_repo(root, Entry("deep/r", rem.url), Mode.SYNC, "m")
+    assert r.outcome == "skipped" and r.actions == []
+    assert not (root / "deep/r").exists()
 
 
 def test_scrub_hides_tokens():
@@ -145,7 +180,7 @@ def test_clone_and_push_report_progress(make_remote, tmp_path):
     git("add", ".", cwd=repo)
     git("commit", "-qm", "mine", cwd=repo)
     events.clear()
-    r = engine.sync_repo(tmp_path / "root", e, Level.SYNC, "m", report=events.append)
+    r = engine.sync_repo(tmp_path / "root", e, Mode.SYNC, "m", report=events.append)
     assert r.outcome == "ok" and "push" in r.actions, r.message
     steps = {p.step for p in events}
     assert {progress.FETCH, progress.PUSH} <= steps
@@ -162,3 +197,48 @@ def test_reporting_keeps_errors_and_survives_a_broken_display(tmp_path):
         "not found" in err.value.output.lower() or "fatal" in err.value.output
     with pytest.raises(gitops.GitError, match="timed out"):
         gitops.run_reporting(["-c", "alias.wait=!sleep 5", "wait"], broken, timeout=1)
+
+
+# ---- stopping a run (D56) --------------------------------------------------
+
+def test_cancel_runs_hooks_now_and_later():
+    c = progress.Cancel()
+    seen = []
+    key = c.add(lambda: seen.append("a"))
+    c.add(lambda: seen.append("b"))
+    c.remove(key)
+    c.cancel()
+    assert c.cancelled and seen == ["b"]
+    c.add(lambda: seen.append("late"))          # added after the stop: runs at once
+    assert seen == ["b", "late"]
+
+
+def test_stopping_a_clone_leaves_the_placeholder_empty(make_remote, tmp_path):
+    # Stopped as the clone starts: git is spawned and its process group ended.
+    # (A local clone is too quick to hit mid-transfer reliably; git's own
+    # cleanup of a half clone was checked by hand with a 240 MB repo.)
+    rem = make_remote()
+    root = tmp_path / "root"
+    (root / "r").mkdir(parents=True)
+    cancel = progress.Cancel()
+
+    def report(p):
+        if p.step == progress.CLONE:
+            cancel.cancel()
+    r = engine.get(root, Entry("r", rem.url), report=report, cancel=cancel)
+    assert (r.outcome, r.message) == ("skipped", engine.STOPPED)
+    assert (root / "r").is_dir() and not any((root / "r").iterdir())
+
+
+def test_stopped_runs_skip_what_has_not_started(make_remote, tmp_path):
+    rem = make_remote()
+    root = tmp_path / "root"
+    e = clone_to(rem, root, "r")
+    rem.push_change("f.txt", "1")
+    cancel = progress.Cancel()
+    cancel.cancel()
+    r = engine.sync_repo(root, e, Mode.SYNC, "m", cancel=cancel)
+    assert (r.outcome, r.message, r.actions) == ("skipped", engine.STOPPED, [])
+    assert gitops.status(root / "r").behind == 0       # not even fetched
+    r = engine.get(root, Entry("other", rem.url), cancel=cancel)
+    assert r.outcome == "skipped" and not (root / "other").exists()

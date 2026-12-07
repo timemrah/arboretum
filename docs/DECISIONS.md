@@ -358,3 +358,124 @@ autostart entry (`~/.config/autostart/io.github.timemrah.Arboretum.desktop`)
 that runs `arboretum --background`: the window is built (timer, icon) but not
 shown; the next launch shows it. Off removes only the entry the app wrote
 (marked `X-Arboretum-Autostart=true`); a hand-made one is left alone.
+
+## D52 — Main window layout after the first week of use (maintainer, 2026-12-08, M3)
+The maintainer asked for four changes:
+- The folder bar (level and trigger drop-downs, Get All, Sync Now) stays at
+  the top while the list scrolls; it used to scroll away with the list.
+- Downloaded repos are listed first, in a list of their own ("İndirilenler"),
+  above the rest ("İndirilmeyenler ve klasörler"). Headings appear only when
+  both groups exist. Claude counted loose repos (git repos on disk the tree
+  does not hold) as downloaded: they are on this computer.
+- The Terminal, Repos and main menu buttons in the header are icons only; the
+  repos icon looked like the main menu's and is now an app grid.
+- The right-hand panel's width is dragged by hand. Claude chose a Gtk.Paned
+  (Adw.OverlaySplitView has no handle; the overlay mode for very narrow
+  windows is given up), one remembered width shared by both panels (the
+  maintainer saw the divider jump when switching with one width each), in
+  `~/.local/state/arboretum/ui.json` (apart from state.json, which worker
+  threads write). The folder bar wraps onto a second line so the file list
+  can get narrow enough for a wide terminal. Only the panel's header shows
+  the window buttons while it is open.
+- Same day: the main menu button moved to the far left of the header, and
+  New Folder from the header to the start of the folder bar. The bar now
+  stays on every folder (New Folder works inside repos too); its sync
+  controls show only where the tree reaches. At start nothing is selected:
+  GTK's first focus used to land on the first row and select it.
+- The address row, folder bar and list fill the window's width at any size;
+  they used to stop at 980 px and sit in the middle of a wide window.
+
+## D53 — A terminal for any folder, with a colored mark (maintainer, 2026-12-08, M3)
+Changes D49's "downloaded repos only". The terminal panel opens a shell in
+whatever folder is selected: a downloaded repo, a repo not downloaded yet
+(its empty folder), a plain folder, a folder inside a repo. With nothing
+selected it uses the repo the user is inside, else the folder on screen
+(the root too). Files and folders missing on disk leave the panel as it is.
+Every folder keeps its own shell. At the left of the panel's header a mark
+tells what the shell sits in: a repo icon in green for a git work tree, the
+repo icon in yellow for a repo of the tree not downloaded yet (maintainer's
+addition), a folder icon in red for a plain folder. The repo icon is drawn
+by Claude (a branch, `arboretum/gui/icons/hicolor/...`), since Adwaita has no
+git icon; it sits in a theme layout so GTK recolors it.
+
+## D54 — Automatic sync is a setting; Sync Now is a choice made each time (maintainer, 2026-12-08, M3)
+The maintainer found the model wrong at its base. A folder had a level
+(Serbest / Senkron / Senkron(commit)) and a trigger (automatic / manual), and
+"Sync Now" took its behaviour from the level, so it could commit by itself.
+For the maintainer a folder has only an automatic sync setting, and Sync Now
+has nothing to do with it; choosing "auto sync" already says "automatic", so
+the trigger was a second switch for the same thing. Supersedes the trigger of
+D34, the level-shaped one-shot of D24, the auto-Getir on placing of D23 and
+the trigger part of D44.
+- Automatic sync per folder/repo, inherited: Otomatik: kapalı (L0) /
+  Otomatik: senkron (L2: pull, push own commits) / Otomatik: commit ve
+  senkron (L3: commit changes, new files included, then sync). Runs at start
+  and every 15 minutes while the app runs. Stored configs are migrated: each
+  key keeps exactly what ran there (L0 under "manual").
+- Sync Now is a split button (maintainer's choice): the main click syncs
+  (pull and push), the arrow offers Sadece çek and Commit et ve senkronla…,
+  which asks one commit message (prefilled "Changes from <machine>"). Row
+  menus get the same three under a Sync Now submenu.
+- Nothing downloads except Getir / Hepsini indir: not the timer, not Sync
+  Now, not placing a repo (maintainer: "never"). It happened the same night:
+  turning the root to automatic in the old model started cloning all 67
+  placeholders, and the app froze during it.
+- Uncommitted edits no longer stop a run (maintainer chose the recommended
+  "pull/push when safe"): a fast-forward is tried and git refuses by itself
+  when it would touch an edited file (reported, nothing changed); local
+  commits are pushed while files are being edited. Diverged history with
+  tracked edits is still reported: a rebase needs a clean tree and stashing
+  is never done.
+- Auto-commit and Commit and Sync take new files too (`git add -A`, .gitignore
+  respected); the maintainer chose this over skipping secret-looking files.
+- CLI: `level PATH L0|L2|L3` (no --trigger); `sync [--mode pull|sync|commit]
+  [-m MESSAGE]`.
+
+## D55 — A stall leaves a trace; the maintainer's app runs a tested copy (Claude, 2026-12-08, M3)
+The same night the app froze during a 67-repo download and GNOME offered to
+force quit it; nothing showed what it was doing, and the freeze could not be
+reproduced with local remotes (20 parallel clones kept the UI under 0.2 s).
+- `gui/watchdog`: the UI thread re-arms faulthandler every second; a main
+  loop stuck for 6 s writes every thread's stack to
+  `~/.local/state/arboretum/hang.log`. Read it first when the maintainer
+  reports a freeze.
+- Minutes later the maintainer reopened the app while Claude was halfway
+  through a change, and it failed to start (the launcher ran the checkout).
+  `tools/install-local.sh` now copies the package to
+  `~/.local/share/arboretum/app` and the launcher runs that copy; Claude
+  re-runs it after each tested change.
+
+## D56 — A running download or sync can be stopped (maintainer, 2026-12-08, M3)
+The maintainer wanted to stop a mass download and could not. The task bar
+has a Stop button for Get, Sync Now and the background sync. Claude chose
+where a stop takes effect, so that no repo is left half done:
+- Repos not started yet are skipped; their placeholders stay empty.
+- A running network git (clone, fetch, push) is ended: its process group gets
+  SIGTERM. git removes a half clone by itself and leaves the empty folder
+  (checked by hand with a 240 MB repo, three timings); a push is all or
+  nothing on the remote.
+- Local steps (status, fast-forward, rebase, commit) are never interrupted:
+  the run stops before the next step, so nothing is ever half-rebased.
+- A stopped repo is reported as skipped ("stopped") and its last sync record
+  is kept. Quitting the app stops the running task the same way, since
+  network git runs in its own process group and would outlive the app.
+The token is `progress.Cancel` (plain threading, no GTK).
+
+## D57 — The repos panel opens at once and loads little (maintainer, 2026-12-08, M3)
+The maintainer found the GitHub repos panel very slow. Measured on their
+line that night (about 6-10 KB/s to GitHub and Debian alike): REST
+`/user/repos` sends full repo objects, 430 KB for 100 repos, which took over
+a minute or broke off (`IncompleteRead`, which also escaped as a non-network
+error). Claude chose:
+- The list comes from GraphQL `viewer.repositories` with only the fields
+  the app uses: 19.7 KB for the maintainer's 76 repos, 5.7 s on that line.
+  REST stays as the fallback when GraphQL is refused (not on network
+  errors, which would only double the wait). A cut-off HTTP answer is a
+  network error.
+- The last list is kept in `~/.local/state/arboretum/repos.json` (names,
+  URLs, flags; never a token) and shown at once when the panel opens, with
+  "Updating…" in its header until GitHub answers; ticks survive the swap. If
+  the update fails the old list stays, marked "Could not update". Logging
+  out deletes the file. The cache is also the "repos already seen" list M6
+  needs.
+

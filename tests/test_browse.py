@@ -43,6 +43,9 @@ def test_folder_listing_merges_disk_and_tree(tmp_path, make_remote):
     assert items["notes.txt"].kind == Kind.FILE and items["link"].kind == Kind.LINK
     names = [i.name for i in browse.list_folder(ws, "WEB")]
     assert names.index("site") < names.index("link") and names[-2:] == ["link", "notes.txt"]
+    assert names[:2] == ["lib", "loose"]                    # repos on this computer first (D52)
+    assert [browse.downloaded(items[n]) for n in ("lib", "loose", "site", "project")] == [
+        True, True, False, False]
 
 
 def test_missing_tree_items_are_listed(tmp_path, make_remote):
@@ -79,16 +82,30 @@ def test_place_target_is_the_selected_folder_else_the_open_one(tmp_path, make_re
         assert browse.place_target("WEB", web[name]) == "WEB"
 
 
-def test_terminal_follows_the_selected_repo_else_the_one_on_screen(tmp_path, make_remote):
+def test_terminal_follows_the_selected_folder_else_the_one_on_screen(tmp_path, make_remote):
     ws, root = make_ws(tmp_path, make_remote)
     (root / "WEB/lib/src").mkdir()
     web = {i.name: i for i in browse.list_folder(ws, "WEB")}
-    inner = {i.name: i for i in browse.list_folder(ws, "WEB/lib/src")}
+    inner = {i.name: i for i in browse.list_folder(ws, "WEB/lib")}
     target = lambda cwd, sel: browse.terminal_target(cwd, sel, ws.tree.entry_containing)  # noqa: E731
-    assert target("WEB", web["lib"]) == "WEB/lib"            # downloaded repo
-    assert target("WEB", web["loose"]) == "WEB/loose"        # git repo the tree does not hold
-    for name in ("site", "project", "notes.txt", "link"):    # not downloaded, or not a repo
+    # D53: any folder selected, downloaded or not, repo or not.
+    for name in ("lib", "site", "loose", "project"):
+        assert target("WEB", web[name]) == "WEB/" + name
+    assert target("WEB/lib", inner["src"]) == "WEB/lib/src"
+    for name in ("notes.txt", "link"):                       # not folders: panel stays
         assert target("WEB", web[name]) is None
-    assert target("WEB", None) is None and target("", None) is None
-    assert target("WEB/lib", None) == "WEB/lib"              # inside the repo
-    assert target("WEB/lib/src", inner.get("x")) == "WEB/lib"
+    assert target("WEB", None) == "WEB" and target("", None) == ""
+    assert target("WEB/lib/src", None) == "WEB/lib"          # inside a repo: the repo
+    os.rmdir(root / "WEB/site")
+    missing = {i.name: i for i in browse.list_folder(ws, "WEB")}["site"]
+    assert target("WEB", missing) is None
+
+
+def test_git_folder_tells_repos_from_plain_folders(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    (root / "WEB/lib/src").mkdir()
+    assert browse.git_folder(root, "WEB/lib") and browse.git_folder(root, "WEB/lib/src")
+    assert browse.git_folder(root, "WEB/loose")
+    for rel in ("WEB/site", "WEB/project", "WEB", ""):       # not downloaded, plain, root
+        assert not browse.git_folder(root, rel)
+    assert not browse.git_folder(root, "WEB/link")           # symlink: refused

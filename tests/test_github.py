@@ -29,8 +29,8 @@ def repo(full, **kw):
 class FakeHub:
     """Answers like api.github.com for one valid token."""
 
-    def __init__(self, token="tok-good", repos=(), scopes="repo, read:org"):
-        self.token, self.repos, self.scopes = token, list(repos), scopes
+    def __init__(self, token="tok-good", repos=(), scopes="repo, read:org", graphql=False):
+        self.token, self.repos, self.scopes, self.graphql = token, list(repos), scopes, graphql
         self.urls = []
         self.created = []           # bodies of POST /user/repos
         self.new_url = None         # name -> clone URL handed out for a created repo
@@ -39,6 +39,19 @@ class FakeHub:
         self.urls.append(url)
         if headers.get("Authorization") != f"Bearer {self.token}":
             return resp(401, {"message": "Bad credentials"})
+        if method == "POST" and url == f"{github.API}/graphql":
+            if not self.graphql:
+                return resp(404, {"message": "Not Found"})
+            after = json.loads(body)["variables"]["after"]
+            start = int(after or 0)
+            page = self.repos[start:start + 2]
+            nodes = [{"nameWithOwner": r["full_name"], "url": r["clone_url"][:-4],
+                      "isPrivate": r["private"], "isFork": r["fork"], "isArchived": r["archived"],
+                      "description": None, "pushedAt": None,
+                      "defaultBranchRef": {"name": r["default_branch"]}} for r in page]
+            more = start + 2 < len(self.repos)
+            return resp(200, {"data": {"viewer": {"repositories": {
+                "nodes": nodes, "pageInfo": {"hasNextPage": more, "endCursor": str(start + 2)}}}}})
         if method == "POST" and url == f"{github.API}/user/repos":
             req = json.loads(body)
             if any(r["full_name"] == f"someone/{req['name']}" for r in self.repos):
@@ -182,9 +195,27 @@ def test_device_flow_failures(answer, clock_end, msg):
 # ---- REST -----------------------------------------------------------------
 
 def test_repos_follow_pages(hub):
-    names = [r.full_name for r in github.Client("tok-good").repos()]
-    assert names == ["someone/site", "someone/fork", "someone/old", "org/tool"]
-    assert len(hub.urls) == 2
+    # This hub has no GraphQL: the REST list is the fallback (D57).
+    rest = github.Client("tok-good").repos()
+    names = [r.full_name for r in rest]
+    assert names == ["org/tool", "someone/fork", "someone/old", "someone/site"]
+    assert hub.urls[0] == f"{github.API}/graphql" and len(hub.urls) == 3
+    hub.graphql, hub.urls = True, []
+    small = github.Client("tok-good").repos()
+    assert small == rest                                      # same repos, same fields
+    assert len(hub.urls) == 2 and all(u == f"{github.API}/graphql" for u in hub.urls)
+
+
+def test_repo_list_is_cached_and_forgotten_on_logout(tmp_path, keyring, hub):
+    ws = ws_with(tmp_path, keyring, "tok-good")
+    assert ws.cached_repos() is None
+    fresh = ws.repos()
+    hub.repos.append(repo("someone/new"))
+    cached = ws.cached_repos()                                # no network: the last list
+    assert [r.repo.full_name for r in cached] == [r.repo.full_name for r in fresh]
+    assert "someone/new" not in {r.repo.full_name for r in cached}
+    ws.logout()
+    assert ws.cached_repos() is None
 
 
 def test_rejected_token_and_foreign_next_link(monkeypatch):
@@ -242,7 +273,7 @@ def test_get_and_sync_hand_the_token_to_git(tmp_path, keyring, monkeypatch):
     ws.tree.place("b", str(tmp_path / "local.git"))
     seen = {}
 
-    def fake_get(root, e, env=None, report=None):
+    def fake_get(root, e, env=None, report=None, cancel=None):
         seen[e.path] = env
         return engine.Result(e.path, engine.OK)
     monkeypatch.setattr(engine, "get", fake_get)
@@ -250,7 +281,8 @@ def test_get_and_sync_hand_the_token_to_git(tmp_path, keyring, monkeypatch):
     assert seen["a"][auth.TOKEN_ENV] == "tok-good" and seen["b"] == {}
     seen.clear()
     monkeypatch.setattr(engine, "sync_repo",
-                        lambda root, e, lv, m, env=None, report=None: fake_get(root, e, env))
+                        lambda root, e, mode, m, env=None, report=None, message=None, cancel=None:
+                        fake_get(root, e, env))
     monkeypatch.setattr(disk, "probe", lambda root, e: disk.DiskState.FETCHED)
     ws.sync([])
     assert seen["a"][auth.TOKEN_ENV] == "tok-good"
@@ -260,7 +292,7 @@ def test_not_found_is_explained(tmp_path, keyring, hub, monkeypatch):
     ws = ws_with(tmp_path, keyring, "tok-good")
     ws.tree.place("gone", "https://github.com/someone/gone.git")
     ws.tree.place("site", "https://github.com/someone/site.git")
-    monkeypatch.setattr(engine, "get", lambda root, e, env=None, report=None: engine.Result(
+    monkeypatch.setattr(engine, "get", lambda root, e, env=None, report=None, cancel=None: engine.Result(
         e.path, engine.ERROR, "clone failed: fatal: repository 'x' not found"))
     by_path = {r.path: r for r in ws.get([])}
     assert "deleted, or this login cannot see it" in by_path["gone"].message

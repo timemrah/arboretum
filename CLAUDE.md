@@ -86,7 +86,8 @@ Names: app "Arboretum", binary `arboretum`, Debian package `arboretum`, app id
 python3 tools/i18n.py extract     # after changing GUI strings; then translate po/tr.po
 python3 tools/i18n.py check       # must pass before committing GUI strings
 python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkish from the repo
-tools/install-local.sh            # per-user launcher for the checkout (pre-.deb); --remove undoes
+tools/install-local.sh            # per-user launcher running a copy of the checkout (pre-.deb); --remove undoes
+                                  # re-run after each tested change: the maintainer's app runs that copy
 ```
 
 Looking at the GUI without touching the user's screen: start
@@ -113,7 +114,7 @@ off-limits folders from local.md passed as `--exclude`.
 | `gitops` | git CLI wrapper, status parser, credential scrubbing, `--progress` reading |
 | `progress` | progress events of long work and git progress-line parsing (D47) |
 | `auth` | token per host from keyring or gh; `git_env` hands it to git via env only (D40) |
-| `github` | OAuth App client id, device flow, REST (`/user`, `/user/repos`, `/repos/x`, create repo) |
+| `github` | OAuth App client id, device flow, repo list via GraphQL (REST fallback), REST (`/user`, `/repos/x`, create repo) |
 | `disk` | entry state on disk, create tree, apply changes; only ever rmdirs empty dirs |
 | `scanner` | read an existing tree, adopt into the tree |
 | `browse` | one folder's items for the file manager (disk merged with tree) |

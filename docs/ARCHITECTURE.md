@@ -197,45 +197,55 @@ with an empty folder (placeholder); nothing is cloned unless the folder's sync
 level says so or the user chooses Getir. Repos already placed are marked in
 the panel.
 
-## Sync levels (D24)
+## Automatic sync and Sync Now (D24, D54)
 
-Every folder and repo has a level; unset means inherited from the parent. The
-root's level is the machine's global mode: Serbest = L0, full sync = L2 or L3.
+Two separate things (D54):
 
-| Level | UI (tr) | Effect, applied periodically and on demand |
+**Automatic sync**, a setting per folder or repo, inherited downward (unset =
+inherited; the root's value is the machine's default). It says only what the
+timer does (at app start and every `sync_interval_minutes`, also with the
+window closed, D33, D50). Per machine (D26), stored as levels:
+
+| Level | UI (tr) | What the timer does (downloaded repos only) |
 |---|---|---|
-| L0 | Serbest | nothing by itself; Getir and Şimdi senkronla by hand |
-| L2 | Senkron | clone if missing; fetch; fast-forward when clean; push local commits; rebase local commits onto remote when diverged |
-| L3 | Senkron(commit) | L2 + commit uncommitted changes first |
+| L0 | Otomatik: kapalı | nothing |
+| L2 | Otomatik: senkron | `Mode.SYNC` |
+| L3 | Otomatik: commit ve senkron | `Mode.COMMIT` with `Arboretum auto-commit (<machine>)` |
 
-L1 ("İndir ve güncel tut", pull only) was retired (D44). The numbers stay so
-stored L2/L3 keep their meaning; a stored L1 is read as L0 and cannot be set.
-For L0 the trigger means nothing: the GUI disables it.
+There is no trigger any more: picking L2/L3 is what makes it automatic.
+Configs from before D54 are migrated on load (`levels.migrate`): each key
+gets the level that actually ran there, L0 under a "manual" trigger. L1 was
+retired (D44); a stored L1 reads as L0.
 
-One-shot actions on any folder or repo, independent of level:
-- **Getir / Hepsini indir**: clone every missing repo below.
-- **Şimdi senkronla**: pull and push once the repos below that are downloaded;
-  not-downloaded ones are left alone (D48). Auto-commit only where L3.
+**Sync Now**, a split button in the folder bar and a submenu in row menus,
+runs once on the downloaded repos below the folder in the mode the user
+picks, whatever the automatic setting:
 
-Trigger (D34): every folder/repo is also automatic (applied on the timer,
-every 15 min and at app start, D33) or manual (applied only on "Şimdi
-senkronla"). Inherited like levels; root default automatic. Levels and
-triggers are per machine (D26).
+| Mode | UI (tr) | Effect |
+|---|---|---|
+| `PULL` | Sadece çek | fetch, fast-forward, rebase local commits when diverged; never push or commit |
+| `SYNC` | Senkronla (çek ve gönder) | `PULL` + push local commits (the main click) |
+| `COMMIT` | Commit et ve senkronla… | asks one message, `git add -A` + commit, then `SYNC` |
 
-Lowering a level never removes a clone; it only stops syncing.
+Nothing syncs, places or times its way into a download: Getir / Hepsini
+indir is the only way to clone (D48, D54). Lowering a level never removes a
+clone.
 
-### Rules per repo (D25)
+### Rules per repo (D25, D54; `syncrules.next_action`)
 
 1. `git fetch --prune`.
-2. L3 and dirty: `git add -A` (respects .gitignore) and commit with message
-   `Arboretum auto-commit (<machine name>)`.
-3. Dirty after step 2 (L2 with local edits): report, change nothing else.
-4. Behind, not ahead: `git merge --ff-only @{u}`.
-5. L2/L3, ahead, not behind: `git push`.
-6. L2/L3, diverged: `git rebase @{u}`; on conflict `git rebase --abort` and
-   report; on success push.
-7. Detached HEAD, no upstream, rebase/merge already in progress: report.
-8. Never force push, never leave the repo mid-rebase or mid-merge.
+2. `COMMIT` and local edits (changed or untracked): `git add -A` (respects
+   .gitignore) and commit, once per run.
+3. In-progress rebase/merge, conflicts, detached HEAD, no upstream: report.
+4. Behind, not ahead: `git merge --ff-only @{u}`, also with uncommitted
+   edits; git refuses when the pull would touch an edited file, then the run
+   reports and nothing has changed.
+5. Ahead, not behind: push (`PULL`: done, commits stay local). Uncommitted
+   edits do not matter: a push leaves the working tree alone.
+6. Diverged: with uncommitted tracked edits, report (a rebase needs a clean
+   tree and nothing is ever stashed); else `git rebase @{u}`, on conflict
+   `git rebase --abort` and report; then push unless `PULL`.
+7. Never force push, never leave the repo mid-rebase or mid-merge.
 
 ## Applying a newer tree (re-import or store change)
 
@@ -277,9 +287,10 @@ normalized remote is a move.
 |---|---|
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
-| `gui/window` | main window: welcome page, list over the current folder with a folder bar (sync level and trigger drop-downs that save at once, asking first before a level that pushes; Get All, Sync Now), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
-| `gui/repos` | GitHub repos panel (`Workspace.repos`), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; auto Getir when the folder's level is above L0 (D23) |
-| `gui/terminal` | terminal panel (D49): one VTE shell per repo keyed by tree path, started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected downloaded or loose repo, else the entry containing the open folder, else unchanged); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
+| `gui/window` | main window: welcome page, list over the current folder with a folder bar (New Folder; the automatic sync drop-down that saves at once, asking first before a level that pushes; Get All; Sync Now as a split button: main click Mode.SYNC, arrow for PULL / COMMIT, D54), a Get button on repos not downloaded and Remove From Computer (D35 local free, to the trash) on downloaded ones, row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
+| `gui/repos` | GitHub repos panel (`Workspace.cached_repos` at once, then `Workspace.repos` in the background, D57), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; placing never downloads (D54) |
+| `gui/terminal` | terminal panel (D49, D53): one VTE shell per folder keyed by tree path ("" is the root), started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header mark from `browse.git_folder` and the tree: green repo, yellow repo not downloaded, red plain folder (CSS `folder-mark`); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
+| `gui/watchdog` | stall log (D55): faulthandler re-armed every second from the main loop; a 6 s stall writes all stacks to `state_dir/hang.log` |
 | `gui/tray` | top bar icon (D50): StatusNotifierItem at `/StatusNotifierItem` and com.canonical.dbusmenu at `/MenuBar`, served with Gio only; registers with `org.kde.StatusNotifierWatcher` whenever it appears; no GTK import; tested on `Gio.TestDBus` with a fake watcher |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
 | `gui/labels` | every user-facing word for core values, translated in one place |
@@ -287,15 +298,23 @@ normalized remote is a move.
 
 - Workspace calls that touch disk or network run in a worker thread, one at a
   time (`run_task`); the UI thread only lists folders and draws.
-- The right-hand side is one `Gtk.Stack` in the `Adw.OverlaySplitView`
-  sidebar: repos panel or terminal panel, switched by two header toggles that
-  turn each other off (D49); the terminal page widens the sidebar.
+  Get and sync pass a `progress.Cancel`; the task bar then shows Stop (D56).
+- The right-hand side is one `Gtk.Stack` at the end of a `Gtk.Paned`: repos
+  panel or terminal panel, switched by two icon toggles in the header that
+  turn each other off (D49). The divider is dragged by hand; one width for
+  both panels is kept in `state_dir/ui.json` (`config.load_ui`/`save_ui`, D52).
+- The file list is two `Gtk.ListBox`es: repos on this computer
+  (`browse.downloaded`) above everything else, one selection across both
+  (`selected_row`, `select_item`, `unselect_rows`). The folder bar and the
+  address row are top bars of the `Adw.ToolbarView`, so they never scroll;
+  the bar is an `Adw.WrapBox` (D52).
 - Double-click enters a folder or opens a file with the default app; single
   click selects. Rows of downloaded repos get their git status after the
   listing, off the UI thread.
-- While the app is open, entries with an automatic trigger and level > L0 are
-  synced at start and every `sync_interval_minutes` (D33); the systemd timer
-  for a closed app is M5.
+- While the app runs (window open or closed, D50), downloaded entries whose
+  automatic sync is on are synced at start and every `sync_interval_minutes`
+  (D33, D54); with the window closed, new problems become one notification
+  each (not every interval); the systemd timer for a closed app is M5.
 - Closing the window hides it once a root exists; the app stays (held by the
   tray) until Quit (D50). `arboretum --background` builds the window without
   showing it (autostart, D51); the next activation presents it.
@@ -318,6 +337,8 @@ normalized remote is a move.
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
   `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
 - Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50).
+- The package ships `arboretum/gui/icons/` (app-private icons in a hicolor layout, added to the
+  icon theme search path at startup) with the code.
 - Installs: code under `/usr/lib/arboretum/`, launcher `/usr/bin/arboretum`,
   desktop file, icon, AppStream metainfo, MIME definition for `.arboretum`,
   locale files.

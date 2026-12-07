@@ -6,27 +6,42 @@ from arboretum import progress
 from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
-from arboretum.levels import AUTO, MANUAL, Level
-from arboretum.syncrules import RepoStatus
+from arboretum.levels import Level
+from arboretum.syncrules import Mode, RepoStatus
 
 
 def level_name(level: Level) -> str:
-    return {Level.FREE: _("Free"), Level.SYNC: _("Sync"), Level.AUTOCOMMIT: _("Sync (commit)")}[level]
+    """The automatic sync setting (D54): only what runs by itself."""
+    return {Level.FREE: _("Auto: Off"), Level.SYNC: _("Auto: Sync"),
+            Level.AUTOCOMMIT: _("Auto: Commit and Sync")}[level]
 
 
 def level_help(level: Level) -> str:
     return {
-        Level.FREE: _("Arboretum does nothing here by itself. Get downloads the repo and Sync Now "
-                      "syncs it once; nothing else happens."),
-        Level.SYNC: _("Downloads the repo if it is missing, pulls new commits and pushes yours. "
-                      "Diverged work is rebased; on a conflict nothing changes and you are told. "
-                      "Uncommitted changes are left alone."),
-        Level.AUTOCOMMIT: _("Like Sync, and first commits uncommitted changes by itself."),
+        Level.FREE: _("Nothing runs by itself here. Sync Now and Get work whenever you click them."),
+        Level.SYNC: _("Pulls new commits and pushes the ones you made, by itself. Changes you have "
+                      "not committed stay as they are. Repos that are not downloaded are left alone."),
+        Level.AUTOCOMMIT: _("Like Auto: Sync, and first commits your changes, new files included, "
+                            "by itself."),
     }[level]
 
 
-def trigger_name(trigger: str) -> str:
-    return {AUTO: _("Automatic"), MANUAL: _("Manual")}.get(trigger, trigger)
+def mode_name(mode: Mode) -> str:
+    """What one Sync Now run does; picked each time (D54)."""
+    return {Mode.PULL: _("Pull Only"), Mode.SYNC: _("Sync (Pull and Push)"),
+            Mode.COMMIT: _("Commit and Sync…")}[mode]
+
+
+def mode_help(mode: Mode) -> str:
+    what = {
+        Mode.PULL: _("New commits are pulled. Nothing is pushed or committed."),
+        Mode.SYNC: _("New commits are pulled and your commits are pushed. Changes you have not "
+                     "committed stay as they are."),
+        Mode.COMMIT: _("Your changes, new files included, are committed with this message, then "
+                       "new commits are pulled and yours are pushed."),
+    }[mode]
+    return what + " " + _("Repos that are not downloaded are left alone. Nothing is ever "
+                          "force-pushed; where work conflicts, nothing changes and you are told.")
 
 
 def icon(item: Item) -> str:

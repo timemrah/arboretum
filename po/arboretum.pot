@@ -22,25 +22,25 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-msgid "Inherit: {value}"
+msgid "{value} (inherited)"
 msgstr ""
 
-msgid "Default: {value}"
-msgstr ""
-
-msgid "Runs only when you choose Sync Now."
+msgid "{value} (default)"
 msgstr ""
 
 msgid "Save"
 msgstr ""
 
+msgid "Commit and Sync"
+msgstr ""
+
 msgid "Continue"
 msgstr ""
 
-msgid "Sync level"
+msgid "Runs when Arboretum starts and every {n} minutes while it runs, also with the window closed."
 msgstr ""
 
-msgid "When"
+msgid "Automatic sync"
 msgstr ""
 
 msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
@@ -55,9 +55,6 @@ msgstr ""
 msgid "Enter this code on the GitHub page:"
 msgstr ""
 
-msgid "Runs when Arboretum starts and every {n} minutes while it is open."
-msgstr ""
-
 msgid "Log In to GitHub"
 msgstr ""
 
@@ -67,7 +64,7 @@ msgstr ""
 msgid "Copy Code and Open GitHub"
 msgstr ""
 
-msgid "Sync settings for “{name}”"
+msgid "Automatic sync for “{name}”"
 msgstr ""
 
 msgid "Waiting for your approval on GitHub…"
@@ -76,28 +73,49 @@ msgstr ""
 msgid "Login failed: {reason}"
 msgstr ""
 
+msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgstr ""
+
 msgid "Not in git; stays on this computer"
 msgstr ""
 
 msgid "Link"
 msgstr ""
 
-msgid "Free"
+msgid "Auto: Off"
 msgstr ""
 
-msgid "Sync"
+msgid "Auto: Sync"
 msgstr ""
 
-msgid "Sync (commit)"
+msgid "Auto: Commit and Sync"
 msgstr ""
 
-msgid "Arboretum does nothing here by itself. Get downloads the repo and Sync Now syncs it once; nothing else happens."
+msgid "Nothing runs by itself here. Sync Now and Get work whenever you click them."
 msgstr ""
 
-msgid "Downloads the repo if it is missing, pulls new commits and pushes yours. Diverged work is rebased; on a conflict nothing changes and you are told. Uncommitted changes are left alone."
+msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr ""
 
-msgid "Like Sync, and first commits uncommitted changes by itself."
+msgid "Like Auto: Sync, and first commits your changes, new files included, by itself."
+msgstr ""
+
+msgid "Pull Only"
+msgstr ""
+
+msgid "Sync (Pull and Push)"
+msgstr ""
+
+msgid "Commit and Sync…"
+msgstr ""
+
+msgid "New commits are pulled. Nothing is pushed or committed."
+msgstr ""
+
+msgid "New commits are pulled and your commits are pushed. Changes you have not committed stay as they are."
+msgstr ""
+
+msgid "Your changes, new files included, are committed with this message, then new commits are pulled and yours are pushed."
 msgstr ""
 
 msgid "Folder missing; it is created again on the next refresh"
@@ -122,12 +140,6 @@ msgid "no upstream"
 msgstr ""
 
 msgid "up to date"
-msgstr ""
-
-msgid "Automatic"
-msgstr ""
-
-msgid "Manual"
 msgstr ""
 
 msgid "{n} repo"
@@ -235,6 +247,9 @@ msgstr ""
 msgid "Show Archived"
 msgstr ""
 
+msgid "Updating…"
+msgstr ""
+
 msgid "All"
 msgstr ""
 
@@ -260,6 +275,9 @@ msgid "Could not load repos"
 msgstr ""
 
 msgid "Place into the open folder instead"
+msgstr ""
+
+msgid "Could not update"
 msgstr ""
 
 msgid "Show in the tree"
@@ -323,10 +341,19 @@ msgstr ""
 msgid "Terminal closed"
 msgstr ""
 
-msgid "No repo selected"
+msgid "Git repo"
 msgstr ""
 
-msgid "Click a downloaded repo in the list, or open one, to get a terminal in its folder. Each repo keeps its own terminal."
+msgid "No folder selected"
+msgstr ""
+
+msgid "Click a folder in the list, or open one, to get a terminal in it. Each folder keeps its own terminal."
+msgstr ""
+
+msgid "Repo not downloaded yet"
+msgstr ""
+
+msgid "Plain folder, not a git repo"
 msgstr ""
 
 msgid "The terminal could not start"
@@ -359,8 +386,21 @@ msgstr ""
 msgid "That did not work"
 msgstr ""
 
-msgid "New commits are pulled and your commits are pushed. Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgid "Stop"
 msgstr ""
+
+msgid "Stopping…"
+msgstr ""
+
+msgid "Pull {n} downloaded repo now?"
+msgid_plural "Pull {n} downloaded repos now?"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Sync {n} downloaded repo now?"
+msgid_plural "Sync {n} downloaded repos now?"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "New Folder"
 msgstr ""
@@ -392,10 +432,16 @@ msgstr ""
 msgid "Move Into Place"
 msgstr ""
 
+msgid "Stop after the step running now; half-done downloads are cleaned up"
+msgstr ""
+
 msgid "Choose Projects Folder…"
 msgstr ""
 
 msgid "Open a Tree File…"
+msgstr ""
+
+msgid "Main Menu"
 msgstr ""
 
 msgid "Your GitHub repos"
@@ -405,6 +451,15 @@ msgid "A terminal in the selected repo"
 msgstr ""
 
 msgid "Get All"
+msgstr ""
+
+msgid "More ways to sync"
+msgstr ""
+
+msgid "On This Computer"
+msgstr ""
+
+msgid "Not Downloaded and Folders"
 msgstr ""
 
 msgid "Get"
@@ -440,10 +495,10 @@ msgstr ""
 msgid "Wait until the current task is finished"
 msgstr ""
 
-msgid "Saving sync settings"
+msgid "Saving the automatic sync setting"
 msgstr ""
 
-msgid "Sync Settings…"
+msgid "Automatic Sync…"
 msgstr ""
 
 msgid "Publish to GitHub…"
@@ -530,9 +585,6 @@ msgstr ""
 msgid "Choose the folder that holds your projects, for example Projects in your home folder. Arboretum adds the folders and git repos in it to the tree. Nothing is moved or deleted.\n\nComing from another computer? Open the tree file you brought."
 msgstr ""
 
-msgid "Main Menu"
-msgstr ""
-
 msgid "Parent Folder"
 msgstr ""
 
@@ -557,7 +609,7 @@ msgstr ""
 msgid "Create folders, or open Repos and place your GitHub repos here."
 msgstr ""
 
-msgid "Sync settings saved"
+msgid "Automatic sync saved"
 msgstr ""
 
 msgid "More"
@@ -571,11 +623,6 @@ msgstr ""
 
 msgid "Syncing"
 msgstr ""
-
-msgid "Sync {n} downloaded repo now?"
-msgid_plural "Sync {n} downloaded repos now?"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "The empty folder goes away on every computer. The repository on GitHub is never touched."
 msgstr ""
@@ -638,11 +685,10 @@ msgstr ""
 msgid "Syncing in the background"
 msgstr ""
 
-msgid "Repos"
-msgstr ""
-
-msgid "Not used at “{level}”"
-msgstr ""
+msgid "Stopped: {done} finished, {left} repo left as it was"
+msgid_plural "Stopped: {done} finished, {left} repos left as they were"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Turn on “{level}”?"
 msgstr ""
@@ -659,6 +705,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Download"
+msgstr ""
+
+msgid "Commit and sync “{name}”"
+msgstr ""
+
+msgid "Commit and sync {n} downloaded repo"
+msgid_plural "Commit and sync {n} downloaded repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Changes from {machine}"
+msgstr ""
+
+msgid "Pull"
 msgstr ""
 
 msgid "Remove “{name}”?"

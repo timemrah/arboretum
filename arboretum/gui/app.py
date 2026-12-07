@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import gi
 
@@ -12,6 +13,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from arboretum import __version__  # noqa: E402
+from arboretum.gui import watchdog  # noqa: E402
 from arboretum.gui.i18n import _  # noqa: E402
 
 APP_ID = "io.github.timemrah.Arboretum"
@@ -25,6 +27,10 @@ CSS = """
 .crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
 .crumb-here { font-weight: 700; margin: 0 8px; }
 row.placed { background-color: alpha(@success_color, 0.13); }
+image.folder-mark { -gtk-icon-size: 18px; }
+image.folder-mark.repo { color: @success_color; }
+image.folder-mark.absent { color: @warning_color; }
+image.folder-mark.plain { color: @error_color; }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .taskbar { padding: 8px 16px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }
@@ -48,6 +54,9 @@ class Application(Adw.Application):
         provider.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        # Icons the app ships itself (the repo mark of the terminal panel).
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
+            str(Path(__file__).resolve().parent / "icons"))
         for name, fn, accels in (("quit", lambda *a: self.quit(), ["<primary>q"]),
                                  ("about", self._about, [])):
             action = Gio.SimpleAction.new(name, None)
@@ -56,6 +65,7 @@ class Application(Adw.Application):
             if accels:
                 self.set_accels_for_action(f"app.{name}", accels)
         self._start_tray()
+        watchdog.start()
 
     def _start_tray(self) -> None:
         """The top bar icon (D50). Never in screenshot runs: they must not
@@ -75,6 +85,15 @@ class Application(Adw.Application):
             return
         # The window may be hidden with nothing on screen: keep running.
         self.hold()
+
+    def do_shutdown(self) -> None:
+        # Network git runs in its own process group and would outlive the app;
+        # stopping lets git clean up a half clone before the app goes (D56).
+        for win in self.get_windows():
+            stop = getattr(win, "stop_task", None)
+            if stop:
+                stop()
+        Adw.Application.do_shutdown(self)
 
     def show_window(self) -> None:
         self._window().present()

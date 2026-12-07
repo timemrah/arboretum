@@ -45,6 +45,13 @@ class GitError(RuntimeError):
         return bool(_AUTH_FAILURE.search(self.output))
 
 
+class Cancelled(GitError):
+    """The user stopped the run (D56); the git process was ended."""
+
+    def __init__(self, args: list[str]):
+        super().__init__(args, None, "stopped")
+
+
 def scrub(text: str) -> str:
     """Remove credentials embedded in URLs from text meant for logs or the UI."""
     return _CREDENTIALS_IN_URL.sub(r"\1", text)
@@ -77,11 +84,12 @@ def run(args: list[str], cwd: Path | None = None, timeout: int = LOCAL_TIMEOUT,
     return proc
 
 
-def run_reporting(args: list[str], on_progress: OnProgress, cwd: Path | None = None,
-                  timeout: int = LOCAL_TIMEOUT, env: dict[str, str] | None = None
-                  ) -> subprocess.CompletedProcess:
+def run_reporting(args: list[str], on_progress: OnProgress | None, cwd: Path | None = None,
+                  timeout: int = LOCAL_TIMEOUT, env: dict[str, str] | None = None,
+                  cancel: progress.Cancel | None = None) -> subprocess.CompletedProcess:
     """Like run(check=True) for a command given --progress: progress lines go
-    to *on_progress* as they come and are left out of the error output."""
+    to *on_progress* as they come and are left out of the error output.
+    *cancel* ends the process group (git cleans up a half clone itself)."""
     try:
         # Own process group: a timeout also ends the helpers git started
         # (ssh, remote helpers), which would otherwise keep the pipes open.
@@ -92,6 +100,13 @@ def run_reporting(args: list[str], on_progress: OnProgress, cwd: Path | None = N
     kept: list[str] = []
     out: list[bytes] = []
 
+    def stop() -> None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    hook = cancel.add(stop) if cancel else None
+
     def line(raw: bytes) -> None:
         text = raw.decode(errors="replace").strip()
         if not text:
@@ -99,6 +114,8 @@ def run_reporting(args: list[str], on_progress: OnProgress, cwd: Path | None = N
         parsed = progress.parse_git(text)
         if parsed is None:
             kept.append(text)
+            return
+        if on_progress is None:
             return
         try:
             on_progress(*parsed)
@@ -128,9 +145,13 @@ def run_reporting(args: list[str], on_progress: OnProgress, cwd: Path | None = N
         proc.wait()
         raise GitError(args, None, f"timed out after {timeout}s") from exc
     finally:
+        if hook is not None:
+            cancel.remove(hook)
         for t in readers:
             t.join(5)
     stdout = b"".join(out).decode(errors="replace")
+    if cancel and cancel.cancelled and code != 0:
+        raise Cancelled(args)
     if code != 0:
         raise GitError(args, code, "\n".join(kept) + "\n" + stdout)
     return subprocess.CompletedProcess(["git", *args], code, stdout, "\n".join(kept))
@@ -147,23 +168,25 @@ def origin_url(path: Path) -> str | None:
 
 
 def clone(remote: str, dest: Path, branch: str | None = None,
-          env: dict[str, str] | None = None, on_progress: OnProgress | None = None) -> None:
+          env: dict[str, str] | None = None, on_progress: OnProgress | None = None,
+          cancel: progress.Cancel | None = None) -> None:
     """Clone into *dest*, which must be missing or an empty directory."""
     args = ["clone", "--recurse-submodules"]
     if branch:
         args += ["--branch", branch]
-    if on_progress:
+    if on_progress or cancel:
         args.append("--progress")
-        run_reporting([*args, "--", remote, str(dest)], on_progress, timeout=CLONE_TIMEOUT, env=env)
+        run_reporting([*args, "--", remote, str(dest)], on_progress, timeout=CLONE_TIMEOUT, env=env,
+                      cancel=cancel)
         return
     run([*args, "--", remote, str(dest)], timeout=CLONE_TIMEOUT, env=env)
 
 
 def fetch(path: Path, env: dict[str, str] | None = None,
-          on_progress: OnProgress | None = None) -> None:
-    if on_progress:
+          on_progress: OnProgress | None = None, cancel: progress.Cancel | None = None) -> None:
+    if on_progress or cancel:
         run_reporting(["fetch", "--prune", "--progress"], on_progress, cwd=path,
-                      timeout=NETWORK_TIMEOUT, env=env)
+                      timeout=NETWORK_TIMEOUT, env=env, cancel=cancel)
         return
     run(["fetch", "--prune", "--quiet"], cwd=path, timeout=NETWORK_TIMEOUT, env=env)
 
@@ -224,12 +247,13 @@ def _upstream_target(path: Path, branch: str) -> tuple[str, str]:
 
 
 def push(path: Path, branch: str, env: dict[str, str] | None = None,
-         on_progress: OnProgress | None = None) -> None:
-    """Push the current branch to its upstream. Never forced."""
+         on_progress: OnProgress | None = None, cancel: progress.Cancel | None = None) -> None:
+    """Push the current branch to its upstream. Never forced. Ending it midway
+    is safe: the remote takes the whole update or none of it."""
     remote, merge = _upstream_target(path, branch)
-    if on_progress:
+    if on_progress or cancel:
         run_reporting(["push", "--progress", remote, f"HEAD:{merge}"], on_progress, cwd=path,
-                      timeout=NETWORK_TIMEOUT, env=env)
+                      timeout=NETWORK_TIMEOUT, env=env, cancel=cancel)
         return
     run(["push", "--quiet", remote, f"HEAD:{merge}"], cwd=path, timeout=NETWORK_TIMEOUT, env=env)
 

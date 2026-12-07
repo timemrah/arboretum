@@ -37,7 +37,7 @@ class Item:
     kind: Kind
     state: DiskState | None = None        # repos only
     level: Effective | None = None        # tree items only
-    explicit: bool = False                # level or trigger set on this item itself
+    explicit: bool = False                # automatic sync set on this item itself
     repos: int = 0                        # entries below a folder
     last: dict | None = None              # last get/sync outcome
     orphan: bool = False
@@ -57,6 +57,12 @@ class Item:
 _HOLDS_REPOS = (Kind.FOLDER, Kind.PROJECT, Kind.DIR)
 
 
+def downloaded(item: Item) -> bool:
+    """A repo on this computer: listed first, in a group of its own
+    (maintainer, 2026-12-08, D52)."""
+    return (item.kind == Kind.REPO and item.state == DiskState.FETCHED) or item.kind == Kind.LOOSE_REPO
+
+
 def place_target(cwd: str, selected: Item | None) -> str:
     """Where the repos panel places repos: a folder selected in the list,
     otherwise the folder on screen. Lets the user place without entering the
@@ -67,17 +73,31 @@ def place_target(cwd: str, selected: Item | None) -> str:
 
 
 def terminal_target(cwd: str, selected: Item | None, entry_containing) -> str | None:
-    """The repo whose terminal the side panel shows (D49): a downloaded repo
-    selected in the list, else the tree repo the folder on screen is in.
-    None leaves the panel on the terminal it shows. *entry_containing* is
+    """The folder whose terminal the side panel shows (D49, D53): any folder
+    selected in the list (a repo, downloaded or not, or a plain folder);
+    with nothing selected, the repo the folder on screen belongs to, else
+    that folder itself (the root is ""). A file, or a folder that is not on
+    disk, gives None: the panel stays as it is. *entry_containing* is
     Tree.entry_containing, passed in to keep this free of I/O."""
     if selected is not None:
-        if selected.kind == Kind.REPO and selected.state == DiskState.FETCHED:
-            return selected.path
-        if selected.kind == Kind.LOOSE_REPO:
-            return selected.path
+        return selected.path if selected.enterable else None
     entry = entry_containing(cwd) if cwd else None
-    return entry.path if entry is not None else None
+    return entry.path if entry is not None else cwd
+
+
+def git_folder(root: Path, rel: str) -> bool:
+    """*rel* is a git work tree or lies inside one, below *root*. Shown on
+    the terminal panel: green repo or red plain folder (D53)."""
+    try:
+        p = disk.safe_path(root, rel)
+    except disk.UnsafePath:
+        return False
+    for d in (p, *p.parents):
+        if (d / ".git").exists():
+            return True
+        if d == root:
+            return False
+    return False
 
 
 def _has_files(path: str) -> bool:
@@ -139,7 +159,7 @@ def list_folder(ws: Workspace, rel: str) -> list[Item]:
                 out[p] = Item(paths.name(p), p, Kind.REPO if p in entries else Kind.FOLDER)
     for item in out.values():
         _fill(ws, item, folders)
-    return sorted(out.values(), key=lambda i: (not i.enterable, i.name.casefold()))
+    return sorted(out.values(), key=lambda i: (not downloaded(i), not i.enterable, i.name.casefold()))
 
 
 def _fill(ws: Workspace, item: Item, folders: set[str]) -> None:
