@@ -126,6 +126,19 @@ after the first release.
   row menu (D62).
   Zamanlama… in the main menu: remote check and automatic sync each with
   its own interval, 15 minutes by default (D63).
+  Whole-tree overview in the header, from any folder (D65): mark + counts,
+  a popover listing waiting repos and syncing all downloaded repos in the
+  mode picked; tray menu got the three modes. Terminal starts only on Open
+  Terminal (D66). Checked with broadway screenshots (tr) of a scratch tree
+  with a repo behind, one ahead, one dirty, then all synced, and a scripted
+  terminal run (offer, open, switch keeps the shell, other folders only
+  offer). Terminal header shows the row's badges beside its mark (D67), checked in
+  broadway for a dirty repo, a folder and a repo not downloaded.
+  Files dropped on the terminal type their quoted paths (D68); checked by
+  a scripted drop into a real bash in broadway. The maintainer tried all
+  four on the work computer: working.
+  Banner inside a repo in the row badge's colour (yellow changes, blue
+  commits waiting), its action button green (D69); broadway screenshots.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -150,7 +163,10 @@ after the first release.
 1. The maintainer tries the app (local launcher) and the device-flow login;
    fix what they find. Tried and liked (2026-12-08): terminal panel, tray
    icon, repos panel speed. Still to try: Commit and Sync…, Stop on a long
-   download, automatic sync on a folder in the new model (D54). Pending
+   download, automatic sync on a folder in the new model (D54). Tried and
+   working (2026-12-08): header overview and its "all repos" sync (D65),
+   Open Terminal (D66), badges in the terminal (D67), dropping a file or
+   image on the terminal (D68). Pending
    answer: D41 (a) or (b).
 2. Next session (work computer): D64, watch downloaded repos so local
    changes show at once; warning when the inotify limit runs out.

@@ -707,6 +707,12 @@ class Workspace:
             report)
         self._explain_not_found(results)
         self._record(results)
+        # Every downloaded repo fetched on the way: as good as a remote check
+        # (D65), so the header does not call the remotes unchecked.
+        if entries and not (cancel and cancel.cancelled) and \
+                {e.path for e in entries} >= {e.path for e in self.entries("") if self.downloaded(e)}:
+            self.state.last_check = _now()
+            self.state.save()
         return results
 
     def check(self, skip_auto: bool = False, report: progress.Reporter | None = None,

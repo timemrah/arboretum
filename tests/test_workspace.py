@@ -338,6 +338,14 @@ def test_check_fetches_downloaded_repos_and_statuses_tell_what_waits(tmp_path, m
     assert {r.path for r in ws.check()} == {"WEB/a", "WEB/b"}
     assert ws.repo_statuses("WEB")["WEB/b"].behind == 1
 
+    # D65: a sync that reached every downloaded repo counts as a check; one
+    # that reached only some does not.
+    ws.state.last_check = None
+    ws.sync(["WEB/a"])
+    assert ws.state.last_check is None
+    ws.sync([""], mode=Mode.PULL)
+    assert ws.state.last_check
+
 
 def test_intervals_are_set_checked_and_kept(tmp_path, monkeypatch, fake_trash):
     # D63: two schedules, 15 minutes each by default.

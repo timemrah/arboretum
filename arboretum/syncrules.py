@@ -128,6 +128,38 @@ def tally(statuses: dict[str, RepoStatus], base: str) -> dict[str, list[str]]:
     return out
 
 
+def problem(st: RepoStatus) -> bool:
+    """A repo a plain sync cannot settle: the user has to look at it."""
+    return bool(st.in_progress or st.conflicted or (st.upstream is None and st.branch))
+
+
+@dataclass(frozen=True)
+class Overview:
+    """Every downloaded repo of the tree at a glance, wherever the user is
+    (D65): how many there are and which have something waiting."""
+    total: int
+    incoming: list[str]
+    outgoing: list[str]
+    changed: list[str]
+    problems: list[str]
+
+    @property
+    def waiting(self) -> list[str]:
+        return sorted(set(self.incoming) | set(self.outgoing) | set(self.changed) | set(self.problems))
+
+    @property
+    def in_sync(self) -> bool:
+        return not self.waiting
+
+
+def overview(statuses: dict[str, RepoStatus], failed: set[str] | frozenset[str] = frozenset()) -> Overview:
+    """*failed*: repos whose last get/sync needs attention; counted as
+    problems only while they are downloaded (in *statuses*)."""
+    waiting = tally(statuses, "")
+    problems = sorted(p for p, st in statuses.items() if problem(st) or p in failed)
+    return Overview(len(statuses), waiting["incoming"], waiting["outgoing"], waiting["changed"], problems)
+
+
 def due(now: float, last_check: float | None, last_sync: float | None,
         check_minutes: int, sync_minutes: int) -> tuple[bool, bool]:
     """Whether the remote check and the automatic sync are due (D63): each

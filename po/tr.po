@@ -651,8 +651,8 @@ msgstr "İndirilmeyenler ve klasörler"
 msgid "No folder selected"
 msgstr "Klasör seçilmedi"
 
-msgid "Click a folder in the list, or open one, to get a terminal in it. Each folder keeps its own terminal."
-msgstr "Terminal açmak için listede bir klasöre tıklayın ya da içine girin. Her klasörün kendi terminali olur."
+msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
+msgstr "Listede bir klasöre tıklayın ya da içine girin, sonra Terminal Aç'a basın. Her klasörün kendi terminali olur."
 
 msgid "Commit and Sync"
 msgstr "Commit et ve senkronla"
@@ -871,3 +871,56 @@ msgstr "dakika"
 
 msgid "Remote check looks at every downloaded repo and changes nothing. Automatic sync runs for folders whose sync is On or On (commit). Both run when Arboretum starts and then every so many minutes, also with the window closed."
 msgstr "Uzak kontrolü indirilmiş tüm repolara bakar, hiçbir şeyi değiştirmez. Otomatik senkron, senkronu Açık ya da Açık (commit) olan klasörlerde çalışır. İkisi de Arboretum açılınca çalışır, sonra belirtilen dakikada bir tekrarlar; pencere kapalıyken de."
+
+msgid "A repo needs a look"
+msgstr "Bir repoya bakmak gerekiyor"
+
+msgid "All in sync"
+msgstr "Hepsi senkron"
+
+msgid "{n} downloaded repo, in sync"
+msgid_plural "All {n} downloaded repos in sync"
+msgstr[0] "İndirilen {n} repo senkron"
+msgstr[1] "İndirilen {n} reponun hepsi senkron"
+
+msgid "{w} of {n} downloaded repo waits"
+msgid_plural "{w} of {n} downloaded repos wait"
+msgstr[0] "İndirilen {n} repodan {w} tanesi bekliyor"
+msgstr[1] "İndirilen {n} repodan {w} tanesi bekliyor"
+
+msgid "Needs a look"
+msgstr "Bakılması gereken"
+
+msgid "⚠ {n} repo"
+msgid_plural "⚠ {n} repos"
+msgstr[0] "⚠ {n} repo"
+msgstr[1] "⚠ {n} repo"
+
+msgid "Remotes not checked yet"
+msgstr "Uzaklar henüz kontrol edilmedi"
+
+msgid "Remotes checked at {time}"
+msgstr "Son uzak kontrolü: bugün {time}"
+
+msgid "Remotes checked on {date}"
+msgstr "Son uzak kontrolü: {date}"
+
+msgid "All downloaded repos"
+msgstr "İndirilen tüm repolar"
+
+msgid "Sync Now, all downloaded repos"
+msgstr "Şimdi senkronla, indirilen tüm repolar"
+
+msgid "Open this repo"
+msgstr "Bu repoya git"
+
+msgid "and {n} more"
+msgid_plural "and {n} more"
+msgstr[0] "ve {n} tane daha"
+msgstr[1] "ve {n} tane daha"
+
+msgid "Open Terminal"
+msgstr "Terminal Aç"
+
+msgid "No terminal here yet"
+msgstr "Burada henüz terminal yok"

@@ -583,3 +583,63 @@ or scheduled check (D60 read statuses only on listing).
   (not silently stale badges); the repos left unwatched fall back to the
   listing and the schedules, and the maintainer decides then (raising the
   limit once from the .deb was the discussed option).
+
+## D65 — Every downloaded repo at a glance, and synced together, from any folder (maintainer, 2026-12-08, M3)
+The maintainer wants to see, whatever folder they are in, whether all their
+downloaded repos are in sync, and to sync all of them in the mode they pick,
+as Sync Now at the root does, without going back to the root. Claude chose:
+- The header's title (where "Arboretum" stood) becomes a button showing the
+  whole tree: a mark in a single repo's colours (D61; a warning sign when a
+  repo needs a look) and either "Hepsi senkron" or counts per kind ("Uzak: 1
+  repo", "↑ 1 repo", "✎ 2 repo", "⚠ 1 repo"). With nothing downloaded the
+  title stays.
+- Its popover lists the repos that wait, grouped (needs a look, changes,
+  not pushed, new on the remote; eight per group, then "and N more"), each
+  leading into the repo, where the banner settles it (D60). Below: when the
+  remotes were last checked, Pull Only / Sync / Commit and Sync… for all
+  downloaded repos (the same confirmation and commit message as at the
+  root), and Check Remotes Now.
+- "Needs a look": a rebase or merge in progress, conflicts, a branch with no
+  upstream, or a last get/sync that ended in attention or error.
+- Every listing now reads the status of every downloaded repo, not only
+  those under the folder on screen (local `git status`, tens of ms for a
+  handful of repos).
+- A sync that reached every downloaded repo fetched every remote, so it
+  counts as a remote check ("last checked" stays honest).
+- The top bar icon's menu: its single Sync Now became the three modes,
+  for all downloaded repos.
+
+## D66 — A terminal starts only when asked (maintainer, 2026-12-08, M3)
+Changes D49/D53's "started the first time the panel shows the folder". The
+maintainer clicks folders just to pass through or by chance, and each click
+left a shell running there. Now a folder without a shell shows "Burada
+henüz terminal yok" with an Open Terminal button (focused when the panel
+opens, so Enter starts it); a folder that already has one switches to it
+at once, as before. Open Again after `exit` is unchanged.
+
+## D67 — The terminal shows the row's badges (maintainer, 2026-12-08, M3)
+Extends D61: the terminal header showed only "Uzak +N". The maintainer wants
+whatever badges the folder's row shows in the list (branch, "✎ 3
+değişiklik", "İndirilmedi", folder counts, ...) in the terminal too. They sit
+in the header right after the mark, on its line (the maintainer's choice
+over a line of their own under the header); a folder inside a repo shows the repo's badges, as its
+mark already does. One source for both (`labels`), so they cannot drift.
+
+## D68 — Files dropped on the terminal are typed in as paths (maintainer, 2026-12-08, M3)
+In GNOME Terminal the maintainer drags a file onto the terminal and its path
+lands on the command line (Claude Code then takes a dropped image as an
+image). VTE leaves drops to the app, so Arboretum's terminal took nothing.
+Now a drop of files types each path shell-quoted, separated and followed by
+a space, as GNOME Terminal does; dropped text is typed as it is. It goes in
+as a paste (`paste_text`, bracketed when the program asks), which is how
+GNOME Terminal hands it over too, so programs that treat a pasted image
+path specially behave the same. Files without a local path give their URI.
+
+## D69 — The banner inside a repo in the badge's colour, its button green (maintainer, 2026-12-08, M3)
+Inside a repo with changes the banner ("15 değişiklik commit edilmedi") was
+white while the repo's row in the list says the same in yellow. The banner
+now takes the colour of the row's badge for what matters most, as the mark
+picks it (D61): yellow when there are changes, else blue (commits not
+pushed, or new on the remote). Its button, the action that settles it, is
+green, whatever it says (Commit et ve senkronla…, Senkronla, Çek); the
+maintainer asked for Commit et ve senkronla and Claude kept the three alike.

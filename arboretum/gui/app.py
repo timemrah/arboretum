@@ -13,8 +13,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from arboretum import __version__  # noqa: E402
-from arboretum.gui import watchdog  # noqa: E402
+from arboretum.gui import labels, watchdog  # noqa: E402
 from arboretum.gui.i18n import _  # noqa: E402
+from arboretum.syncrules import Mode  # noqa: E402
 
 APP_ID = "io.github.timemrah.Arboretum"
 
@@ -32,12 +33,19 @@ image.repo-mark.clean { color: @success_color; }
 image.repo-mark.dirty { color: @warning_color; }
 image.repo-mark.ahead { color: @blue_2; }
 image.repo-mark.absent { color: @error_color; }
+image.repo-mark.problem { color: @error_color; }
 .signal { padding: 1px 8px; border-radius: 99px; font-weight: 700; }
 .signal.neutral { background: alpha(currentColor, 0.10); font-weight: normal; }
 .signal.ok { background: alpha(@success_bg_color, 0.20); color: @success_color; font-weight: normal; }
 .signal.problem { background: alpha(@error_bg_color, 0.25); color: @error_color; }
 .signal.incoming, .signal.outgoing { background: alpha(@blue_3, 0.25); color: @blue_2; }
 .signal.changed { background: alpha(@warning_bg_color, 0.30); color: @warning_color; }
+banner.changed > revealer > widget { background: alpha(@warning_bg_color, 0.30); color: @warning_color;
+                                     font-weight: 700; }
+banner.incoming > revealer > widget, banner.outgoing > revealer > widget {
+    background: alpha(@blue_3, 0.25); color: @blue_2; font-weight: 700; }
+banner button { background: @success_bg_color; color: @success_fg_color; }
+banner button:hover { background: mix(@success_bg_color, white, 0.1); }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .taskbar { padding: 8px 16px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }
@@ -83,7 +91,10 @@ class Application(Adw.Application):
         try:
             self.tray = tray.Tray(APP_ID, "Arboretum", self.show_window, [
                 tray.MenuItem(_("Open Arboretum"), self.show_window),
-                tray.MenuItem(_("Sync Now"), self._tray_sync),
+                # All downloaded repos, in the mode picked each time (D54, D65).
+                tray.SEPARATOR,
+                *(tray.MenuItem(labels.mode_name(m), lambda m=m: self._tray_sync(m))
+                  for m in (Mode.PULL, Mode.SYNC, Mode.COMMIT)),
                 tray.SEPARATOR,
                 tray.MenuItem(_("Quit"), self.quit),
             ])
@@ -105,11 +116,11 @@ class Application(Adw.Application):
     def show_window(self) -> None:
         self._window().present()
 
-    def _tray_sync(self) -> None:
+    def _tray_sync(self, mode) -> None:
         win = self._window()
         win.present()
         if win.ws.cfg.root:
-            win.on_sync("")
+            win.on_sync("", mode)
 
     def _window(self):
         from arboretum.gui.window import MainWindow

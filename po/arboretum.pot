@@ -10,9 +10,6 @@ msgstr ""
 msgid "Open Arboretum"
 msgstr ""
 
-msgid "Sync Now"
-msgstr ""
-
 msgid "Quit"
 msgstr ""
 
@@ -97,6 +94,9 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
+msgid "Remotes not checked yet"
+msgstr ""
+
 msgid "Off"
 msgstr ""
 
@@ -175,6 +175,20 @@ msgstr ""
 msgid "New commits on the remote"
 msgstr ""
 
+msgid "A repo needs a look"
+msgstr ""
+
+msgid "{w} of {n} downloaded repo waits"
+msgid_plural "{w} of {n} downloaded repos wait"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Needs a look"
+msgstr ""
+
+msgid "Remotes checked on {date}"
+msgstr ""
+
 msgid "{n} repo"
 msgid_plural "{n} repos"
 msgstr[0] ""
@@ -236,6 +250,17 @@ msgid "✎ {n} repo"
 msgid_plural "✎ {n} repos"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "All in sync"
+msgstr ""
+
+msgid "{n} downloaded repo, in sync"
+msgid_plural "All {n} downloaded repos in sync"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Remotes checked at {time}"
+msgstr ""
 
 msgid "Folder missing"
 msgstr ""
@@ -303,6 +328,11 @@ msgstr[1] ""
 
 msgid "✎ {n} change"
 msgid_plural "✎ {n} changes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "⚠ {n} repo"
+msgid_plural "⚠ {n} repos"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -410,16 +440,22 @@ msgstr ""
 msgid "Terminal"
 msgstr ""
 
+msgid "Open Terminal"
+msgstr ""
+
 msgid "Open Again"
 msgstr ""
 
 msgid "Terminal closed"
 msgstr ""
 
+msgid "No terminal here yet"
+msgstr ""
+
 msgid "No folder selected"
 msgstr ""
 
-msgid "Click a folder in the list, or open one, to get a terminal in it. Each folder keeps its own terminal."
+msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
 msgstr ""
 
 msgid "Folder"
@@ -528,6 +564,9 @@ msgstr ""
 msgid "Get All"
 msgstr ""
 
+msgid "Sync Now"
+msgstr ""
+
 msgid "On This Computer"
 msgstr ""
 
@@ -535,6 +574,9 @@ msgid "Not Downloaded and Folders"
 msgstr ""
 
 msgid "Get"
+msgstr ""
+
+msgid "All downloaded repos"
 msgstr ""
 
 msgid "Arboretum starts in the background when you log in"
@@ -672,6 +714,9 @@ msgstr ""
 msgid "Parent Folder"
 msgstr ""
 
+msgid "Sync Now, all downloaded repos"
+msgstr ""
+
 msgid "{n} repo needs attention"
 msgid_plural "{n} repos need attention"
 msgstr[0] ""
@@ -763,6 +808,9 @@ msgid "Projects folder changed to “{name}”"
 msgstr ""
 
 msgid "kept this computer’s version"
+msgstr ""
+
+msgid "Open this repo"
 msgstr ""
 
 msgid "Stopped: {done} finished, {left} repo left as it was"
@@ -866,5 +914,10 @@ msgstr ""
 
 msgid "New commits in {n} repo"
 msgid_plural "New commits in {n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "and {n} more"
+msgid_plural "and {n} more"
 msgstr[0] ""
 msgstr[1] ""

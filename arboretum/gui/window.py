@@ -22,7 +22,7 @@ from arboretum.gui import dialogs, labels, terminal  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
 from arboretum.levels import Level  # noqa: E402
-from arboretum.syncrules import Mode, due, signals, tally  # noqa: E402
+from arboretum.syncrules import Mode, due, overview, signals, tally  # noqa: E402
 from arboretum.trash import TrashError  # noqa: E402
 from arboretum.tree import Tree  # noqa: E402
 from arboretum.workspace import (  # noqa: E402
@@ -64,7 +64,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._ui_timer = 0
         self._told_background = False
         self._crumb_repo = None
-        self.statuses: dict = {}              # path -> RepoStatus of repos on and below the screen
+        self.statuses: dict = {}              # path -> RepoStatus of every downloaded repo
+        self._overview = None
         self._incoming_seen: set[str] = set()
         self._notified: set[tuple[str, str]] = set()
         self.connect("close-request", self._on_close)
@@ -241,6 +242,7 @@ class MainWindow(Adw.ApplicationWindow):
             btn.connect("toggled", self._panel_toggled, name)
         header.pack_end(self.repos_btn)
         header.pack_end(self.term_btn)
+        header.set_title_widget(self._build_overview())
         view.add_top_bar(header)
 
         # Address row: the maintainer missed the path when it sat in the header
@@ -323,6 +325,95 @@ class MainWindow(Adw.ApplicationWindow):
                                             hscrollbar_policy=Gtk.PolicyType.NEVER))
         return view
 
+    def _build_overview(self) -> Gtk.Widget:
+        """Every downloaded repo at a glance, in the header so it shows in any
+        folder, and Sync Now for all of them in the mode picked (maintainer,
+        D65). The window title stands in until there is a downloaded repo."""
+        box = Gtk.Box()
+        self.overview_title = Adw.WindowTitle(title="Arboretum")
+        content = Gtk.Box(spacing=6)
+        self.overview_mark = Gtk.Image(icon_name=labels.REPO_ICON)
+        self.overview_badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+        content.append(self.overview_mark)
+        content.append(self.overview_badges)
+        self.overview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                                    margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
+                                    width_request=320)
+        self.overview_pop = Gtk.Popover(child=self.overview_box)
+        self.overview_pop.connect("show", lambda *_a: self._fill_overview())
+        self.overview_btn = Gtk.MenuButton(child=content, popover=self.overview_pop, visible=False,
+                                           css_classes=["flat"], always_show_arrow=True,
+                                           tooltip_text=_("All downloaded repos"))
+        box.append(self.overview_title)
+        box.append(self.overview_btn)
+        return box
+
+    def _update_overview(self) -> None:
+        ov = self._overview
+        shown = ov is not None and ov.total > 0
+        self.overview_btn.set_visible(shown)
+        self.overview_title.set_visible(not shown)
+        if not shown:
+            self.overview_pop.popdown()
+            return
+        icon, style, tip = labels.overview_mark(ov)
+        self.overview_mark.set_from_icon_name(icon)
+        self.overview_mark.set_css_classes(style)
+        self.overview_mark.set_tooltip_text(tip)
+        box = self.overview_badges
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        for kind, text, _tip in labels.overview_badges(ov):
+            box.append(Gtk.Label(label=text, css_classes=["caption", "signal", kind]))
+        if self.overview_pop.get_visible():
+            self._fill_overview()
+
+    # Longer lists end in "and N more"; the folder rows lead to the rest.
+    _OVERVIEW_ROWS = 8
+
+    def _fill_overview(self) -> None:
+        box, ov = self.overview_box, self._overview
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        if ov is None:
+            return
+        box.append(Gtk.Label(label=labels.overview_heading(ov), xalign=0, wrap=True,
+                             css_classes=["heading"]))
+        box.append(Gtk.Label(label=labels.checked_text(self.ws.state.last_check), xalign=0,
+                             css_classes=["caption", "dim-label"]))
+        for kind, title, repos in labels.overview_groups(ov):
+            box.append(Gtk.Label(label=title, xalign=0, halign=Gtk.Align.START, margin_top=6,
+                                 css_classes=["caption", "signal", kind]))
+            for path in repos[:self._OVERVIEW_ROWS]:
+                # Into the repo: its banner says what waits and settles it (D60).
+                btn = Gtk.Button(child=Gtk.Label(label=path, xalign=0,
+                                                 ellipsize=Pango.EllipsizeMode.START),
+                                 css_classes=["flat"], action_name="win.go",
+                                 action_target=GLib.Variant.new_string(path),
+                                 tooltip_text=_("Open this repo"))
+                btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
+                box.append(btn)
+            if len(repos) > self._OVERVIEW_ROWS:
+                more = len(repos) - self._OVERVIEW_ROWS
+                box.append(Gtk.Label(label=ngettext("and {n} more", "and {n} more", more).format(n=more),
+                                     xalign=0, margin_start=12, css_classes=["caption", "dim-label"]))
+        box.append(Gtk.Separator(margin_top=6, margin_bottom=2))
+        box.append(Gtk.Label(label=_("Sync Now, all downloaded repos"), xalign=0,
+                             css_classes=["heading"]))
+        for mode, action in self._ALL_MODES:
+            btn = Gtk.Button(label=labels.mode_name(mode), action_name=action,
+                             tooltip_text=labels.mode_help(mode))
+            btn.get_child().set_xalign(0)
+            btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
+            box.append(btn)
+        check = Gtk.Button(label=_("Check Remotes Now"), action_name="win.check", css_classes=["flat"])
+        check.get_child().set_xalign(0)
+        check.connect("clicked", lambda *_a: self.overview_pop.popdown())
+        box.append(check)
+
+    _ALL_MODES = ((Mode.PULL, "win.pull-all"), (Mode.SYNC, "win.sync-all"),
+                  (Mode.COMMIT, "win.commit-all"))
+
     # ---- actions -------------------------------------------------------
 
     def _actions(self, app: Adw.Application) -> None:
@@ -340,6 +431,11 @@ class MainWindow(Adw.ApplicationWindow):
                  "get-here": lambda: self.on_get(self.cwd), "sync-here": lambda: self.on_sync(self.cwd),
                  "pull-here": lambda: self.on_sync(self.cwd, Mode.PULL),
                  "commit-here": lambda: self.on_sync(self.cwd, Mode.COMMIT),
+                 # The whole tree from any folder (D65).
+                 "overview": lambda: self.overview_btn.get_visible() and self.overview_btn.popup(),
+                 "pull-all": lambda: self.on_sync("", Mode.PULL),
+                 "sync-all": lambda: self.on_sync("", Mode.SYNC),
+                 "commit-all": lambda: self.on_sync("", Mode.COMMIT),
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
                  "check": self.on_check,
@@ -813,15 +909,17 @@ class MainWindow(Adw.ApplicationWindow):
         """git status of the downloaded repos on screen and below it, read off
         the UI thread: repo rows get their detail and what they have waiting,
         folder rows how many repos below have something waiting, and inside
-        a repo the banner says it (D60). Local only; the remotes are looked
-        at by on_check and the timer."""
+        a repo the banner says it (D60). Every downloaded repo is read, not
+        only those below: the header sums them all up in any folder (D65).
+        Local only; the remotes are looked at by on_check and the timer."""
         holder = self.ws.tree.entry_containing(self.cwd) if self.cwd else None
-        base = holder.path if holder is not None else self.cwd
+        failed = {p for p, r in self.ws.state.last_sync.items()
+                  if isinstance(r, dict) and r.get("outcome") in (engine.ATTENTION, engine.ERROR)}
 
         def work():
             try:
-                statuses = self.ws.repo_statuses(base)
-            except Exception:       # a vanished root or folder: nothing to show
+                statuses = self.ws.repo_statuses("")
+            except Exception:       # a vanished root: nothing to show
                 statuses = {}
             GLib.idle_add(apply, statuses)
 
@@ -829,6 +927,8 @@ class MainWindow(Adw.ApplicationWindow):
             if token != self._token:
                 return GLib.SOURCE_REMOVE
             self.statuses = statuses
+            self._overview = overview(statuses, failed)
+            self._update_overview()
             for item in items:
                 row = self.rows.get(item.path)
                 if row is None:
@@ -846,6 +946,33 @@ class MainWindow(Adw.ApplicationWindow):
                 self.term.refresh_mark()
             return GLib.SOURCE_REMOVE
         threading.Thread(target=work, daemon=True).start()
+
+    def badges_for(self, path: str) -> list[tuple[str, str, str]]:
+        """The badges *path*'s row shows (or would show) in the list, for the
+        terminal header (maintainer, D67): a repo's, also for a folder inside
+        it; a folder's counts of what waits below it."""
+        entry = self.ws.tree.entry_containing(path) if path else None
+        if entry is not None:
+            st = self.statuses.get(entry.path)
+            if st is not None:
+                return labels.status_badges(st)
+            return labels.info_badges(self.items.get(entry.path) or self.items_for(entry.path))
+        item = self.items.get(path) or self._item_at(path)
+        out = labels.info_badges(item) if item is not None else []
+        if item is None or item.kind == Kind.FOLDER:
+            out += labels.folder_signal_texts(tally(self.statuses, path))
+        return out
+
+    def _item_at(self, path: str) -> Item | None:
+        """*path* as its parent's listing has it; None for the root or when
+        it cannot be listed."""
+        if not path:
+            return None
+        try:
+            items = browse.list_folder(self.ws, paths.parent(path))
+        except (OpError, disk.UnsafePath, OSError):
+            return None
+        return next((i for i in items if i.path == path), None)
 
     @staticmethod
     def _color_mark(image: Gtk.Image, statuses: dict, path: str) -> None:
@@ -879,6 +1006,10 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             mode, label = Mode.COMMIT, _("Commit and Sync…")
         self._banner_action = (repo, mode)
+        # The colour of the row's badge for what matters most, as the mark
+        # picks it (D61): changes first (maintainer, D69).
+        kind = "changed" if sig.changed else "outgoing" if sig.outgoing else "incoming"
+        self.banner.set_css_classes([kind])
         self.banner.set_title(labels.banner_text(sig))
         self.banner.set_button_label(label)
         self.banner.set_revealed(True)
@@ -1492,14 +1623,21 @@ class MainWindow(Adw.ApplicationWindow):
     def _draw(self, out: str) -> bool:
         w, h = self.get_width(), self.get_height()
         self.allocate(w, h, -1, None)
-        snap = Gtk.Snapshot()
-        Gtk.WidgetPaintable.new(self).snapshot(snap, w, h)
-        node = snap.to_node()
-        if node is not None:
-            rect = Graphene.Rect().init(0, 0, w, h)
-            self.get_renderer().render_texture(node, rect).save_to_png(out)
+        self._render(self, w, h, out)
+        # A popover is a surface of its own and missing from the window's image.
+        if self.overview_pop.get_visible():
+            pop = self.overview_pop
+            self._render(pop, pop.get_width(), pop.get_height(), out.removesuffix(".png") + "-popover.png")
         self.get_application().quit()
         return GLib.SOURCE_REMOVE
+
+    def _render(self, widget: Gtk.Widget, w: int, h: int, out: str) -> None:
+        snap = Gtk.Snapshot()
+        Gtk.WidgetPaintable.new(widget).snapshot(snap, w, h)
+        node = snap.to_node()
+        if node is not None and w > 0 and h > 0:
+            rect = Graphene.Rect().init(0, 0, w, h)
+            self.get_renderer().render_texture(node, rect).save_to_png(out)
 
 
 def Gdk_rect(x: float, y: float):

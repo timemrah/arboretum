@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from arboretum import progress
 from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
 from arboretum.levels import Level
-from arboretum.syncrules import Mode, RepoStatus, Signals
+from arboretum.syncrules import Mode, Overview, RepoStatus, Signals
 
 SYNC_ICON = "arboretum-sync-symbolic"
 
@@ -270,3 +272,62 @@ def banner_text(sig: Signals) -> str:
         parts.append(ngettext("{n} change not committed", "{n} changes not committed",
                               sig.changed).format(n=sig.changed))
     return " · ".join(parts)
+
+
+def overview_mark(ov: Overview) -> tuple[str, list[str], str]:
+    """Icon, its style and a tooltip for every downloaded repo at once (D65),
+    in the colours of a single repo's mark (D61): a problem first, then
+    changes (yellow), commits not pushed (blue), else green. Commits waiting
+    on the remote leave it green, as on a repo row; their badge says it."""
+    if ov.problems:
+        return "dialog-warning-symbolic", ["repo-mark", "problem"], _("A repo needs a look")
+    if ov.changed:
+        return REPO_ICON, ["repo-mark", "dirty"], _("Changes not committed")
+    if ov.outgoing:
+        return REPO_ICON, ["repo-mark", "ahead"], _("Commits not pushed")
+    return REPO_ICON, ["repo-mark", "clean"], _("Everything committed and pushed")
+
+
+def overview_badges(ov: Overview) -> list[tuple[str, str, str]]:
+    """(css class, text, tooltip) for the header: "All in sync", or how
+    many repos have each kind of thing waiting."""
+    if ov.in_sync:
+        return [("ok", _("All in sync"), "")]
+    out = []
+    if ov.problems:
+        out.append(("problem", ngettext("⚠ {n} repo", "⚠ {n} repos", len(ov.problems))
+                    .format(n=len(ov.problems)), _("Needs a look") + ":\n" + "\n".join(ov.problems)))
+    return out + folder_signal_texts({"incoming": ov.incoming, "outgoing": ov.outgoing,
+                                      "changed": ov.changed})
+
+
+def overview_heading(ov: Overview) -> str:
+    if ov.in_sync:
+        return ngettext("{n} downloaded repo, in sync", "All {n} downloaded repos in sync",
+                        ov.total).format(n=ov.total)
+    return ngettext("{w} of {n} downloaded repo waits", "{w} of {n} downloaded repos wait",
+                    ov.total).format(w=len(ov.waiting), n=ov.total)
+
+
+def overview_groups(ov: Overview) -> list[tuple[str, str, list[str]]]:
+    """(css class, title, repos) of what waits, most pressing first; empty
+    groups left out."""
+    groups = [("problem", _("Needs a look"), ov.problems),
+              ("changed", _("Changes not committed"), ov.changed),
+              ("outgoing", _("Commits not pushed"), ov.outgoing),
+              ("incoming", _("New commits on the remote"), ov.incoming)]
+    return [g for g in groups if g[2]]
+
+
+def checked_text(last_check: str | None, now: datetime | None = None) -> str:
+    """When the remotes were last looked at: what "on the remote" is worth."""
+    if not last_check:
+        return _("Remotes not checked yet")
+    try:
+        when = datetime.fromisoformat(last_check).astimezone()
+    except ValueError:
+        return _("Remotes not checked yet")
+    now = (now or datetime.now()).astimezone()
+    if when.date() == now.date():
+        return _("Remotes checked at {time}").format(time=when.strftime("%H:%M"))
+    return _("Remotes checked on {date}").format(date=when.strftime("%d.%m.%Y %H:%M"))

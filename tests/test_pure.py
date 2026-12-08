@@ -2,7 +2,7 @@ import pytest
 
 from arboretum import levels, paths, progress, remotes
 from arboretum.levels import Level
-from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action, signals, tally
+from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action, overview, signals, tally
 from arboretum.tree import Entry, Tree, TreeError, diff, merge3
 
 # ---- paths ---------------------------------------------------------------
@@ -260,6 +260,22 @@ def test_signals_and_folder_tally():
     assert tally(statuses, "")["incoming"] == ["DESK/d", "WEB/a"]
     assert tally(statuses, "WEBX") == {"incoming": [], "outgoing": [], "changed": []}
 
+
+
+def test_overview_of_every_downloaded_repo():
+    # D65: the whole tree at a glance; problems are what a sync cannot settle.
+    statuses = {"WEB/a": st(behind=2), "WEB/b": st(ahead=1, untracked=1), "DESK/c": st(),
+                "DESK/d": st(conflicted=1, in_progress="rebase"), "DESK/e": st(upstream=None),
+                "DESK/f": st()}
+    ov = overview(statuses, failed={"DESK/f", "GONE/x"})
+    assert ov.total == 6 and not ov.in_sync
+    assert (ov.incoming, ov.outgoing) == (["WEB/a"], ["WEB/b"])
+    assert ov.changed == ["DESK/d", "WEB/b"]
+    assert ov.problems == ["DESK/d", "DESK/e", "DESK/f"]     # a repo not on disk is not counted
+    assert "DESK/c" not in ov.waiting and len(ov.waiting) == 5
+    clean = overview({"x": st(), "y": st()})
+    assert clean.in_sync and clean.total == 2 and clean.waiting == []
+    assert overview({}).in_sync and overview({}).total == 0
 
 
 def test_check_and_sync_keep_their_own_schedules():

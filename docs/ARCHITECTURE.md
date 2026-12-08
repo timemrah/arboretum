@@ -292,7 +292,7 @@ normalized remote is a move.
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
 | `gui/window` | main window: welcome page, list over the current folder with a folder bar (New Folder; the automatic sync drop-down that saves at once, asking first before a level that pushes; Get All; Sync Now as a drop-down of PULL / SYNC / COMMIT, D54), rows built as mark + name + badges (D61, D62), Get and Remove From Computer… (D35 local free, to the trash) in the row menu (D62), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.cached_repos` at once, then `Workspace.repos` in the background, D57), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; placing never downloads (D54) |
-| `gui/terminal` | terminal panel (D49, D53): one VTE shell per folder keyed by tree path ("" is the root), started lazily in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header mark and "Uzak +N" badge from `labels.repo_mark` and the window's statuses, the same as the list (D61); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
+| `gui/terminal` | terminal panel (D49, D53): one VTE shell per folder keyed by tree path ("" is the root), started only by Open Terminal (D66; a folder without a shell shows the "offer" page) in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header mark from `labels.repo_mark` and, beside it in the header, the row's badges from `MainWindow.badges_for` (the containing repo's status badges, else a folder's counts), the same as the list (D61, D67); a `Gtk.DropTarget` types dropped files as shell-quoted paths (`drop_text`) or dropped text, through `paste_text` (D68); `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
 | `gui/watchdog` | stall log (D55): faulthandler re-armed every second from the main loop; a 6 s stall writes all stacks to `state_dir/hang.log` |
 | `gui/tray` | top bar icon (D50): StatusNotifierItem at `/StatusNotifierItem` and com.canonical.dbusmenu at `/MenuBar`, served with Gio only; registers with `org.kde.StatusNotifierWatcher` whenever it appears; no GTK import; tested on `Gio.TestDBus` with a fake watcher |
 | `gui/dialogs` | name prompt, confirm, sync settings, first-run folder choice (D41), device-flow login |
@@ -319,7 +319,12 @@ normalized remote is a move.
   `Workspace.check` fetches the downloaded repos (`engine.check_repo`, fetch
   only), every `sync_interval_minutes` the ones with automatic sync are
   synced; both at start (D33, D54, D60). Every listing reads
-  `Workspace.repo_statuses` off the UI thread; `syncrules.signals`/`tally`
+  `Workspace.repo_statuses("")` (every downloaded repo, whatever folder is
+  on screen) off the UI thread; `syncrules.overview` sums them up for the
+  header's title widget, a menu button whose popover lists what waits and
+  runs Sync Now on the root (`win.pull-all` / `sync-all` / `commit-all`,
+  D65); a sync that reached every downloaded repo also sets
+  `state.last_check`; `syncrules.signals`/`tally`
   turn them into row badges (`labels.status_badges`), mark colours (`labels.repo_mark`, D61), folder counts and the in-repo banner; with the window closed, new problems become one notification
   each (not every interval); the systemd timer for a closed app is M5.
 - Closing the window hides it once a root exists; the app stays (held by the
@@ -329,7 +334,7 @@ normalized remote is a move.
   needed); `tools/i18n.py check` fails on any untranslated GUI string.
 - Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
   `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
-  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]`. Run under
+  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]` (`win.overview` opens the header popover; an open popover is saved beside the PNG as `<name>-popover.png`, being a surface of its own). Run under
   `gtk4-broadwayd` so nothing opens on the user's screen. Snapshot runs never
   create the tray. To check tray, close-to-hide or `--background` without
   touching the user's session, run the app under `dbus-run-session` with

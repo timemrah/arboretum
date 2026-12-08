@@ -1,6 +1,6 @@
-"""The terminal side panel (D49): one shell per repo, started in the repo's
-folder the first time the panel shows that repo and kept running while the
-user looks at other repos, so coming back finds the shell as it was left.
+"""The terminal side panel (D49): one shell per folder, started in the
+folder when the user asks for it (Open Terminal, D66) and kept running while
+the user looks at other folders, so coming back finds the shell as it was left.
 
 VTE is optional at import time: without it the window hides the Terminal
 button and everything else works (and macOS/Windows builds have no VTE)."""
@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import os
 import pwd
+import shlex
 from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from arboretum import browse, disk
 from arboretum.gui import labels
@@ -39,6 +40,14 @@ def user_shell() -> str:
     return shell if shell and os.access(shell, os.X_OK) else "/bin/sh"
 
 
+def drop_text(files: list[str]) -> str:
+    """What a drop of files types into the shell (D68): each path quoted for
+    the shell, separated by spaces, with a space after, as GNOME Terminal
+    does; a program reading the paste (Claude Code shows a dropped image as
+    an image) sees the same."""
+    return "".join(shlex.quote(f) + " " for f in files if f)
+
+
 class TerminalPanel:
     """Owns an Adw.ToolbarView (a final type, so not subclassed): `view`.
     The window says which repo to show (`follow`) and whether the panel is on
@@ -59,20 +68,28 @@ class TerminalPanel:
         # repo not downloaded yet in yellow, a plain folder in red.
         self.kind = Gtk.Image(visible=False, margin_start=6)
         header.pack_start(self.kind)
-        # "Remote +N" as on the repo's row (D61).
-        self.remote = Gtk.Label(visible=False, valign=Gtk.Align.CENTER,
-                                css_classes=["caption", "signal", "incoming"])
-        header.pack_start(self.remote)
+        # The row's badges as the list shows them: branch, what waits, "Not
+        # downloaded", ... (D61, maintainer D67), on the mark's line.
+        self.badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, visible=False)
+        header.pack_start(self.badges)
         self.view.add_top_bar(header)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True)
         self.stack.add_named(Adw.StatusPage(
             icon_name="utilities-terminal-symbolic", title=_("No folder selected"),
-            description=_("Click a folder in the list, or open one, to get a terminal in it. "
+            description=_("Click a folder in the list, or open one, then Open Terminal. "
                           "Each folder keeps its own terminal."),
             css_classes=["compact"]), "none")
+        # A folder without a shell offers one; clicking through folders on the
+        # way somewhere must not leave a shell in each (maintainer, D66).
+        self.open_btn = Gtk.Button(label=_("Open Terminal"), halign=Gtk.Align.CENTER,
+                                   css_classes=["pill", "suggested-action"])
+        self.open_btn.connect("clicked", lambda *_a: self._open(self.current))
+        self.offer = Adw.StatusPage(icon_name="utilities-terminal-symbolic", child=self.open_btn,
+                                    css_classes=["compact"])
+        self.stack.add_named(self.offer, "offer")
         again = Gtk.Button(label=_("Open Again"), halign=Gtk.Align.CENTER, css_classes=["pill"])
-        again.connect("clicked", lambda *_a: self._show(self.current, focus=True))
+        again.connect("clicked", lambda *_a: self._open(self.current))
         self.ended = Adw.StatusPage(icon_name="utilities-terminal-symbolic", title=_("Terminal closed"),
                                     child=again, css_classes=["compact"])
         self.stack.add_named(self.ended, "ended")
@@ -127,7 +144,7 @@ class TerminalPanel:
             self.title.set_title(_("Terminal"))
             self.title.set_subtitle("")
             self.kind.set_visible(False)
-            self.remote.set_visible(False)
+            self._fill_badges([])
             self.stack.set_visible_child_name("none")
             return
         self.title.set_title(Path(path).name if path else Path(self.win.ws.cfg.root).name)
@@ -135,12 +152,23 @@ class TerminalPanel:
         self._mark(path)
         term = self.terms.get(path)
         if term is None:
-            term = self._start(path)
-            if term is None:
-                return
+            self.offer.set_title(_("No terminal here yet"))
+            self.offer.set_description(self.win.display_path(path))
+            self.stack.set_visible_child_name("offer")
+            if focus:
+                self.open_btn.grab_focus()      # Enter opens it
+            return
         self.stack.set_visible_child_name(self._page(path))
         if focus:
             term.grab_focus()
+
+    def _open(self, path: str | None) -> None:
+        """Open Terminal (D66): start the folder's shell and go to it."""
+        if path is None or path != self.current:
+            return
+        if path not in self.terms and self._start(path) is None:
+            return
+        self._show(path, focus=True)
 
     def refresh_mark(self) -> None:
         """The window read new git statuses: recolour the mark."""
@@ -166,9 +194,16 @@ class TerminalPanel:
         self.kind.set_css_classes(classes)
         self.kind.set_tooltip_text(tip)
         self.kind.set_visible(True)
-        behind = st.behind if st is not None else 0
-        self.remote.set_label(_("Remote +{n}").format(n=behind))
-        self.remote.set_visible(behind > 0)
+        self._fill_badges(self.win.badges_for(path))
+
+    def _fill_badges(self, badges: list[tuple[str, str, str]]) -> None:
+        box = self.badges
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        for kind, text, tip in badges:
+            box.append(Gtk.Label(label=text, css_classes=["caption", "signal", kind],
+                                 tooltip_text=tip or None))
+        box.set_visible(bool(badges))
 
     @staticmethod
     def _page(path: str) -> str:
@@ -191,6 +226,12 @@ class TerminalPanel:
             keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(trigger),
                                            action=Gtk.CallbackAction.new(lambda *_a, fn=fn: fn() or True)))
         term.add_controller(keys)
+        # Files dropped from the file manager (or text from anywhere) are
+        # typed in, as in GNOME Terminal; VTE does not do it by itself (D68).
+        drop = Gtk.DropTarget(actions=Gdk.DragAction.COPY)
+        drop.set_gtypes([Gdk.FileList, GObject.TYPE_STRING])
+        drop.connect("drop", self._dropped, term)
+        term.add_controller(drop)
         term.connect("child-exited", self._exited, path)
         box = Gtk.ScrolledWindow(child=term, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.stack.add_named(box, self._page(path))
@@ -200,6 +241,21 @@ class TerminalPanel:
         term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), [user_shell()], None,
                          GLib.SpawnFlags.DEFAULT, None, None, -1, None, self._spawned, path)
         return term
+
+    @staticmethod
+    def _dropped(_target, value, _x, _y, term) -> bool:
+        if isinstance(value, Gdk.FileList):
+            text = drop_text([f.get_path() or f.get_uri() for f in value.get_files()])
+        elif isinstance(value, str):
+            text = value
+        else:
+            return False
+        if not text:
+            return False
+        # As a paste (bracketed when the program asks), not as typed keys.
+        term.paste_text(text)
+        term.grab_focus()
+        return True
 
     def _spawned(self, _term, _pid, error, path) -> None:
         if error is not None:

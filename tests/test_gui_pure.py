@@ -111,3 +111,44 @@ def test_repo_mark_colours_and_badges():
     kinds = [(k, t) for k, t, _tip in labels.status_badges(st(behind=2, ahead=1, changed=1, untracked=2))]
     assert kinds == [("neutral", "main"), ("incoming", "Remote +2"), ("outgoing", "↑ 1 not pushed"),
                      ("changed", "✎ 3 changes")]
+
+
+def test_overview_in_the_header():
+    # D65: every downloaded repo at a glance, in a single repo's colours.
+    from datetime import UTC, datetime
+
+    from arboretum.syncrules import overview
+
+    def st(**kw):
+        base = dict(branch="main", upstream="origin/main")
+        return RepoStatus(**{**base, **kw})
+    clean = overview({"a": st(), "b": st()})
+    assert labels.overview_mark(clean)[1] == ["repo-mark", "clean"]
+    assert [t for _k, t, _tip in labels.overview_badges(clean)] == ["All in sync"]
+    assert labels.overview_heading(clean) == "All 2 downloaded repos in sync"
+    assert labels.overview_groups(clean) == []
+    # The remote's commits leave the mark green, as on a repo row.
+    assert labels.overview_mark(overview({"a": st(behind=1)}))[1] == ["repo-mark", "clean"]
+    busy = overview({"a": st(behind=1), "b": st(ahead=1), "c": st(untracked=1), "d": st()})
+    assert labels.overview_mark(busy)[1] == ["repo-mark", "dirty"]
+    assert [t for _k, t, _tip in labels.overview_badges(busy)] == ["Remote: 1 repo", "↑ 1 repo", "✎ 1 repo"]
+    assert labels.overview_heading(busy) == "3 of 4 downloaded repos wait"
+    assert [k for k, _t, _r in labels.overview_groups(busy)] == ["changed", "outgoing", "incoming"]
+    broken = overview({"a": st(conflicted=1)})
+    assert labels.overview_mark(broken)[0] == "dialog-warning-symbolic"
+    assert labels.overview_badges(broken)[0][:2] == ("problem", "⚠ 1 repo")
+
+    now = datetime(2026, 12, 8, 15, 0).astimezone()
+    today = now.replace(hour=14, minute=32).astimezone(UTC).isoformat()
+    assert labels.checked_text(today, now) == "Remotes checked at 14:32"
+    assert labels.checked_text("2026-12-01T10:00:00+00:00", now).startswith("Remotes checked on 01.12.2026")
+    assert labels.checked_text(None) == labels.checked_text("garbage") == "Remotes not checked yet"
+
+
+def test_dropped_files_are_typed_as_quoted_paths():
+    # D68: as GNOME Terminal does, so a program in the shell sees the paths.
+    terminal = pytest.importorskip("arboretum.gui.terminal")
+    assert terminal.drop_text(["/home/u/a.png"]) == "/home/u/a.png "
+    assert terminal.drop_text(["/home/u/my file.png", "/tmp/it's"]) == \
+        "'/home/u/my file.png' '/tmp/it'\"'\"'s' "
+    assert terminal.drop_text([]) == terminal.drop_text([""]) == ""
