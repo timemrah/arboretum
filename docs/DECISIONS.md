@@ -558,3 +558,28 @@ in minutes (1 to 1440, default 15 each; `check_interval_minutes`,
 When both are due, repos with automatic sync are only synced (the sync
 fetches anyway). A stored value the app cannot use reads as the default.
 
+
+## D64 — Local changes show up at once: downloaded repos are watched (maintainer, 2026-12-08, M3)
+The maintainer wants a repo's local state (changes, staged files, commits
+not pushed, branch) to show the moment it changes, not at the next listing
+or scheduled check (D60 read statuses only on listing).
+- Linux has no recursive watch for an ordinary user: an inotify watch on a
+  folder reports only its direct entries, and a folder's size and mtime do
+  not change when a file deeper down does. fanotify on a whole filesystem
+  needs root; running the app (or a helper) as root was rejected: one bug or
+  hostile repo would own the machine, root-made files break ownership, and
+  a password at every login (D51) is a bad habit.
+- So every downloaded repo is watched with inotify (`Gio.FileMonitor` or
+  equivalent), one watch per directory: the working tree's directories
+  minus what git ignores (`node_modules`, `build`, ...), plus `.git` files
+  that mark commit/add/push/pull/branch (`index`, `HEAD`, refs). A new
+  directory gets a watch when it appears.
+- An event maps to its repo by path (longest prefix), waits ~1 s so a burst
+  (save, `npm install`, checkout) becomes one `git status` of that repo only,
+  off the UI thread; its badges and the counts of the folders above update.
+- The per-user limit (`fs.inotify.max_user_watches`, 65536 on the
+  maintainer's machines) is enough for now and shared with editors. The
+  limit is not raised. When the watches run out, the app says so plainly
+  (not silently stale badges); the repos left unwatched fall back to the
+  listing and the schedules, and the maintainer decides then (raising the
+  limit once from the .deb was the discussed option).

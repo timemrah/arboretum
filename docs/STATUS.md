@@ -152,6 +152,8 @@ after the first release.
    icon, repos panel speed. Still to try: Commit and Sync…, Stop on a long
    download, automatic sync on a folder in the new model (D54). Pending
    answer: D41 (a) or (b).
-2. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
+2. Next session (work computer): D64, watch downloaded repos so local
+   changes show at once; warning when the inotify limit runs out.
+3. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
    launcher with `tools/install-local.sh --remove` when the package is
    installed).
