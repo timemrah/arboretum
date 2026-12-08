@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -14,14 +15,14 @@ import gi
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
-from arboretum import autostart, browse, config, disk, engine, gitops, paths, progress  # noqa: E402
+from arboretum import autostart, browse, config, disk, engine, paths, progress  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
 from arboretum.levels import Level  # noqa: E402
-from arboretum.syncrules import Mode  # noqa: E402
+from arboretum.syncrules import Mode, due, signals, tally  # noqa: E402
 from arboretum.trash import TrashError  # noqa: E402
 from arboretum.tree import Tree  # noqa: E402
 from arboretum.workspace import (  # noqa: E402
@@ -54,12 +55,17 @@ class MainWindow(Adw.ApplicationWindow):
         self.rows: dict[str, Adw.ActionRow] = {}
         self._token = 0
         self._timer = 0
+        self._last_check: float | None = None     # monotonic; None: not yet in this run
+        self._last_sync: float | None = None
         self._switching_panel = False
         self._placing = False
         self._unselecting = False
         self._ui = config.load_ui()
         self._ui_timer = 0
         self._told_background = False
+        self._crumb_repo = None
+        self.statuses: dict = {}              # path -> RepoStatus of repos on and below the screen
+        self._incoming_seen: set[str] = set()
         self._notified: set[tuple[str, str]] = set()
         self.connect("close-request", self._on_close)
         self._build()
@@ -176,6 +182,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         here = Gio.Menu()
         here.append(_("Refresh"), "win.refresh")
+        here.append(_("Check Remotes Now"), "win.check")
         here.append(_("Open in Files"), "win.open-here")
         menu.append_section(None, here)
         tree = Gio.Menu()
@@ -185,6 +192,7 @@ class MainWindow(Adw.ApplicationWindow):
         tree.append(_("Log In to GitHub…"), "win.login")
         menu.append_section(None, tree)
         app = Gio.Menu()
+        app.append(_("Schedule…"), "win.schedule")
         app.append(_("Start at Login"), "win.autostart")
         menu.append_section(None, app)
         about = Gio.Menu()
@@ -281,10 +289,13 @@ class MainWindow(Adw.ApplicationWindow):
         wrap.append(settings)
         wrap.append(acts)
         self.bar.append(wrap)
-        self.bar_label = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], margin_start=6)
-        self.bar.append(self.bar_label)
         # Stays put while the list scrolls, like the address row (D52).
         view.add_top_bar(_padded(self.bar, top=12, bottom=6))
+        # Inside a repo: what it has waiting, with the action that settles it (D60).
+        self.banner = Adw.Banner(revealed=False)
+        self.banner.connect("button-clicked", lambda *_a: self._banner_clicked())
+        self._banner_action = None
+        view.add_top_bar(self.banner)
 
         # Repos on this computer in a list of their own above the rest (D52).
         self.lists: list[Gtk.ListBox] = []
@@ -331,6 +342,8 @@ class MainWindow(Adw.ApplicationWindow):
                  "commit-here": lambda: self.on_sync(self.cwd, Mode.COMMIT),
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
+                 "check": self.on_check,
+                 "schedule": self.on_schedule,
                  "import": self.on_import, "export": self.on_export, "login": self.on_login,
                  "change-root": self.on_change_root,
                  "rename-selected": lambda: self._on_selected(self.on_rename)}
@@ -468,6 +481,8 @@ class MainWindow(Adw.ApplicationWindow):
                                 lambda _r: self.on_login())
             else:
                 self.alert(heading, body)
+        elif good and kind == "check":
+            self.toast(_("Remotes checked"))
         elif good:
             text = (ngettext("{n} repo downloaded", "{n} repos downloaded", len(good)) if kind == "get"
                     else ngettext("{n} repo synced", "{n} repos synced", len(good)))
@@ -485,9 +500,9 @@ class MainWindow(Adw.ApplicationWindow):
         # which also moves the terminal there; nothing is selected at start.
         self.set_focus(self.menu_btn)
         if not self._timer and not os.environ.get("ARBORETUM_SNAPSHOT"):
-            self._auto_sync()
-            self._timer = GLib.timeout_add_seconds(
-                max(1, self.ws.cfg.sync_interval_minutes) * 60, self._auto_sync)
+            # One tick a minute; each schedule decides for itself (D63).
+            self._tick()
+            self._timer = GLib.timeout_add_seconds(60, self._tick)
 
     def navigate(self, rel: str) -> None:
         self.cwd = rel
@@ -547,15 +562,21 @@ class MainWindow(Adw.ApplicationWindow):
             self.address.remove(child)
         parts = self.cwd.split("/") if self.cwd else []
         crumbs = [("", Path(self.ws.root).name)] + [("/".join(parts[:i + 1]), p) for i, p in enumerate(parts)]
+        self._crumb_repo = None
         for i, (rel, name) in enumerate(crumbs):
             if i:
                 self.address.append(Gtk.Image(icon_name="go-next-symbolic", css_classes=["crumb-sep"]))
-            icon = ("user-home-symbolic" if i == 0
-                    else "folder-remote-symbolic" if rel in self.ws.tree.entries else None)
+            image = None
+            if i == 0:
+                image = Gtk.Image(icon_name="user-home-symbolic")
+            elif rel in self.ws.tree.entries:
+                item = self.items_for(rel)
+                image = Gtk.Image(icon_name=labels.icon(item), css_classes=labels.icon_style(item))
+                self._crumb_repo = (rel, image)     # recoloured once git status is in
             # Not Adw.ButtonContent: outside a button it trips a GTK critical.
             content = Gtk.Box(spacing=6)
-            if icon:
-                content.append(Gtk.Image(icon_name=icon))
+            if image is not None:
+                content.append(image)
             content.append(Gtk.Label(label=name))
             if i == len(crumbs) - 1:
                 # Where we are: plain text, not a button, so it reads as "here".
@@ -582,13 +603,10 @@ class MainWindow(Adw.ApplicationWindow):
         in_tree = cwd == "" or cwd in ws.tree.all_folders() or entry is not None
         # The bar stays for New Folder; the sync controls only where the tree reaches.
         self.level_dd.set_visible(in_tree)
-        self.bar_label.set_visible(False)
         self.get_here_btn.set_visible(entry is None and in_tree)
         self.sync_here_btn.set_visible(in_tree)
         if in_tree:
             self._fill_levels()
-            self.bar_label.set_label(labels.subtitle(self.items_for(cwd)) if entry is not None else "")
-            self.bar_label.set_visible(bool(self.bar_label.get_label()))
         placeholder = state in (DiskState.PLACEHOLDER, DiskState.MISSING)
         inside_unfetched = holder is not None and disk.probe(ws.root, holder) != DiskState.FETCHED
         self._enable("new-folder", not inside_unfetched)
@@ -596,7 +614,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.empty.set_visible(not has_items)
         self.empty_get.set_visible(placeholder)
         if placeholder:
-            self.empty.set_icon_name("folder-remote-symbolic")
+            self.empty.set_icon_name(labels.REPO_ICON)
             self.empty.set_title(_("Not downloaded yet"))
             self.empty.set_description(_("This repo has a place in the tree. Get downloads it now."))
         else:
@@ -693,9 +711,33 @@ class MainWindow(Adw.ApplicationWindow):
         return Item(paths.name(rel), rel, Kind.REPO, state=disk.probe(self.ws.root, e))
 
     def _row(self, item: Item) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=item.name, subtitle=labels.subtitle(item), activatable=True,
-                            use_markup=False)
-        row.add_prefix(Gtk.Image(icon_name=labels.icon(item)))
+        # The name with its badges right beside it (maintainer, D61), built
+        # here because an action row's title takes no widgets. Repos, loose
+        # repos and project folders say what they are in badges; a folder
+        # keeps "N repos" as a line under its name.
+        badged = item.kind in (Kind.REPO, Kind.LOOSE_REPO, Kind.PROJECT)
+        row = Adw.ActionRow(activatable=True, use_markup=False)
+        row.mark = Gtk.Image(icon_name=labels.icon(item), css_classes=labels.icon_style(item))
+        name = Gtk.Label(label=item.name, xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                         width_chars=6, max_width_chars=60)
+        # Wraps onto more lines rather than squeezing the name: with the
+        # terminal open a row is narrow and once read "l-i-b".
+        row.signals = Adw.WrapBox(child_spacing=4, line_spacing=4, valign=Gtk.Align.CENTER,
+                                  halign=Gtk.Align.START, hexpand=True)
+        line = Gtk.Box(spacing=10)
+        line.append(name)
+        line.append(row.signals)
+        # margin_start: the gap a row's own title keeps from its icon.
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True,
+                       margin_top=8, margin_bottom=8, margin_start=6)
+        text.append(line)
+        sub = "" if badged else labels.subtitle(item)
+        if sub:
+            text.append(Gtk.Label(label=sub, xalign=0, css_classes=["caption", "dim-label"]))
+        # Prefixes stack leftwards: the text first, so the mark ends up before it.
+        row.add_prefix(text)
+        row.add_prefix(row.mark)
+        self._fill_signals(row, labels.info_badges(item))
         eff = item.level
         if eff and (item.explicit or eff.level > Level.FREE):
             badge = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"],
@@ -706,14 +748,6 @@ class MainWindow(Adw.ApplicationWindow):
         last = item.last
         if last and last.get("outcome") in (engine.ATTENTION, engine.ERROR):
             row.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=last.get("message")))
-        if item.kind == Kind.REPO and item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
-            row.add_suffix(Gtk.Button(label=_("Get"), valign=Gtk.Align.CENTER, action_name="win.get",
-                                      action_target=GLib.Variant.new_string(item.path)))
-        elif item.kind == Kind.REPO and item.state == DiskState.FETCHED:
-            # Get's counterpart once downloaded (maintainer, 2026-12-06).
-            row.add_suffix(Gtk.Button(label=_("Remove From Computer"), valign=Gtk.Align.CENTER,
-                                      action_name="win.free",
-                                      action_target=GLib.Variant.new_string(item.path)))
         menu = self._menu(item)
         row.add_suffix(Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu,
                                       valign=Gtk.Align.CENTER, css_classes=["flat"],
@@ -746,6 +780,7 @@ class MainWindow(Adw.ApplicationWindow):
         first, second = Gio.Menu(), Gio.Menu()
         if item.kind == Kind.REPO:
             if item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
+                # Only in the menu (maintainer, D62), like Remove From Computer.
                 add(first, _("Get"), "win.get")
             if item.state == DiskState.FETCHED:
                 add_syncs(first)
@@ -763,6 +798,9 @@ class MainWindow(Adw.ApplicationWindow):
         if (item.kind in (Kind.FOLDER, Kind.PROJECT, Kind.LOOSE_REPO, Kind.DIR) and not item.repos
                 and self.ws.tree.entry_containing(item.path) is None):
             add(first, _("Publish to GitHub…"), "win.publish")
+        if item.kind == Kind.REPO and item.state == DiskState.FETCHED:
+            # Only in the menu (maintainer, D62): not worth a button on every row.
+            add(second, _("Remove From Computer…"), "win.free")
         if item.state != DiskState.MISSING:
             add(second, _("Rename…"), "win.rename")
         add(second, _("Remove…") if item.in_tree else _("Move to Trash…"), "win.remove")
@@ -772,28 +810,102 @@ class MainWindow(Adw.ApplicationWindow):
         return menu
 
     def _load_details(self, token: int, items: list[Item]) -> None:
-        """git status of downloaded repos, read off the UI thread."""
-        fetched = [i.path for i in items if i.kind == Kind.REPO and i.state == DiskState.FETCHED]
-        if not fetched:
-            return
-        root = self.ws.root
+        """git status of the downloaded repos on screen and below it, read off
+        the UI thread: repo rows get their detail and what they have waiting,
+        folder rows how many repos below have something waiting, and inside
+        a repo the banner says it (D60). Local only; the remotes are looked
+        at by on_check and the timer."""
+        holder = self.ws.tree.entry_containing(self.cwd) if self.cwd else None
+        base = holder.path if holder is not None else self.cwd
 
         def work():
-            out = {}
-            for p in fetched:
-                try:
-                    out[p] = labels.repo_detail(gitops.status(root / p))
-                except gitops.GitError:
-                    pass
-            GLib.idle_add(apply, out)
+            try:
+                statuses = self.ws.repo_statuses(base)
+            except Exception:       # a vanished root or folder: nothing to show
+                statuses = {}
+            GLib.idle_add(apply, statuses)
 
-        def apply(out):
-            if token == self._token:
-                for p, text in out.items():
-                    if p in self.rows:
-                        self.rows[p].set_subtitle(text)
+        def apply(statuses):
+            if token != self._token:
+                return GLib.SOURCE_REMOVE
+            self.statuses = statuses
+            for item in items:
+                row = self.rows.get(item.path)
+                if row is None:
+                    continue
+                if item.kind == Kind.REPO and item.path in statuses:
+                    st = statuses[item.path]
+                    self._color_mark(row.mark, statuses, item.path)
+                    self._fill_signals(row, labels.status_badges(st))
+                elif item.kind == Kind.FOLDER:
+                    self._fill_signals(row, labels.folder_signal_texts(tally(statuses, item.path)))
+            if self._crumb_repo is not None:
+                self._color_mark(self._crumb_repo[1], statuses, self._crumb_repo[0])
+            self._update_banner(holder.path if holder is not None else None)
+            if self.term is not None:
+                self.term.refresh_mark()
             return GLib.SOURCE_REMOVE
         threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _color_mark(image: Gtk.Image, statuses: dict, path: str) -> None:
+        style, tip = labels.repo_mark(True, statuses.get(path))
+        image.set_css_classes(["repo-mark", style])
+        image.set_tooltip_text(tip)
+
+    @staticmethod
+    def _fill_signals(row, pills: list[tuple[str, str, str]]) -> None:
+        box = row.signals
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        for kind, text, tip in pills:
+            box.append(Gtk.Label(label=text, css_classes=["caption", "signal", kind],
+                                 tooltip_text=tip or None))
+
+    def _update_banner(self, repo: str | None) -> None:
+        st = self.statuses.get(repo) if repo is not None else None
+        sig = signals(st) if st is not None else None
+        if sig is None or not sig.any:
+            self.banner.set_revealed(False)
+            self._banner_action = None
+            return
+        if sig.changed and sig.incoming and sig.outgoing:
+            # Diverged with edits: a sync can only replay commits on a clean tree.
+            mode, label = Mode.COMMIT, _("Commit and Sync…")
+        elif sig.outgoing:
+            mode, label = Mode.SYNC, _("Sync")
+        elif sig.incoming:
+            mode, label = Mode.PULL, _("Pull")
+        else:
+            mode, label = Mode.COMMIT, _("Commit and Sync…")
+        self._banner_action = (repo, mode)
+        self.banner.set_title(labels.banner_text(sig))
+        self.banner.set_button_label(label)
+        self.banner.set_revealed(True)
+
+    def _banner_clicked(self) -> None:
+        if self._banner_action is not None:
+            self.on_sync(*self._banner_action)
+
+    def on_schedule(self) -> None:
+        def save(check: int, sync: int) -> None:
+            try:
+                self.ws.set_intervals(check=check, sync=sync)
+            except (OpError, OSError) as exc:
+                self.show_error(exc)
+                return
+            self.toast(_("Schedule saved"))
+        dialogs.schedule_dialog(self, self.ws, save)
+
+    def on_check(self) -> None:
+        """Main menu: look at every remote now (D60)."""
+        if not any(self.ws.downloaded(e) for e in self.ws.entries("")):
+            self.toast(_("No downloaded repos to check"))
+            return
+        c = progress.Cancel()
+        self._last_check = time.monotonic()
+        self.run_task(lambda: self.ws.check(report=self.report, cancel=c),
+                      lambda res: self.report_results(res, "check"), label=_("Checking remotes"), cancel=c)
 
     def on_row_activated(self, _list, row) -> None:
         item = row.item
@@ -1279,13 +1391,47 @@ class MainWindow(Adw.ApplicationWindow):
             self.repos.load()
         dialogs.LoginDialog(self.ws, success).present(self)
 
-    def _auto_sync(self) -> bool:
-        """D33/D54: downloaded entries whose automatic sync is on, at start and
-        on a timer. With the window closed a problem becomes a notification:
-        a toast would go unseen."""
-        def done(results):
+    def _tick(self) -> bool:
+        """Every minute: run whatever is due (D63). Busy with something else:
+        the next minute tries again."""
+        if self.busy or not self.ws.cfg.root:
+            return GLib.SOURCE_CONTINUE
+        now = time.monotonic()
+        check, sync = due(now, self._last_check, self._last_sync,
+                          self.ws.cfg.check_interval_minutes, self.ws.cfg.sync_interval_minutes)
+        if check:
+            self._last_check = now
+        if sync:
+            self._last_sync = now
+        if check or sync:
+            self._background(check, sync)
+        return GLib.SOURCE_CONTINUE
+
+    def _background(self, check: bool, sync: bool) -> None:
+        """Look at the remotes and/or run the automatic sync (D33, D54, D60).
+        When both are due, repos with automatic sync are only synced: the
+        sync fetches anyway. With the window closed, problems and newly
+        arrived commits become one notification each, not one every time."""
+        def work(c):
+            results = []
+            if check:
+                results += self.ws.check(skip_auto=sync, report=self.report, cancel=c)
+            if sync:
+                results += self.ws.sync(auto=True, report=self.report, cancel=c)
+            return results, tally(self.ws.repo_statuses(""), "")["incoming"]
+
+        def done(res):
+            results, incoming = res
+            fresh = [p for p in incoming if p not in self._incoming_seen]
+            self._incoming_seen = set(incoming)
             bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
-            if bad and not self.get_visible():
+            if not self.get_visible():
+                if fresh:
+                    note = Gio.Notification.new(ngettext("New commits in {n} repo",
+                                                         "New commits in {n} repos",
+                                                         len(fresh)).format(n=len(fresh)))
+                    note.set_body("\n".join(fresh[:5]))
+                    self.get_application().send_notification("incoming", note)
                 # Once per problem, not every interval while it lasts.
                 new = [r for r in bad if (r.path, r.message) not in self._notified]
                 self._notified = {(r.path, r.message) for r in bad}
@@ -1302,12 +1448,10 @@ class MainWindow(Adw.ApplicationWindow):
                                   button_label=_("Details"), timeout=0)
                 toast.connect("button-clicked", lambda *_a: self.report_results(bad, "sync"))
                 self.toasts.add_toast(toast)
-        if any(self.ws.effective(e.path).level > Level.FREE for e in self.ws.entries("")):
+        if any(self.ws.downloaded(e) for e in self.ws.entries("")):
             c = progress.Cancel()
-            self.run_task(lambda: self.ws.sync(auto=True, report=self.report, cancel=c), done, quiet=True,
-                          cancel=c,
-                          label=_("Syncing in the background"))
-        return GLib.SOURCE_CONTINUE
+            self.run_task(lambda: work(c), done, quiet=True, cancel=c,
+                          label=_("Checking remotes") if check else _("Syncing"))
 
     # ---- debugging (screenshots for Claude's checks) -------------------
 

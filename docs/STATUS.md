@@ -115,6 +115,17 @@ after the first release.
   minute. Then: Sync Now a plain drop-down, actions at the right edge of
   the bar; sync setting shown as ⇅ Varsayılan / Kapalı / Açık / Açık
   (commit), no Varsayılan at the root (D58).
+  Repo marks in the list (D59). Remotes watched: fetch every 15 min and on
+  demand, pills on repo rows, counts on folder rows, banner inside a repo,
+  notification for new commits while hidden (D60). Checked in broadway with
+  a repo that was behind, ahead and dirty at once, and a scripted menu check
+  and timer run.
+  Marks and badges unified (D61): red / yellow / blue / green repo mark in
+  list, address row and terminal header, "Uzak +N" badge, subtitles turned
+  into badges that wrap, beside the name; Get and Remove From Computer only in the
+  row menu (D62).
+  Zamanlama… in the main menu: remote check and automatic sync each with
+  its own interval, 15 minutes by default (D63).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -123,7 +134,7 @@ after the first release.
   English; translate them where the GUI displays them.
 - File manager: list view only (no grid), no copy, no drag and drop, no
   multi-select; folder exclusion editable only at first run; no PAT paste in
-  the GUI (CLI has `login --with-token`); no settings window (interval).
+  the GUI (CLI has `login --with-token`); no settings window (intervals are in Zamanlama…, D63).
 - Folder-level sync settings are not re-keyed when an import renames a folder
   (entry-level ones are). Dangling keys are harmless but may be inherited if
   a folder of the same name reappears.

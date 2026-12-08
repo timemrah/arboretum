@@ -524,6 +524,18 @@ class Workspace:
 
     # ---- sync levels ---------------------------------------------------
 
+    def set_intervals(self, check: int | None = None, sync: int | None = None) -> None:
+        """How often the remotes are looked at and automatic sync runs, in
+        minutes (D63)."""
+        for value in (check, sync):
+            if value is not None and not config.valid_interval(value):
+                raise OpError(f"an interval must be {config.INTERVAL_MIN} to {config.INTERVAL_MAX} minutes")
+        if check is not None:
+            self.cfg.check_interval_minutes = check
+        if sync is not None:
+            self.cfg.sync_interval_minutes = sync
+        self.cfg.save()
+
     def set_level(self, path: str, level: str | None = None, clear: bool = False) -> Effective:
         path = self.tree_path(path)
         if path and path not in self.tree.entries and path not in self.tree.all_folders():
@@ -696,6 +708,33 @@ class Workspace:
         self._explain_not_found(results)
         self._record(results)
         return results
+
+    def check(self, skip_auto: bool = False, report: progress.Reporter | None = None,
+              cancel: progress.Cancel | None = None) -> list[Result]:
+        """Fetch every downloaded repo so its status shows what the remote
+        has (D60). *skip_auto*: leave out repos whose automatic sync is on;
+        the timer syncs those right after, which fetches anyway."""
+        entries = [e for e in self.entries("") if self.downloaded(e)
+                   and not (skip_auto and mode_for(self.effective(e.path).level))]
+        envs = self._envs(entries)
+        results = self._run_entries(
+            entries, lambda e, rep: engine.check_repo(self.root, e, envs[e.path], rep, cancel), report)
+        self._explain_not_found(results)
+        self.state.last_check = _now()
+        self.state.save()
+        return results
+
+    def repo_statuses(self, base: str = "") -> dict[str, RepoStatus]:
+        """git status of every downloaded repo at or below *base*; local
+        only, no network. Repos git cannot read are left out."""
+        out = {}
+        for e in self.entries(base):
+            if disk.probe(self.root, e) == DiskState.FETCHED:
+                try:
+                    out[e.path] = gitops.status(self.root / e.path)
+                except gitops.GitError:
+                    pass
+        return out
 
     def downloaded(self, entry: Entry) -> bool:
         """On disk in some form. A folder in a wrong state still counts: sync

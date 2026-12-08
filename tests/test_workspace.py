@@ -317,3 +317,37 @@ def test_sync_now_runs_the_chosen_mode_whatever_the_setting(tmp_path, make_remot
     res = ws.sync(["tool"], mode=Mode.COMMIT, message="by hand")
     assert res[0].actions == ["commit", "push"]
     assert git("log", "-1", "--format=%s", cwd=rem.bare) == "by hand"
+
+
+def test_check_fetches_downloaded_repos_and_statuses_tell_what_waits(tmp_path, make_remote, monkeypatch,
+                                                                     fake_trash):
+    a, b, c = make_remote("a"), make_remote("b"), make_remote("c")
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(tmp_path / "root")
+    for rem in (a, b, c):
+        ws.place(rem.url, "WEB")
+    ws.get(["WEB/a", "WEB/b"])                       # c stays a placeholder
+    ws.set_level("WEB/b", "L2")
+    a.push_change("x", "1")
+    b.push_change("y", "1")
+    res = ws.check(skip_auto=True)                   # b is left to the timer's sync
+    assert [r.path for r in res] == ["WEB/a"] and ws.state.last_check
+    statuses = ws.repo_statuses("WEB")
+    assert set(statuses) == {"WEB/a", "WEB/b"}
+    assert (statuses["WEB/a"].behind, statuses["WEB/b"].behind) == (1, 0)
+    assert {r.path for r in ws.check()} == {"WEB/a", "WEB/b"}
+    assert ws.repo_statuses("WEB")["WEB/b"].behind == 1
+
+
+def test_intervals_are_set_checked_and_kept(tmp_path, monkeypatch, fake_trash):
+    # D63: two schedules, 15 minutes each by default.
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    assert (ws.cfg.check_interval_minutes, ws.cfg.sync_interval_minutes) == (15, 15)
+    ws.set_intervals(check=5, sync=60)
+    assert (Config.load().check_interval_minutes, Config.load().sync_interval_minutes) == (5, 60)
+    for bad in (0, -3, 24 * 60 + 1):
+        with pytest.raises(OpError):
+            ws.set_intervals(check=bad)
+    raw = (config.config_dir() / "config.json")
+    raw.write_text(raw.read_text().replace('"check_interval_minutes": 5', '"check_interval_minutes": "x"'))
+    assert Config.load().check_interval_minutes == 15        # unusable value: the default

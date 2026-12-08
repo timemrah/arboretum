@@ -242,3 +242,25 @@ def test_stopped_runs_skip_what_has_not_started(make_remote, tmp_path):
     assert gitops.status(root / "r").behind == 0       # not even fetched
     r = engine.get(root, Entry("other", rem.url), cancel=cancel)
     assert r.outcome == "skipped" and not (root / "other").exists()
+
+
+def test_check_only_looks_at_the_remote(make_remote, tmp_path):
+    # D60: a fetch; the branch, the user's commit and edits stay as they are.
+    rem = make_remote()
+    root = tmp_path / "root"
+    e = clone_to(rem, root, "r")
+    (root / "r/mine.txt").write_text("m")
+    git("add", "mine.txt", cwd=root / "r")
+    git("commit", "-qm", "mine", cwd=root / "r")
+    (root / "r/README").write_text("editing\n")
+    head = git("rev-parse", "HEAD", cwd=root / "r")
+    rem.push_change("theirs.txt", "t")
+    remote_before = rem.head()
+    r = engine.check_repo(root, e)
+    assert (r.outcome, r.actions) == ("ok", [])
+    st = gitops.status(root / "r")
+    assert (st.behind, st.ahead, st.changed) == (1, 1, 1)
+    assert git("rev-parse", "HEAD", cwd=root / "r") == head
+    assert (root / "r/README").read_text() == "editing\n" and not (root / "r/theirs.txt").exists()
+    assert rem.head() == remote_before
+    assert engine.check_repo(root, Entry("missing", rem.url)).outcome == "skipped"

@@ -28,9 +28,16 @@ CSS = """
 .crumb-here { font-weight: 700; margin: 0 8px; }
 row.placed { background-color: alpha(@success_color, 0.13); }
 image.folder-mark { -gtk-icon-size: 18px; }
-image.folder-mark.repo { color: @success_color; }
-image.folder-mark.absent { color: @warning_color; }
-image.folder-mark.plain { color: @error_color; }
+image.repo-mark.clean { color: @success_color; }
+image.repo-mark.dirty { color: @warning_color; }
+image.repo-mark.ahead { color: @blue_2; }
+image.repo-mark.absent { color: @error_color; }
+.signal { padding: 1px 8px; border-radius: 99px; font-weight: 700; }
+.signal.neutral { background: alpha(currentColor, 0.10); font-weight: normal; }
+.signal.ok { background: alpha(@success_bg_color, 0.20); color: @success_color; font-weight: normal; }
+.signal.problem { background: alpha(@error_bg_color, 0.25); color: @error_color; }
+.signal.incoming, .signal.outgoing { background: alpha(@blue_3, 0.25); color: @blue_2; }
+.signal.changed { background: alpha(@warning_bg_color, 0.30); color: @warning_color; }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .taskbar { padding: 8px 16px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }

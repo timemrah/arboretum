@@ -493,3 +493,68 @@ follow, and Off there keeps no setting at all. Below the root Default comes
 first; the open list adds what it means right now ("üst klasör: Açık"), the
 button shows only "Varsayılan". Row badges use the same icon and word.
 
+## D59 — Repos look like repos in the list (maintainer, 2026-12-08, M3)
+A downloaded repo had the same folder icon as a plain folder. Rows now use
+the terminal panel's marks (D53): the repo icon in green for a repo on this
+computer, in yellow for one not downloaded, uncoloured for a git repo the
+tree does not hold; folders and project folders keep the folder icon. The
+address row shows the same mark for a repo.
+
+## D60 — The remotes are watched and what waits is shown at every level (maintainer, 2026-12-08, M3)
+The maintainer wants to know, without asking, when a downloaded repo has new
+commits on its remote, changes not committed or commits not pushed, "in the
+repo's folder and inside it, in plain sight".
+- At start and every 15 minutes (with the automatic sync, D33) every
+  downloaded repo is fetched: `git fetch` only, which moves remote-tracking
+  refs and never the branch, the working tree or the user's commits. Repos
+  with automatic sync on are left to the sync right after, which fetches
+  anyway. "Uzakları şimdi kontrol et" in the main menu does it at once;
+  both can be stopped (D56).
+- Repo rows show coloured pills: "↓ 2 yeni commit" (blue), "↑ 1 gönderilmedi"
+  (green), "✎ 3 değişiklik" (yellow; changed, new and conflicted files). The
+  subtitle keeps the branch and problems only.
+- Folder rows show how many repos below have each ("↓ 2 repo"), the tooltip
+  lists them: a waiting repo is seen from the root down.
+- Inside a repo a banner says it all in one sentence with the action that
+  settles it: Çek, Senkronla, or Commit et ve senkronla… (also when edits
+  and diverged history make a plain sync impossible).
+- With the window closed, newly arrived commits become one notification
+  per repo, not one per interval.
+Statuses are read locally (`git status`) on every listing, off the UI thread.
+
+## D61 — One mark, the maintainer's colours, badges instead of subtitles (maintainer, 2026-12-08, M3)
+Supersedes the colours of D53 and D59 and the pill wording of D60.
+- The folder list, the address row and the terminal header show the same
+  mark. A tree repo's colour: red not downloaded, yellow changes not
+  committed, blue commits not pushed, green all committed and pushed
+  (changes win over unpushed commits: a commit comes first). A git repo
+  outside the tree and every folder are plain (the red folder of D53 is
+  gone: "unnecessary").
+- Commits waiting on the remote are a blue badge "Uzak +N" on the repo's row
+  and in the terminal header; a folder row says "Uzak: N repo". Unpushed
+  commits and changes keep their badges ("↑ N gönderilmedi", "✎ N değişiklik").
+- What used to be a repo's subtitle ("İndirilmedi", "master · güncel", "Git
+  reposu, ağaçta değil", ...) is badges: branch, problems, what waits, or
+  "güncel". Folder rows keep "N repo" as their subtitle. The badges wrap
+  onto another line before squeezing the name (a narrow row once showed
+  "l-i-b").
+
+## D62 — Badges beside the name, Remove From Computer as an icon (maintainer, 2026-12-08, M3)
+The badges of D61 (branch, "güncel", "Uzak +N", ...) sit right after the
+name on the left, not at the row's right edge; the row's name and badges
+are built by hand since an action row's title takes no widgets. A folder's
+"N repo" is a line under its name. "Bilgisayardan kaldır…" left the row:
+first a trash icon, then, at the maintainer's word, only an item in the
+row's ⋮ menu (it still asks first, D35). Get moved there too, at the
+maintainer's word; inside a repo not downloaded the big Get button stays.
+Only the setting badge, the warning and the ⋮ menu remain at the right.
+
+## D63 — Remote check and automatic sync have their own schedules (maintainer, 2026-12-08, M3)
+The maintainer wants to set how often each runs; both were one 15-minute
+timer. Main menu → Zamanlama… sets "Uzak kontrolü" and "Otomatik senkron"
+in minutes (1 to 1440, default 15 each; `check_interval_minutes`,
+`sync_interval_minutes`). A one-minute tick runs whatever is due
+(`syncrules.due`); both run at start; a busy minute is retried the next.
+When both are due, repos with automatic sync are only synced (the sync
+fetches anyway). A stored value the app cannot use reads as the default.
+

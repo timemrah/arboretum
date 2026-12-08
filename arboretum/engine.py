@@ -167,6 +167,27 @@ def sync_repo(root: Path, entry: Entry, mode: Mode, machine_name: str,
     return Result(entry.path, ERROR, "gave up after too many steps", actions)
 
 
+def check_repo(root: Path, entry: Entry, env: dict[str, str] | None = None,
+               report: progress.Reporter | None = None, cancel: progress.Cancel | None = None) -> Result:
+    """Look at the remote (D60): `git fetch` only, which moves the
+    remote-tracking refs and nothing else. The working tree, the branches
+    and the user's commits stay exactly as they are; afterwards `git status`
+    tells how far behind or ahead the repo is."""
+    if cancel and cancel.cancelled:
+        return Result(entry.path, SKIPPED, STOPPED)
+    if probe(root, entry) != DiskState.FETCHED:
+        return Result(entry.path, SKIPPED, "not downloaded")
+    try:
+        if report:
+            report(progress.Progress(progress.FETCH, entry.path))
+        gitops.fetch(root / entry.path, env, _git_reporter(report, entry.path, progress.FETCH), cancel)
+    except gitops.Cancelled:
+        return Result(entry.path, SKIPPED, STOPPED)
+    except gitops.GitError as exc:
+        return _failure(entry.path, "fetch", exc, [])
+    return Result(entry.path, OK, "checked")
+
+
 def run_parallel(fn: Callable[[Entry], Result], entries: Iterable[Entry]) -> list[Result]:
     entries = list(entries)
     if len(entries) <= 1:

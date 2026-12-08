@@ -14,6 +14,7 @@ from pathlib import Path
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from arboretum import browse, disk
+from arboretum.gui import labels
 from arboretum.gui.i18n import _
 
 try:
@@ -58,6 +59,10 @@ class TerminalPanel:
         # repo not downloaded yet in yellow, a plain folder in red.
         self.kind = Gtk.Image(visible=False, margin_start=6)
         header.pack_start(self.kind)
+        # "Remote +N" as on the repo's row (D61).
+        self.remote = Gtk.Label(visible=False, valign=Gtk.Align.CENTER,
+                                css_classes=["caption", "signal", "incoming"])
+        header.pack_start(self.remote)
         self.view.add_top_bar(header)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True)
@@ -122,6 +127,7 @@ class TerminalPanel:
             self.title.set_title(_("Terminal"))
             self.title.set_subtitle("")
             self.kind.set_visible(False)
+            self.remote.set_visible(False)
             self.stack.set_visible_child_name("none")
             return
         self.title.set_title(Path(path).name if path else Path(self.win.ws.cfg.root).name)
@@ -136,18 +142,33 @@ class TerminalPanel:
         if focus:
             term.grab_focus()
 
+    def refresh_mark(self) -> None:
+        """The window read new git statuses: recolour the mark."""
+        if self.current is not None:
+            self._mark(self.current)
+
     def _mark(self, path: str) -> None:
-        if browse.git_folder(self.win.ws.root, path):
-            icon, style, tip = "arboretum-repo-symbolic", "repo", _("Git repo")
-        elif path in self.win.ws.tree.entries:
-            # The maintainer's yellow: a repo of the tree, its folder still empty.
-            icon, style, tip = "arboretum-repo-symbolic", "absent", _("Repo not downloaded yet")
+        """The same mark as the folder list (D61): a tree repo coloured by
+        its state, a git repo outside the tree and a plain folder plain."""
+        ws = self.win.ws
+        entry = ws.tree.entry_containing(path) if path else None
+        st = None
+        if entry is not None:
+            st = self.win.statuses.get(entry.path)
+            downloaded = st is not None or ws.downloaded(entry)
+            style, tip = labels.repo_mark(downloaded, st)
+            icon, classes = labels.REPO_ICON, ["folder-mark", "repo-mark", style]
+        elif browse.git_folder(ws.root, path):
+            icon, classes, tip = labels.REPO_ICON, ["folder-mark"], _("Git repo, not in the tree")
         else:
-            icon, style, tip = "folder-symbolic", "plain", _("Plain folder, not a git repo")
+            icon, classes, tip = "folder-symbolic", ["folder-mark"], _("Folder")
         self.kind.set_from_icon_name(icon)
-        self.kind.set_css_classes(["folder-mark", style])
+        self.kind.set_css_classes(classes)
         self.kind.set_tooltip_text(tip)
         self.kind.set_visible(True)
+        behind = st.behind if st is not None else 0
+        self.remote.set_label(_("Remote +{n}").format(n=behind))
+        self.remote.set_visible(behind > 0)
 
     @staticmethod
     def _page(path: str) -> str:

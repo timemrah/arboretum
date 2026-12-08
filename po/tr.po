@@ -615,9 +615,6 @@ msgstr "Projeler klasörü değiştiriliyor"
 msgid "Opening the tree file"
 msgstr "Ağaç dosyası açılıyor"
 
-msgid "Syncing in the background"
-msgstr "Arka planda senkronlanıyor"
-
 msgid "Moving"
 msgstr "Taşınıyor"
 
@@ -656,15 +653,6 @@ msgstr "Klasör seçilmedi"
 
 msgid "Click a folder in the list, or open one, to get a terminal in it. Each folder keeps its own terminal."
 msgstr "Terminal açmak için listede bir klasöre tıklayın ya da içine girin. Her klasörün kendi terminali olur."
-
-msgid "Git repo"
-msgstr "Git reposu"
-
-msgid "Repo not downloaded yet"
-msgstr "Repo henüz indirilmedi"
-
-msgid "Plain folder, not a git repo"
-msgstr "Düz klasör, git reposu değil"
 
 msgid "Commit and Sync"
 msgstr "Commit et ve senkronla"
@@ -776,3 +764,110 @@ msgstr "Commit'li otomatik senkron açılsın mı?"
 
 msgid "Turn on automatic sync?"
 msgstr "Otomatik senkron açılsın mı?"
+
+msgid "New commits on the remote"
+msgstr "Uzakta yeni commit'ler"
+
+msgid "Commits not pushed"
+msgstr "Gönderilmemiş commit'ler"
+
+msgid "Changes not committed"
+msgstr "Commit edilmemiş değişiklikler"
+
+msgid "Check Remotes Now"
+msgstr "Uzakları şimdi kontrol et"
+
+msgid "Sync"
+msgstr "Senkronla"
+
+msgid "No downloaded repos to check"
+msgstr "Kontrol edilecek indirilmiş repo yok"
+
+msgid "Checking remotes"
+msgstr "Uzaklar kontrol ediliyor"
+
+msgid "Remotes checked"
+msgstr "Uzaklar kontrol edildi"
+
+msgid "↑ {n} repo"
+msgid_plural "↑ {n} repos"
+msgstr[0] "↑ {n} repo"
+msgstr[1] "↑ {n} repo"
+
+msgid "✎ {n} repo"
+msgid_plural "✎ {n} repos"
+msgstr[0] "✎ {n} repo"
+msgstr[1] "✎ {n} repo"
+
+msgid "{n} new commit on the remote"
+msgid_plural "{n} new commits on the remote"
+msgstr[0] "Uzakta {n} yeni commit var"
+msgstr[1] "Uzakta {n} yeni commit var"
+
+msgid "{n} commit not pushed"
+msgid_plural "{n} commits not pushed"
+msgstr[0] "{n} commit gönderilmedi"
+msgstr[1] "{n} commit gönderilmedi"
+
+msgid "{n} change not committed"
+msgid_plural "{n} changes not committed"
+msgstr[0] "{n} değişiklik commit edilmedi"
+msgstr[1] "{n} değişiklik commit edilmedi"
+
+msgid "↑ {n} not pushed"
+msgid_plural "↑ {n} not pushed"
+msgstr[0] "↑ {n} gönderilmedi"
+msgstr[1] "↑ {n} gönderilmedi"
+
+msgid "✎ {n} change"
+msgid_plural "✎ {n} changes"
+msgstr[0] "✎ {n} değişiklik"
+msgstr[1] "✎ {n} değişiklik"
+
+msgid "New commits in {n} repo"
+msgid_plural "New commits in {n} repos"
+msgstr[0] "{n} repoda yeni commit var"
+msgstr[1] "{n} repoda yeni commit var"
+
+msgid "Everything committed and pushed"
+msgstr "Her şey commit edildi ve gönderildi"
+
+msgid "Branch"
+msgstr "Dal"
+
+msgid "Remote: {n} repo"
+msgid_plural "Remote: {n} repos"
+msgstr[0] "Uzak: {n} repo"
+msgstr[1] "Uzak: {n} repo"
+
+msgid "Remote +{n}"
+msgstr "Uzak +{n}"
+
+msgid "The remote has {n} commit this computer does not have yet"
+msgid_plural "The remote has {n} commits this computer does not have yet"
+msgstr[0] "Uzakta bu bilgisayarda henüz olmayan {n} commit var"
+msgstr[1] "Uzakta bu bilgisayarda henüz olmayan {n} commit var"
+
+msgid "Folder"
+msgstr "Klasör"
+
+msgid "Remove From Computer…"
+msgstr "Bilgisayardan kaldır…"
+
+msgid "Schedule"
+msgstr "Zamanlama"
+
+msgid "Schedule…"
+msgstr "Zamanlama…"
+
+msgid "Schedule saved"
+msgstr "Zamanlama kaydedildi"
+
+msgid "Remote check"
+msgstr "Uzak kontrolü"
+
+msgid "minutes"
+msgstr "dakika"
+
+msgid "Remote check looks at every downloaded repo and changes nothing. Automatic sync runs for folders whose sync is On or On (commit). Both run when Arboretum starts and then every so many minutes, also with the window closed."
+msgstr "Uzak kontrolü indirilmiş tüm repolara bakar, hiçbir şeyi değiştirmez. Otomatik senkron, senkronu Açık ya da Açık (commit) olan klasörlerde çalışır. İkisi de Arboretum açılınca çalışır, sonra belirtilen dakikada bir tekrarlar; pencere kapalıyken de."

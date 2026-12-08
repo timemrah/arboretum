@@ -2,7 +2,7 @@ import pytest
 
 from arboretum import levels, paths, progress, remotes
 from arboretum.levels import Level
-from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action
+from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action, signals, tally
 from arboretum.tree import Entry, Tree, TreeError, diff, merge3
 
 # ---- paths ---------------------------------------------------------------
@@ -245,3 +245,26 @@ def test_retired_pull_only_level_reads_as_free():
 ])
 def test_git_progress_lines(line, want):
     assert progress.parse_git(line) == want
+
+
+def test_signals_and_folder_tally():
+    # D60: what a repo has waiting, and which repos below a folder have it.
+    a = st(behind=2)
+    b = st(ahead=1, changed=1, untracked=2)
+    c = st()
+    assert signals(a).incoming == 2 and not signals(a).outgoing and signals(a).any
+    assert (signals(b).outgoing, signals(b).changed) == (1, 3) and not signals(c).any
+    statuses = {"WEB/a": a, "WEB/sub/b": b, "WEBX/c": c, "DESK/d": st(behind=1)}
+    assert tally(statuses, "WEB") == {"incoming": ["WEB/a"], "outgoing": ["WEB/sub/b"],
+                                      "changed": ["WEB/sub/b"]}
+    assert tally(statuses, "")["incoming"] == ["DESK/d", "WEB/a"]
+    assert tally(statuses, "WEBX") == {"incoming": [], "outgoing": [], "changed": []}
+
+
+
+def test_check_and_sync_keep_their_own_schedules():
+    from arboretum.syncrules import due
+    assert due(0, None, None, 15, 60) == (True, True)            # at start: both
+    assert due(10 * 60, 0, 0, 15, 60) == (False, False)
+    assert due(15 * 60, 0, 0, 15, 60) == (True, False)
+    assert due(60 * 60, 50 * 60, 0, 15, 60) == (False, True)

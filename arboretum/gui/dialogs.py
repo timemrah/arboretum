@@ -10,7 +10,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
-from arboretum import github, levels, paths
+from arboretum import config, github, levels, paths
 from arboretum.gui.i18n import _
 from arboretum.gui.labels import level_help, level_name
 from arboretum.levels import Level
@@ -140,6 +140,37 @@ def level_dialog(parent: Gtk.Widget, ws, path: str,
     d.set_default_response("save")
     d.set_close_response("cancel")
     d.connect("response", lambda _d, r: r == "save" and on_save(chosen_setting(ch, level_row.get_selected())))
+    d.present(parent)
+
+
+def schedule_dialog(parent: Gtk.Widget, ws, on_save: Callable[[int, int], None]) -> None:
+    """Main menu → Schedule (D63): how often the remotes are looked at and
+    how often automatic sync runs, in minutes."""
+    def spin(title: str, subtitle: str, value: int) -> Adw.SpinRow:
+        row = Adw.SpinRow.new_with_range(config.INTERVAL_MIN, config.INTERVAL_MAX, 1)
+        row.set_title(title)
+        row.set_subtitle(subtitle)
+        row.set_value(value)
+        return row
+    check = spin(_("Remote check"), _("minutes"), ws.cfg.check_interval_minutes)
+    sync = spin(_("Automatic sync"), _("minutes"), ws.cfg.sync_interval_minutes)
+    rows = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+    rows.append(check)
+    rows.append(sync)
+    d = Adw.AlertDialog(heading=_("Schedule"),
+                        body=_("Remote check looks at every downloaded repo and changes nothing. "
+                               "Automatic sync runs for folders whose sync is On or On (commit). "
+                               "Both run when Arboretum starts and then every so many minutes, "
+                               "also with the window closed."))
+    d.set_extra_child(rows)
+    d.set_prefer_wide_layout(True)
+    d.add_response("cancel", _("Cancel"))
+    d.add_response("save", _("Save"))
+    d.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+    d.set_default_response("save")
+    d.set_close_response("cancel")
+    d.connect("response", lambda _d, r: r == "save" and on_save(int(check.get_value()),
+                                                                 int(sync.get_value())))
     d.present(parent)
 
 

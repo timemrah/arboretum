@@ -92,3 +92,47 @@ def next_action(mode: Mode, st: RepoStatus, committed: bool = False) -> Decision
                             needs_user=True)
         return Decision(Action.REBASE)
     return Decision(Action.DONE, "up to date")
+
+
+@dataclass(frozen=True)
+class Signals:
+    """What a repo has waiting, in the user's terms (D60)."""
+    incoming: int = 0       # commits on the remote not here yet
+    outgoing: int = 0       # commits here not on the remote yet
+    changed: int = 0        # files changed or new, not committed
+
+    @property
+    def any(self) -> bool:
+        return bool(self.incoming or self.outgoing or self.changed)
+
+
+def signals(st: RepoStatus) -> Signals:
+    return Signals(st.behind, st.ahead, st.changed + st.untracked + st.conflicted)
+
+
+def tally(statuses: dict[str, RepoStatus], base: str) -> dict[str, list[str]]:
+    """Repos at or below *base* ("" = all) with something waiting, by kind:
+    {"incoming": [...], "outgoing": [...], "changed": [...]}, paths sorted.
+    A folder shows these counts so a waiting repo is seen from above (D60)."""
+    out: dict[str, list[str]] = {"incoming": [], "outgoing": [], "changed": []}
+    for path in sorted(statuses):
+        if base and not (path == base or path.startswith(base + "/")):
+            continue
+        sig = signals(statuses[path])
+        if sig.incoming:
+            out["incoming"].append(path)
+        if sig.outgoing:
+            out["outgoing"].append(path)
+        if sig.changed:
+            out["changed"].append(path)
+    return out
+
+
+def due(now: float, last_check: float | None, last_sync: float | None,
+        check_minutes: int, sync_minutes: int) -> tuple[bool, bool]:
+    """Whether the remote check and the automatic sync are due (D63): each
+    on its own schedule, both at once when the app starts (None = never
+    ran). Times in seconds, monotonic."""
+    check = last_check is None or now - last_check >= check_minutes * 60
+    sync = last_sync is None or now - last_sync >= sync_minutes * 60
+    return check, sync

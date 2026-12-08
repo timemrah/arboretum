@@ -45,6 +45,10 @@ No online account, no server of ours, no mirror of anyone's remote.
 - "Sync Now" is separate and chosen each time: sync (pull and push), pull
   only, or commit and sync with a message. It works on the downloaded repos
   of the folder on screen; nothing ever downloads except Get (D48, D54).
+- Arboretum looks at the remotes of downloaded repos every 15 minutes and
+  shows what is waiting where it is seen: new commits on the remote,
+  changes not committed, commits not pushed, on the repo, on every folder
+  above it and inside it with the action that settles it (D60).
 - A Terminal panel on the right (in the place of the repos panel) gives every
   downloaded repo its own terminal in its folder: click a repo, or go into
   it, and its terminal shows; the others keep running (D49).

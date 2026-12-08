@@ -25,6 +25,15 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+msgid "Remote check"
+msgstr ""
+
+msgid "minutes"
+msgstr ""
+
+msgid "Automatic sync"
+msgstr ""
+
 msgid "Commit and Sync"
 msgstr ""
 
@@ -34,10 +43,13 @@ msgstr ""
 msgid "Runs when Arboretum starts and every {n} minutes while it runs, also with the window closed."
 msgstr ""
 
-msgid "Automatic sync"
+msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
 msgstr ""
 
-msgid "Applies to this item and to everything inside it that has no setting of its own. Only this computer is affected."
+msgid "Schedule"
+msgstr ""
+
+msgid "Remote check looks at every downloaded repo and changes nothing. Automatic sync runs for folders whose sync is On or On (commit). Both run when Arboretum starts and then every so many minutes, also with the window closed."
 msgstr ""
 
 msgid "Which folders belong to the tree?"
@@ -74,6 +86,9 @@ msgid "Login failed: {reason}"
 msgstr ""
 
 msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
+msgstr ""
+
+msgid "Everything committed and pushed"
 msgstr ""
 
 msgid "Not in git; stays on this computer"
@@ -118,6 +133,18 @@ msgstr ""
 msgid "Your changes, new files included, are committed with this message, then new commits are pulled and yours are pushed."
 msgstr ""
 
+msgid "Not downloaded"
+msgstr ""
+
+msgid "Downloaded"
+msgstr ""
+
+msgid "Changes not committed"
+msgstr ""
+
+msgid "Commits not pushed"
+msgstr ""
+
 msgid "Folder missing; it is created again on the next refresh"
 msgstr ""
 
@@ -140,6 +167,12 @@ msgid "no upstream"
 msgstr ""
 
 msgid "up to date"
+msgstr ""
+
+msgid "Branch"
+msgstr ""
+
+msgid "New commits on the remote"
 msgstr ""
 
 msgid "{n} repo"
@@ -189,13 +222,22 @@ msgstr ""
 msgid "{done} of {total} finished"
 msgstr ""
 
-msgid "Not downloaded"
-msgstr ""
+msgid "Remote: {n} repo"
+msgid_plural "Remote: {n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "↑ {n} repo"
+msgid_plural "↑ {n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "✎ {n} repo"
+msgid_plural "✎ {n} repos"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Folder missing"
-msgstr ""
-
-msgid "Downloaded"
 msgstr ""
 
 msgid "Holds a different repository; left alone"
@@ -230,6 +272,39 @@ msgstr[1] ""
 
 msgid "/s"
 msgstr ""
+
+msgid "{n} new commit on the remote"
+msgid_plural "{n} new commits on the remote"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} commit not pushed"
+msgid_plural "{n} commits not pushed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} change not committed"
+msgid_plural "{n} changes not committed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Remote +{n}"
+msgstr ""
+
+msgid "The remote has {n} commit this computer does not have yet"
+msgid_plural "The remote has {n} commits this computer does not have yet"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "↑ {n} not pushed"
+msgid_plural "↑ {n} not pushed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "✎ {n} change"
+msgid_plural "✎ {n} changes"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{n} commit to push"
 msgid_plural "{n} commits to push"
@@ -341,25 +416,22 @@ msgstr ""
 msgid "Terminal closed"
 msgstr ""
 
-msgid "Git repo"
-msgstr ""
-
 msgid "No folder selected"
 msgstr ""
 
 msgid "Click a folder in the list, or open one, to get a terminal in it. Each folder keeps its own terminal."
 msgstr ""
 
-msgid "Repo not downloaded yet"
-msgstr ""
-
-msgid "Plain folder, not a git repo"
+msgid "Folder"
 msgstr ""
 
 msgid "The terminal could not start"
 msgstr ""
 
 msgid "Refresh"
+msgstr ""
+
+msgid "Check Remotes Now"
 msgstr ""
 
 msgid "Open in Files"
@@ -375,6 +447,9 @@ msgid "Export Tree File…"
 msgstr ""
 
 msgid "Log In to GitHub…"
+msgstr ""
+
+msgid "Schedule…"
 msgstr ""
 
 msgid "Start at Login"
@@ -501,6 +576,9 @@ msgstr ""
 msgid "Publish to GitHub…"
 msgstr ""
 
+msgid "Remove From Computer…"
+msgstr ""
+
 msgid "Rename…"
 msgstr ""
 
@@ -508,6 +586,15 @@ msgid "Remove…"
 msgstr ""
 
 msgid "Move to Trash…"
+msgstr ""
+
+msgid "Schedule saved"
+msgstr ""
+
+msgid "No downloaded repos to check"
+msgstr ""
+
+msgid "Checking remotes"
 msgstr ""
 
 msgid "Every repo below this folder that is not downloaded yet is cloned now."
@@ -590,17 +677,7 @@ msgid_plural "{n} repos need attention"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "{n} repo downloaded"
-msgid_plural "{n} repos downloaded"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "{n} repo synced"
-msgid_plural "{n} repos synced"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Nothing to do"
+msgid "Remotes checked"
 msgstr ""
 
 msgid "Create folders, or open Repos and place your GitHub repos here."
@@ -616,6 +693,9 @@ msgid "Automatic sync saved"
 msgstr ""
 
 msgid "More"
+msgstr ""
+
+msgid "Sync"
 msgstr ""
 
 msgid "Downloading"
@@ -685,18 +765,31 @@ msgstr ""
 msgid "kept this computer’s version"
 msgstr ""
 
-msgid "Syncing in the background"
-msgstr ""
-
 msgid "Stopped: {done} finished, {left} repo left as it was"
 msgid_plural "Stopped: {done} finished, {left} repos left as they were"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{n} repo downloaded"
+msgid_plural "{n} repos downloaded"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{n} repo synced"
+msgid_plural "{n} repos synced"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Nothing to do"
+msgstr ""
+
 msgid "Turn On"
 msgstr ""
 
 msgid "Open"
+msgstr ""
+
+msgid "Pull"
 msgstr ""
 
 msgid "Download {n} repo?"
@@ -716,9 +809,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Changes from {machine}"
-msgstr ""
-
-msgid "Pull"
 msgstr ""
 
 msgid "Remove “{name}”?"
@@ -773,3 +863,8 @@ msgstr ""
 
 msgid "Move to Trash"
 msgstr ""
+
+msgid "New commits in {n} repo"
+msgid_plural "New commits in {n} repos"
+msgstr[0] ""
+msgstr[1] ""

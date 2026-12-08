@@ -7,7 +7,7 @@ from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
 from arboretum.levels import Level
-from arboretum.syncrules import Mode, RepoStatus
+from arboretum.syncrules import Mode, RepoStatus, Signals
 
 SYNC_ICON = "arboretum-sync-symbolic"
 
@@ -46,17 +46,54 @@ def mode_help(mode: Mode) -> str:
                           "force-pushed; where work conflicts, nothing changes and you are told.")
 
 
+REPO_ICON = "arboretum-repo-symbolic"
+
+
 def icon(item: Item) -> str:
+    """A repo shows the repo mark, a folder the folder icon (D59): the
+    maintainer could not tell a downloaded repo from a plain folder."""
     if item.kind == Kind.FILE:
         return "text-x-generic-symbolic"
     if item.kind == Kind.LINK:
         return "emblem-symbolic-link-symbolic"
     if item.kind == Kind.REPO:
-        if item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
-            return "folder-remote-symbolic"
-        if item.state != DiskState.FETCHED:
-            return "dialog-warning-symbolic"
+        if item.state in (DiskState.FETCHED, DiskState.PLACEHOLDER, DiskState.MISSING):
+            return REPO_ICON
+        return "dialog-warning-symbolic"
+    if item.kind == Kind.LOOSE_REPO:
+        return REPO_ICON
     return "folder-symbolic"
+
+
+def repo_mark(downloaded: bool, st: RepoStatus | None) -> tuple[str, str]:
+    """Colour and tooltip of a tree repo's mark, the same in the list, the
+    address row and the terminal header (D61, the maintainer's colours):
+    red not downloaded, yellow changes not committed, blue commits not
+    pushed, green all committed and pushed. Changes win over unpushed
+    commits: they need a commit first."""
+    if not downloaded:
+        return "absent", _("Not downloaded")
+    if st is None:
+        return "clean", _("Downloaded")
+    if st.changed or st.untracked or st.conflicted:
+        return "dirty", _("Changes not committed")
+    if st.ahead:
+        return "ahead", _("Commits not pushed")
+    return "clean", _("Everything committed and pushed")
+
+
+def icon_style(item: Item) -> list[str]:
+    """The mark's colour before the repo's status is read: red for a repo
+    not downloaded, green for one on this computer (refined once git status
+    is in, see repo_mark). Folders and git repos outside the tree stay
+    plain, like every other icon."""
+    if item.kind != Kind.REPO:
+        return []
+    if item.state == DiskState.FETCHED:
+        return ["repo-mark", "clean"]
+    if item.state in (DiskState.PLACEHOLDER, DiskState.MISSING):
+        return ["repo-mark", "absent"]
+    return []
 
 
 def subtitle(item: Item) -> str:
@@ -85,7 +122,9 @@ def subtitle(item: Item) -> str:
     return ""
 
 
-def repo_detail(st: RepoStatus) -> str:
+def repo_detail(st: RepoStatus, counts: bool = True) -> str:
+    """*counts*: False when the row shows them as signals (D60): the branch
+    and anything wrong only."""
     bits = [st.branch or _("detached")]
     if st.in_progress:
         bits.append(_("{what} in progress").format(what=st.in_progress))
@@ -93,16 +132,18 @@ def repo_detail(st: RepoStatus) -> str:
         bits.append(_("conflicts"))
     if st.upstream is None:
         bits.append(_("no upstream"))
+    elif not counts:
+        pass
     else:
         if st.ahead:
             bits.append(ngettext("{n} commit to push", "{n} commits to push", st.ahead).format(n=st.ahead))
         if st.behind:
             bits.append(ngettext("{n} commit to pull", "{n} commits to pull", st.behind).format(n=st.behind))
-    if st.changed:
+    if st.changed and counts:
         bits.append(ngettext("{n} change", "{n} changes", st.changed).format(n=st.changed))
-    if st.untracked:
+    if st.untracked and counts:
         bits.append(ngettext("{n} new file", "{n} new files", st.untracked).format(n=st.untracked))
-    if len(bits) == 1 and st.upstream:
+    if len(bits) == 1 and st.upstream and not (st.ahead or st.behind or st.changed or st.untracked):
         bits.append(_("up to date"))
     return " · ".join(bits)
 
@@ -156,3 +197,76 @@ def progress_text(p: progress.Progress, title: str = "") -> tuple[str, float | N
         parts.append(p.detail.replace("/s", _("/s")))
     fraction = None if p.percent is None else p.percent / 100
     return " · ".join(x for x in parts if x), fraction
+
+
+# ---- what a repo has waiting (D60, D61) ------------------------------------
+
+def info_badges(item: Item) -> list[tuple[str, str, str]]:
+    """(css class, text, tooltip) of a row before its git status is read:
+    what used to be its subtitle, as a badge (D61)."""
+    if item.kind == Kind.REPO and item.state == DiskState.FETCHED:
+        return []       # the status badges come once git status is read
+    if item.kind in (Kind.REPO, Kind.LOOSE_REPO, Kind.PROJECT):
+        text = subtitle(item)
+        return [("neutral", text, "")] if text else []
+    return []
+
+
+def status_badges(st: RepoStatus) -> list[tuple[str, str, str]]:
+    """(css class, text, tooltip) of a downloaded repo: its branch, anything
+    wrong, then what waits; "Up to date" when nothing does."""
+    out = [("neutral", st.branch or _("detached"), _("Branch"))]
+    if st.in_progress:
+        out.append(("problem", _("{what} in progress").format(what=st.in_progress), ""))
+    if st.conflicted:
+        out.append(("problem", _("conflicts"), ""))
+    if st.upstream is None and st.branch:
+        out.append(("problem", _("no upstream"), ""))
+    if st.behind:
+        out.append(("incoming", _("Remote +{n}").format(n=st.behind),
+                    ngettext("The remote has {n} commit this computer does not have yet",
+                             "The remote has {n} commits this computer does not have yet",
+                             st.behind).format(n=st.behind)))
+    if st.ahead:
+        out.append(("outgoing", ngettext("↑ {n} not pushed", "↑ {n} not pushed",
+                                         st.ahead).format(n=st.ahead), ""))
+    changed = st.changed + st.untracked + st.conflicted
+    if changed:
+        out.append(("changed", ngettext("✎ {n} change", "✎ {n} changes", changed).format(n=changed), ""))
+    if len(out) == 1 and st.upstream:
+        out.append(("ok", _("up to date"), ""))
+    return out
+
+
+def folder_signal_texts(waiting: dict[str, list[str]]) -> list[tuple[str, str, str]]:
+    """(css class, text, tooltip) per kind, for a folder's row: how many
+    repos below it have something waiting, and which."""
+    words = {
+        "incoming": (lambda n: ngettext("Remote: {n} repo", "Remote: {n} repos", n),
+                     _("New commits on the remote")),
+        "outgoing": (lambda n: ngettext("↑ {n} repo", "↑ {n} repos", n),
+                     _("Commits not pushed")),
+        "changed": (lambda n: ngettext("✎ {n} repo", "✎ {n} repos", n),
+                    _("Changes not committed")),
+    }
+    out = []
+    for kind, (text, what) in words.items():
+        paths = waiting.get(kind) or []
+        if paths:
+            out.append((kind, text(len(paths)).format(n=len(paths)), what + ":\n" + "\n".join(paths)))
+    return out
+
+
+def banner_text(sig: Signals) -> str:
+    """Inside a repo: everything it has waiting, in one sentence."""
+    parts = []
+    if sig.incoming:
+        parts.append(ngettext("{n} new commit on the remote", "{n} new commits on the remote",
+                              sig.incoming).format(n=sig.incoming))
+    if sig.outgoing:
+        parts.append(ngettext("{n} commit not pushed", "{n} commits not pushed",
+                              sig.outgoing).format(n=sig.outgoing))
+    if sig.changed:
+        parts.append(ngettext("{n} change not committed", "{n} changes not committed",
+                              sig.changed).format(n=sig.changed))
+    return " · ".join(parts)

@@ -17,6 +17,8 @@ def test_repo_detail_words():
     clean = RepoStatus(branch="main", upstream="origin/main", ahead=0, behind=0, changed=0,
                        untracked=0, conflicted=0, in_progress=None, initial=False)
     assert labels.repo_detail(clean) == "main · up to date"
+    assert labels.repo_detail(st, counts=False) == "main"         # the row shows the counts (D60)
+    assert labels.repo_detail(clean, counts=False) == "main · up to date"
 
 
 def test_valid_names():
@@ -77,3 +79,35 @@ def test_sync_setting_choices(tmp_path):
     assert dialogs.chosen_setting(web, 0) is None and dialogs.chosen_setting(web, 1) == "L0"
     ws.cfg.levels["WEB"] = {"level": "L0"}
     assert dialogs.level_choices(ws, "WEB").level == 1
+
+
+def test_repos_and_folders_look_different():
+    # D59: the repo mark for repos, green on disk, yellow not downloaded.
+    from arboretum.browse import Item, Kind
+    from arboretum.disk import DiskState
+    on = Item("a", "a", Kind.REPO, state=DiskState.FETCHED)
+    off = Item("b", "b", Kind.REPO, state=DiskState.PLACEHOLDER)
+    loose = Item("c", "c", Kind.LOOSE_REPO)
+    plain = Item("d", "d", Kind.FOLDER)
+    assert labels.icon(on) == labels.icon(off) == labels.icon(loose) == labels.REPO_ICON
+    assert labels.icon(plain) == "folder-symbolic"
+    assert labels.icon_style(on) == ["repo-mark", "clean"]
+    assert labels.icon_style(off) == ["repo-mark", "absent"]
+    assert labels.icon_style(loose) == labels.icon_style(plain) == []
+
+
+def test_repo_mark_colours_and_badges():
+    # D61: red not downloaded, yellow changes, blue unpushed, green done.
+    def st(**kw):
+        base = dict(branch="main", upstream="origin/main", ahead=0, behind=0, changed=0, untracked=0,
+                    conflicted=0, in_progress=None, initial=False)
+        return RepoStatus(**{**base, **kw})
+    assert labels.repo_mark(False, None)[0] == "absent"
+    assert labels.repo_mark(True, st())[0] == "clean"
+    assert labels.repo_mark(True, st(untracked=1, ahead=2))[0] == "dirty"   # a commit comes first
+    assert labels.repo_mark(True, st(ahead=2))[0] == "ahead"
+    assert labels.repo_mark(True, st(behind=3))[0] == "clean"              # the remote's commits: a badge
+    assert [t for _k, t, _tip in labels.status_badges(st())] == ["main", "up to date"]
+    kinds = [(k, t) for k, t, _tip in labels.status_badges(st(behind=2, ahead=1, changed=1, untracked=2))]
+    assert kinds == [("neutral", "main"), ("incoming", "Remote +2"), ("outgoing", "↑ 1 not pushed"),
+                     ("changed", "✎ 3 changes")]
