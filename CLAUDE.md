@@ -38,8 +38,9 @@ the repository does.
   doc, in the same commit as the change it explains.
 - `local.md` holds only facts about this machine: identity, paths, installed
   tools, auth state, quirks, local test data. Shared knowledge never goes there.
-- End of a work unit: update `docs/STATUS.md`, commit, push. Unpushed work is
-  invisible to the other machines.
+- End of a work unit: update `docs/STATUS.md`, then ask the maintainer before
+  committing and pushing; never commit or push without their yes (maintainer,
+  2026-12-08). Unpushed work is invisible to the other machines, so do ask.
 
 | Doc | Holds |
 |---|---|
