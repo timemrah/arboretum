@@ -37,6 +37,7 @@ class Mode(Enum):
     """What one sync run does (D54). The user picks it for Sync Now; the
     timer takes it from the folder's automatic setting (mode_for)."""
     PULL = "pull"           # fetch and bring in remote commits; never push
+    PUSH = "push"           # send local commits; never pull, rebase or commit (D71)
     SYNC = "sync"           # pull, then push local commits
     COMMIT = "commit"       # commit local changes first, then sync
 
@@ -80,6 +81,16 @@ def next_action(mode: Mode, st: RepoStatus, committed: bool = False) -> Decision
         return Decision(Action.COMMIT)
     if st.upstream is None:
         return Decision(Action.REPORT, "branch has no upstream")
+    if mode == Mode.PUSH:
+        # Only what is already committed goes out; the remote's commits are
+        # never brought in, so history that diverged waits for a sync (D71).
+        if st.ahead and st.behind:
+            return Decision(Action.REPORT, "the remote has new commits; sync to pull them first")
+        if st.ahead:
+            return Decision(Action.PUSH)
+        if st.behind:
+            return Decision(Action.DONE, f"{st.behind} new commits on the remote, not pulled")
+        return Decision(Action.DONE, "up to date")
     if st.behind and not st.ahead:
         return Decision(Action.FAST_FORWARD)
     if st.ahead and not st.behind:

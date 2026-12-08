@@ -10,12 +10,13 @@ from __future__ import annotations
 import os
 import pwd
 import shlex
+import signal
 from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from arboretum import browse, disk
-from arboretum.gui import labels
+from arboretum.gui import dialogs, labels
 from arboretum.gui.i18n import _
 
 try:
@@ -48,6 +49,39 @@ def drop_text(files: list[str]) -> str:
     return "".join(shlex.quote(f) + " " for f in files if f)
 
 
+def hang_up(pid: int, pty) -> None:
+    """SIGHUP to the shell and to what runs in its foreground, each in its own
+    process group (VTE starts the shell in a session of its own). Never the
+    app's own group."""
+    groups = set()
+    try:
+        groups.add(os.getpgid(pid))
+    except OSError:
+        return      # already gone
+    if pty is not None:
+        try:
+            groups.add(os.tcgetpgrp(pty.get_fd()))
+        except OSError:
+            pass
+    groups.discard(os.getpgrp())
+    for group in groups:
+        try:
+            os.killpg(group, signal.SIGHUP)
+        except OSError:
+            pass
+    if not groups:
+        try:
+            os.kill(pid, signal.SIGHUP)
+        except OSError:
+            pass
+
+
+def tabs_wanted(open_paths: list[str], current: str | None) -> bool:
+    """The tab row shows when there is somewhere else to go (D70): two or more
+    terminals, or one while the panel shows a folder without its own."""
+    return len(open_paths) > 1 or (len(open_paths) == 1 and current not in open_paths)
+
+
 class TerminalPanel:
     """Owns an Adw.ToolbarView (a final type, so not subclassed): `view`.
     The window says which repo to show (`follow`) and whether the panel is on
@@ -57,6 +91,7 @@ class TerminalPanel:
         self.win = win
         self.view = Adw.ToolbarView()
         self.terms: dict[str, Vte.Terminal] = {}
+        self.pids: dict[str, int] = {}      # the shell of each terminal
         self.target: str | None = None      # repo the panel should show
         self.current: str | None = None     # repo the panel shows
         self.shown = False
@@ -72,7 +107,20 @@ class TerminalPanel:
         # downloaded", ... (D61, maintainer D67), on the mark's line.
         self.badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, visible=False)
         header.pack_start(self.badges)
+        # The left side goes to this terminal's folder (maintainer, D70); just
+        # left of the window buttons.
+        self.goto = Gtk.Button(icon_name="folder-open-symbolic", visible=False,
+                               tooltip_text=_("Show This Folder on the Left"))
+        self.goto.connect("clicked", lambda *_a: self._go_to_folder())
+        header.pack_end(self.goto)
         self.view.add_top_bar(header)
+        # One tab per open terminal: moving between projects without walking
+        # the folders (maintainer, D70).
+        self.tabs = Gtk.Box(spacing=4)
+        self.tab_row = Gtk.ScrolledWindow(child=self.tabs, visible=False, propagate_natural_height=True,
+                                          hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
+                                          vscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["termtabs"])
+        self.view.add_top_bar(self.tab_row)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True)
         self.stack.add_named(Adw.StatusPage(
@@ -140,6 +188,8 @@ class TerminalPanel:
 
     def _show(self, path: str | None, focus: bool = False) -> None:
         self.current = path
+        self._fill_tabs()
+        self.goto.set_visible(path is not None)
         if path is None:
             self.title.set_title(_("Terminal"))
             self.title.set_subtitle("")
@@ -171,11 +221,88 @@ class TerminalPanel:
         self._show(path, focus=True)
 
     def refresh_mark(self) -> None:
-        """The window read new git statuses: recolour the mark."""
+        """The window read new git statuses: recolour the marks."""
         if self.current is not None:
             self._mark(self.current)
+        self._fill_tabs()
+
+    def _switch(self, path: str) -> None:
+        """A tab: show its terminal; the left side stays where it is."""
+        self.target = path
+        self._show(path, focus=True)
+
+    def _go_to_folder(self) -> None:
+        path = self.current
+        if path is None:
+            return
+        self.win.navigate(path)
+        # Entering a folder inside a repo makes the panel follow the repo;
+        # stay on the terminal the user came from.
+        self.target = None
+        self.follow(path)
+
+    def _fill_tabs(self) -> None:
+        box = self.tabs
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        shown = tabs_wanted(list(self.terms), self.current)
+        self.tab_row.set_visible(shown)
+        if not shown:
+            return
+        root_name = Path(self.win.ws.cfg.root).name if self.win.ws.cfg.root else ""
+        for path in self.terms:
+            icon, classes, _tip = self._mark_info(path)
+            content = Gtk.Box(spacing=6)
+            content.append(Gtk.Image(icon_name=icon, css_classes=[c for c in classes if c != "folder-mark"]))
+            content.append(Gtk.Label(label=Path(path).name if path else root_name,
+                                     ellipsize=Pango.EllipsizeMode.END, max_width_chars=20))
+            tab = Gtk.Box(css_classes=["termtab", "current"] if path == self.current else ["termtab"])
+            btn = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(path))
+            btn.connect("clicked", lambda *_a, p=path: self._switch(p))
+            close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                               css_classes=["flat", "circular", "termtab-close"],
+                               tooltip_text=_("Close Terminal"))
+            close.connect("clicked", lambda *_a, p=path: self._ask_close(p))
+            tab.append(btn)
+            tab.append(close)
+            box.append(tab)
+
+    def _busy(self, path: str) -> bool:
+        """A program other than the shell runs in the foreground."""
+        term, pid = self.terms.get(path), self.pids.get(path)
+        pty = term.get_pty() if term is not None else None
+        if pty is None or pid is None:
+            return False
+        try:
+            return os.tcgetpgrp(pty.get_fd()) != pid
+        except OSError:
+            return False
+
+    def _ask_close(self, path: str) -> None:
+        if not self._busy(path):
+            self._end(path)
+            return
+        dialogs.confirm(self.win, _("Close this terminal?"),
+                        _("A program is still running in it ({path}). Closing the terminal "
+                          "ends the program.").format(path=self.win.display_path(path)),
+                        [("close", _("Close"), "destructive")], lambda _r: self._end(path))
+
+    def _end(self, path: str) -> None:
+        self._close(path)
+        if self.current == path:
+            self._show(path)        # offers Open Terminal again
+        else:
+            self._fill_tabs()
 
     def _mark(self, path: str) -> None:
+        icon, classes, tip = self._mark_info(path)
+        self.kind.set_from_icon_name(icon)
+        self.kind.set_css_classes(classes)
+        self.kind.set_tooltip_text(tip)
+        self.kind.set_visible(True)
+        self._fill_badges(self.win.badges_for(path))
+
+    def _mark_info(self, path: str) -> tuple[str, list[str], str]:
         """The same mark as the folder list (D61): a tree repo coloured by
         its state, a git repo outside the tree and a plain folder plain."""
         ws = self.win.ws
@@ -190,11 +317,7 @@ class TerminalPanel:
             icon, classes, tip = labels.REPO_ICON, ["folder-mark"], _("Git repo, not in the tree")
         else:
             icon, classes, tip = "folder-symbolic", ["folder-mark"], _("Folder")
-        self.kind.set_from_icon_name(icon)
-        self.kind.set_css_classes(classes)
-        self.kind.set_tooltip_text(tip)
-        self.kind.set_visible(True)
-        self._fill_badges(self.win.badges_for(path))
+        return icon, classes, tip
 
     def _fill_badges(self, badges: list[tuple[str, str, str]]) -> None:
         box = self.badges
@@ -257,7 +380,9 @@ class TerminalPanel:
         term.grab_focus()
         return True
 
-    def _spawned(self, _term, _pid, error, path) -> None:
+    def _spawned(self, _term, pid, error, path) -> None:
+        if error is None and path in self.terms:
+            self.pids[path] = pid
         if error is not None:
             self._close(path)
             if self.current == path:
@@ -266,6 +391,7 @@ class TerminalPanel:
                 self.stack.set_visible_child_name("ended")
 
     def _exited(self, _term, _status, path) -> None:
+        self.pids.pop(path, None)       # gone already: nothing to hang up
         self._close(path)
         if self.current == path:
             self.ended.set_title(_("Terminal closed"))
@@ -273,12 +399,19 @@ class TerminalPanel:
             self.stack.set_visible_child_name("ended")
 
     def _close(self, path: str) -> None:
+        """Remove the terminal and end its shell. Dropping the widget alone
+        left the shell running unseen (found with D70), so it is hung up as
+        closing a terminal window does."""
         term = self.terms.pop(path, None)
+        pid = self.pids.pop(path, None)
         if term is None:
             return
+        if pid is not None:
+            hang_up(pid, term.get_pty())
         page = self.stack.get_child_by_name(self._page(path))
         if page is not None:
             self.stack.remove(page)
+        self._fill_tabs()
 
     def _visible(self):
         return self.terms.get(self.current) if self.current is not None else None

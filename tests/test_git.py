@@ -64,6 +64,32 @@ def test_pull_mode_never_pushes(make_remote, tmp_path):
     assert (st.ahead, st.behind) == (1, 0)
 
 
+def test_push_mode_only_pushes(make_remote, tmp_path):
+    # D71: local commits go out; the remote's never come in.
+    rem = make_remote()
+    root = tmp_path / "root"
+    e = clone_to(rem, root, "r")
+    (root / "r/local.txt").write_text("l")
+    git("add", ".", cwd=root / "r")
+    git("commit", "-qm", "local", cwd=root / "r")
+    r = engine.sync_repo(root, e, Mode.PUSH, "m")
+    assert r.outcome == "ok" and r.actions == ["push"], r.message
+    assert rem.head() == git("rev-parse", "HEAD", cwd=root / "r")
+    rem.push_change("f.txt", "1")
+    mine = git("rev-parse", "HEAD", cwd=root / "r")
+    r = engine.sync_repo(root, e, Mode.PUSH, "m")
+    assert r.outcome == "ok" and r.actions == [], r.message
+    assert git("rev-parse", "HEAD", cwd=root / "r") == mine          # nothing pulled
+    (root / "r/more.txt").write_text("m")
+    git("add", ".", cwd=root / "r")
+    git("commit", "-qm", "more", cwd=root / "r")
+    theirs = rem.head()
+    r = engine.sync_repo(root, e, Mode.PUSH, "m")
+    assert r.outcome == "attention" and r.actions == [], r.message  # diverged: no rebase, no push
+    assert rem.head() == theirs
+    assert (gitops.status(root / "r").ahead, gitops.status(root / "r").behind) == (1, 1)
+
+
 def test_sync_level_pushes_and_rebases(make_remote, tmp_path):
     rem = make_remote()
     root = tmp_path / "root"

@@ -152,3 +152,14 @@ def test_dropped_files_are_typed_as_quoted_paths():
     assert terminal.drop_text(["/home/u/my file.png", "/tmp/it's"]) == \
         "'/home/u/my file.png' '/tmp/it'\"'\"'s' "
     assert terminal.drop_text([]) == terminal.drop_text([""]) == ""
+
+
+def test_terminal_tabs_show_when_there_is_somewhere_else_to_go():
+    # D70: one tab per open terminal, only when switching means something.
+    terminal = pytest.importorskip("arboretum.gui.terminal")
+    assert not terminal.tabs_wanted([], None)
+    assert not terminal.tabs_wanted([], "WEB")
+    assert not terminal.tabs_wanted(["WEB/a"], "WEB/a")
+    assert terminal.tabs_wanted(["WEB/a"], "WEB/b")        # a folder offering Open Terminal
+    assert terminal.tabs_wanted(["WEB/a"], None)
+    assert terminal.tabs_wanted(["WEB/a", ""], "WEB/a")

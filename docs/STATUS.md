@@ -139,6 +139,17 @@ after the first release.
   four on the work computer: working.
   Banner inside a repo in the row badge's colour (yellow changes, blue
   commits waiting), its action button green (D69); broadway screenshots.
+  Terminal tabs, go-to-folder button, close with a check for a running
+  program (D70). Closing a terminal used to leave its shell running unseen
+  (also on prune); shells are now hung up. Checked by a scripted run in
+  broadway (tab switch keeps the left side, go-to-folder, idle close, busy
+  close asks, both shells and a running `sleep` gone) and a screenshot.
+  Sync Now has four modes, Çek / Gönder / Eşitle / Commitle ve Eşitle, a
+  new push-only mode in the core (D71); the button has its own icon and
+  sits beside the automatic setting. Checked with engine tests (push only
+  pushes; behind or diverged changes nothing), a CLI run in scratch, and
+  broadway screenshots of the bar, its list, the header popover and banner.
+  Not yet tried by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -166,7 +177,7 @@ after the first release.
    download, automatic sync on a folder in the new model (D54). Tried and
    working (2026-12-08): header overview and its "all repos" sync (D65),
    Open Terminal (D66), badges in the terminal (D67), dropping a file or
-   image on the terminal (D68). Pending
+   image on the terminal (D68). Still to try: terminal tabs (D70), the four Sync Now modes (D71). Pending
    answer: D41 (a) or (b).
 2. Next session (work computer): D64, watch downloaded repos so local
    changes show at once; warning when the inotify limit runs out.

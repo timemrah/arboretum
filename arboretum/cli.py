@@ -347,7 +347,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="*")
     p.add_argument("--auto", action="store_true")
     p.add_argument("--mode", choices=[m.value for m in Mode],
-                   help="pull: only bring in commits; sync (default): pull and push; "
+                   help="pull: only bring in commits; push: only send your commits; "
+                        "sync (default): pull and push; "
                         "commit: commit changes first (needs --message)")
     p.add_argument("-m", "--message", help="commit message for --mode commit")
     p.set_defaults(fn=cmd_sync)

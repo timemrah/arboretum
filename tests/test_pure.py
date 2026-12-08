@@ -200,6 +200,12 @@ def st(**kw) -> RepoStatus:
     (Mode.PULL, st(ahead=1), Action.DONE),                          # pull never pushes
     (Mode.PULL, st(ahead=1, behind=1), Action.REBASE),
     (Mode.PULL, st(changed=1), Action.DONE),                        # nor commits
+    (Mode.PUSH, st(ahead=2), Action.PUSH),
+    (Mode.PUSH, st(ahead=1, changed=1), Action.PUSH),               # edits stay where they are
+    (Mode.PUSH, st(behind=1), Action.DONE),                         # push never pulls
+    (Mode.PUSH, st(ahead=1, behind=1), Action.REPORT),              # nor rebases
+    (Mode.PUSH, st(changed=1, untracked=1), Action.DONE),           # nor commits
+    (Mode.PUSH, st(upstream=None, ahead=1), Action.REPORT),
     (Mode.COMMIT, st(changed=1), Action.COMMIT),
     (Mode.COMMIT, st(untracked=1), Action.COMMIT),
     (Mode.SYNC, st(in_progress="rebase"), Action.REPORT),

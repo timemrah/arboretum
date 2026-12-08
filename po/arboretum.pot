@@ -115,16 +115,22 @@ msgstr ""
 msgid "Like On, and first commits your changes, new files included, by itself."
 msgstr ""
 
-msgid "Pull Only"
+msgid "Pull"
 msgstr ""
 
-msgid "Sync (Pull and Push)"
+msgid "Push"
+msgstr ""
+
+msgid "Sync"
 msgstr ""
 
 msgid "Commit and Sync…"
 msgstr ""
 
 msgid "New commits are pulled. Nothing is pushed or committed."
+msgstr ""
+
+msgid "Your commits are pushed. Nothing is pulled or committed; where the remote has new commits, nothing is pushed and you are told."
 msgstr ""
 
 msgid "New commits are pulled and your commits are pushed. Changes you have not committed stay as they are."
@@ -437,7 +443,13 @@ msgstr ""
 msgid "Paste"
 msgstr ""
 
+msgid "Close this terminal?"
+msgstr ""
+
 msgid "Terminal"
+msgstr ""
+
+msgid "Show This Folder on the Left"
 msgstr ""
 
 msgid "Open Terminal"
@@ -456,6 +468,15 @@ msgid "No folder selected"
 msgstr ""
 
 msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
+msgstr ""
+
+msgid "Close Terminal"
+msgstr ""
+
+msgid "A program is still running in it ({path}). Closing the terminal ends the program."
+msgstr ""
+
+msgid "Close"
 msgstr ""
 
 msgid "Folder"
@@ -502,11 +523,6 @@ msgstr ""
 
 msgid "Stopping…"
 msgstr ""
-
-msgid "Pull {n} downloaded repo now?"
-msgid_plural "Pull {n} downloaded repos now?"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "Sync {n} downloaded repo now?"
 msgid_plural "Sync {n} downloaded repos now?"
@@ -564,9 +580,6 @@ msgstr ""
 msgid "Get All"
 msgstr ""
 
-msgid "Sync Now"
-msgstr ""
-
 msgid "On This Computer"
 msgstr ""
 
@@ -610,6 +623,9 @@ msgid "Wait until the current task is finished"
 msgstr ""
 
 msgid "Saving the automatic sync setting"
+msgstr ""
+
+msgid "Sync Now"
 msgstr ""
 
 msgid "Automatic Sync…"
@@ -740,9 +756,6 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-msgid "Sync"
-msgstr ""
-
 msgid "Downloading"
 msgstr ""
 
@@ -837,9 +850,6 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-msgid "Pull"
-msgstr ""
-
 msgid "Download {n} repo?"
 msgid_plural "Download {n} repos?"
 msgstr[0] ""
@@ -858,6 +868,16 @@ msgstr[1] ""
 
 msgid "Changes from {machine}"
 msgstr ""
+
+msgid "Pull {n} downloaded repo now?"
+msgid_plural "Pull {n} downloaded repos now?"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Push {n} downloaded repo now?"
+msgid_plural "Push {n} downloaded repos now?"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Remove “{name}”?"
 msgstr ""

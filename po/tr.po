@@ -221,8 +221,8 @@ msgstr "Burada indirilmiş repo yok; indirmek için Hepsini indir'i kullanın"
 
 msgid "Sync {n} downloaded repo now?"
 msgid_plural "Sync {n} downloaded repos now?"
-msgstr[0] "İndirilmiş {n} repo şimdi senkronlansın mı?"
-msgstr[1] "İndirilmiş {n} repo şimdi senkronlansın mı?"
+msgstr[0] "İndirilmiş {n} repo şimdi eşitlensin mi?"
+msgstr[1] "İndirilmiş {n} repo şimdi eşitlensin mi?"
 
 msgid "Terminal"
 msgstr "Terminal"
@@ -655,7 +655,7 @@ msgid "Click a folder in the list, or open one, then Open Terminal. Each folder 
 msgstr "Listede bir klasöre tıklayın ya da içine girin, sonra Terminal Aç'a basın. Her klasörün kendi terminali olur."
 
 msgid "Commit and Sync"
-msgstr "Commit et ve senkronla"
+msgstr "Commitle ve Eşitle"
 
 msgid "Runs when Arboretum starts and every {n} minutes while it runs, also with the window closed."
 msgstr "Arboretum açılınca ve çalıştığı sürece {n} dakikada bir çalışır; pencere kapalıyken de."
@@ -675,14 +675,8 @@ msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi senkronla ve Geti
 msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr "Yeni commit'leri kendiliğinden çeker, sizin commit'lerinizi gönderir. Commit etmediğiniz değişiklikler olduğu gibi kalır. İndirilmemiş repolara dokunulmaz."
 
-msgid "Pull Only"
-msgstr "Sadece çek"
-
-msgid "Sync (Pull and Push)"
-msgstr "Senkronla (çek ve gönder)"
-
 msgid "Commit and Sync…"
-msgstr "Commit et ve senkronla…"
+msgstr "Commitle ve Eşitle…"
 
 msgid "New commits are pulled. Nothing is pushed or committed."
 msgstr "Yeni commit'ler çekilir. Hiçbir şey gönderilmez ya da commit edilmez."
@@ -708,12 +702,12 @@ msgid "Automatic sync saved"
 msgstr "Otomatik senkron ayarı kaydedildi"
 
 msgid "Commit and sync “{name}”"
-msgstr "“{name}” commit edilip senkronlansın"
+msgstr "“{name}” commitlenip eşitlensin"
 
 msgid "Commit and sync {n} downloaded repo"
 msgid_plural "Commit and sync {n} downloaded repos"
-msgstr[0] "İndirilmiş {n} repo commit edilip senkronlansın"
-msgstr[1] "İndirilmiş {n} repo commit edilip senkronlansın"
+msgstr[0] "İndirilmiş {n} repo commitlenip eşitlensin"
+msgstr[1] "İndirilmiş {n} repo commitlenip eşitlensin"
 
 msgid "Changes from {machine}"
 msgstr "{machine} üzerindeki değişiklikler"
@@ -778,7 +772,7 @@ msgid "Check Remotes Now"
 msgstr "Uzakları şimdi kontrol et"
 
 msgid "Sync"
-msgstr "Senkronla"
+msgstr "Eşitle"
 
 msgid "No downloaded repos to check"
 msgstr "Kontrol edilecek indirilmiş repo yok"
@@ -924,3 +918,29 @@ msgstr "Terminal Aç"
 
 msgid "No terminal here yet"
 msgstr "Burada henüz terminal yok"
+
+msgid "Show This Folder on the Left"
+msgstr "Bu klasörü solda göster"
+
+msgid "Close Terminal"
+msgstr "Terminali kapat"
+
+msgid "Close this terminal?"
+msgstr "Bu terminal kapatılsın mı?"
+
+msgid "A program is still running in it ({path}). Closing the terminal ends the program."
+msgstr "İçinde hâlâ çalışan bir program var ({path}). Terminali kapatmak programı da sonlandırır."
+
+msgid "Close"
+msgstr "Kapat"
+
+msgid "Push"
+msgstr "Gönder"
+
+msgid "Your commits are pushed. Nothing is pulled or committed; where the remote has new commits, nothing is pushed and you are told."
+msgstr "Commit'leriniz gönderilir. Hiçbir şey çekilmez ya da commit edilmez; uzakta yeni commit'ler varsa hiçbir şey gönderilmez ve size haber verilir."
+
+msgid "Push {n} downloaded repo now?"
+msgid_plural "Push {n} downloaded repos now?"
+msgstr[0] "İndirilmiş {n} repo şimdi gönderilsin mi?"
+msgstr[1] "İndirilmiş {n} repo şimdi gönderilsin mi?"

@@ -42,9 +42,11 @@ No online account, no server of ours, no mirror of anyone's remote.
 - Each folder (or repo) has one setting, its automatic sync: off, sync
   (pull and push own commits) or commit and sync. It runs by itself every
   15 minutes; inherited by everything inside (D54).
-- "Sync Now" is separate and chosen each time: sync (pull and push), pull
-  only, or commit and sync with a message. It works on the downloaded repos
-  of the folder on screen; nothing ever downloads except Get (D48, D54).
+- "Sync Now" is separate and chosen each time: Çek (pull only), Gönder
+  (push your commits only), Eşitle (pull and push), or Commitle ve Eşitle
+  (commit with a message, then pull and push). It sits beside the automatic
+  setting and works on the downloaded repos of the folder on screen;
+  nothing ever downloads except Get (D48, D54, D71).
 - In every folder the top of the window says whether all downloaded repos
   are in sync, or how many have something waiting; a click lists them and
   syncs all of them in the mode picked, as Sync Now at the root would. The
@@ -59,7 +61,11 @@ No online account, no server of ours, no mirror of anyone's remote.
   Open Terminal instead of starting it, so passing through folders leaves
   no shells behind (D66). Under the terminal's title it shows the same
   badges as the folder's row in the list (D67). Files dragged onto it are
-  typed in as their paths, as in GNOME Terminal (D68).
+  typed in as their paths, as in GNOME Terminal (D68). With more than one
+  terminal open, a row of tabs moves between them without walking the
+  folders; a button beside the window buttons takes the left side to the
+  terminal's folder; a tab's × closes its terminal, asking first when a
+  program still runs in it (D70).
 - Closing the window keeps Arboretum running: it keeps syncing, and an icon
   in the top bar opens it again; Quit ends it (D50). It can start by itself
   at login, in the background, if the user turns that on in the main menu

@@ -30,15 +30,24 @@ def level_help(level: Level) -> str:
     }[level]
 
 
+# Sync Now's choices, in the order the maintainer named them (D71).
+MODES = (Mode.PULL, Mode.PUSH, Mode.SYNC, Mode.COMMIT)
+
+
 def mode_name(mode: Mode) -> str:
-    """What one Sync Now run does; picked each time (D54)."""
-    return {Mode.PULL: _("Pull Only"), Mode.SYNC: _("Sync (Pull and Push)"),
+    """What one Sync Now run does; picked each time (D54, D71)."""
+    return {Mode.PULL: _("Pull"), Mode.PUSH: _("Push"), Mode.SYNC: _("Sync"),
             Mode.COMMIT: _("Commit and Sync…")}[mode]
+
+
+SYNC_NOW_ICON = "arboretum-sync-now-symbolic"
 
 
 def mode_help(mode: Mode) -> str:
     what = {
         Mode.PULL: _("New commits are pulled. Nothing is pushed or committed."),
+        Mode.PUSH: _("Your commits are pushed. Nothing is pulled or committed; where the remote "
+                     "has new commits, nothing is pushed and you are told."),
         Mode.SYNC: _("New commits are pulled and your commits are pushed. Changes you have not "
                      "committed stay as they are."),
         Mode.COMMIT: _("Your changes, new files included, are committed with this message, then "

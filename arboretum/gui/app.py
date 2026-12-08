@@ -15,7 +15,6 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from arboretum import __version__  # noqa: E402
 from arboretum.gui import labels, watchdog  # noqa: E402
 from arboretum.gui.i18n import _  # noqa: E402
-from arboretum.syncrules import Mode  # noqa: E402
 
 APP_ID = "io.github.timemrah.Arboretum"
 
@@ -46,6 +45,11 @@ banner.incoming > revealer > widget, banner.outgoing > revealer > widget {
     background: alpha(@blue_3, 0.25); color: @blue_2; font-weight: 700; }
 banner button { background: @success_bg_color; color: @success_fg_color; }
 banner button:hover { background: mix(@success_bg_color, white, 0.1); }
+.termtabs { padding: 0 6px 6px 6px; }
+.termtab { border-radius: 8px; }
+.termtab.current { background: alpha(currentColor, 0.12); }
+.termtab button { font-weight: normal; }
+.termtab-close { min-width: 24px; min-height: 24px; padding: 0; }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .taskbar { padding: 8px 16px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }
@@ -94,7 +98,7 @@ class Application(Adw.Application):
                 # All downloaded repos, in the mode picked each time (D54, D65).
                 tray.SEPARATOR,
                 *(tray.MenuItem(labels.mode_name(m), lambda m=m: self._tray_sync(m))
-                  for m in (Mode.PULL, Mode.SYNC, Mode.COMMIT)),
+                  for m in labels.MODES),
                 tray.SEPARATOR,
                 tray.MenuItem(_("Quit"), self.quit),
             ])

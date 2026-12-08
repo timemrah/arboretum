@@ -277,17 +277,19 @@ class MainWindow(Adw.ApplicationWindow):
                                    action_name="win.new-folder", valign=Gtk.Align.CENTER))
         settings.append(self.level_dd)
         self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
-        # A plain drop-down: every run is picked from the three (maintainer,
-        # D54; a split button with a default click came first).
+        # A plain drop-down: every run is picked from the list (maintainer,
+        # D54; a split button with a default click came first). Beside the
+        # automatic setting, with an icon of its own (maintainer, D71).
         modes = Gio.Menu()
-        for mode, action in ((Mode.PULL, "win.pull-here"), (Mode.SYNC, "win.sync-here"),
-                             (Mode.COMMIT, "win.commit-here")):
-            modes.append(labels.mode_name(mode), action)
-        self.sync_here_btn = Gtk.MenuButton(label=_("Sync Now"), menu_model=modes,
-                                            always_show_arrow=True)
+        for mode in labels.MODES:
+            modes.append(labels.mode_name(mode), f"win.{mode.value}-here")
+        self.sync_here_btn = Gtk.MenuButton(menu_model=modes, always_show_arrow=True,
+                                            valign=Gtk.Align.CENTER,
+                                            child=Adw.ButtonContent(icon_name=labels.SYNC_NOW_ICON,
+                                                                    label=_("Sync Now")))
+        settings.append(self.sync_here_btn)
         acts = Gtk.Box(spacing=6)
-        for b in (self.get_here_btn, self.sync_here_btn):
-            acts.append(b)
+        acts.append(self.get_here_btn)
         wrap.append(settings)
         wrap.append(acts)
         self.bar.append(wrap)
@@ -400,8 +402,8 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(Gtk.Separator(margin_top=6, margin_bottom=2))
         box.append(Gtk.Label(label=_("Sync Now, all downloaded repos"), xalign=0,
                              css_classes=["heading"]))
-        for mode, action in self._ALL_MODES:
-            btn = Gtk.Button(label=labels.mode_name(mode), action_name=action,
+        for mode in labels.MODES:
+            btn = Gtk.Button(label=labels.mode_name(mode), action_name=f"win.{mode.value}-all",
                              tooltip_text=labels.mode_help(mode))
             btn.get_child().set_xalign(0)
             btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
@@ -411,31 +413,24 @@ class MainWindow(Adw.ApplicationWindow):
         check.connect("clicked", lambda *_a: self.overview_pop.popdown())
         box.append(check)
 
-    _ALL_MODES = ((Mode.PULL, "win.pull-all"), (Mode.SYNC, "win.sync-all"),
-                  (Mode.COMMIT, "win.commit-all"))
-
     # ---- actions -------------------------------------------------------
 
     def _actions(self, app: Adw.Application) -> None:
         with_path = {"get": self.on_get, "free": self.on_free, "publish": self.on_publish,
-                     "sync": self.on_sync, "level": self.on_level,
-                     "pull": lambda p: self.on_sync(p, Mode.PULL),
-                     "commit-sync": lambda p: self.on_sync(p, Mode.COMMIT),
+                     "level": self.on_level,
                      "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
                      "go": self.navigate}
+        # Sync Now in each mode: on a row (win.<mode>), the folder on screen
+        # (win.<mode>-here) and every downloaded repo (win.<mode>-all, D65).
+        for mode in labels.MODES:
+            with_path[mode.value] = lambda p, m=mode: self.on_sync(p, m)
         for name, fn in with_path.items():
             a = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
             a.connect("activate", lambda _a, v, fn=fn: fn(v.get_string()))
             self.add_action(a)
         plain = {"go-up": self.go_up, "new-folder": self.on_new_folder,
-                 "get-here": lambda: self.on_get(self.cwd), "sync-here": lambda: self.on_sync(self.cwd),
-                 "pull-here": lambda: self.on_sync(self.cwd, Mode.PULL),
-                 "commit-here": lambda: self.on_sync(self.cwd, Mode.COMMIT),
-                 # The whole tree from any folder (D65).
+                 "get-here": lambda: self.on_get(self.cwd),
                  "overview": lambda: self.overview_btn.get_visible() and self.overview_btn.popup(),
-                 "pull-all": lambda: self.on_sync("", Mode.PULL),
-                 "sync-all": lambda: self.on_sync("", Mode.SYNC),
-                 "commit-all": lambda: self.on_sync("", Mode.COMMIT),
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
                  "check": self.on_check,
@@ -443,6 +438,9 @@ class MainWindow(Adw.ApplicationWindow):
                  "import": self.on_import, "export": self.on_export, "login": self.on_login,
                  "change-root": self.on_change_root,
                  "rename-selected": lambda: self._on_selected(self.on_rename)}
+        for mode in labels.MODES:
+            plain[f"{mode.value}-here"] = lambda m=mode: self.on_sync(self.cwd, m)
+            plain[f"{mode.value}-all"] = lambda m=mode: self.on_sync("", m)
         for name, fn in plain.items():
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda _a, _v, fn=fn: fn())
@@ -869,9 +867,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         def add_syncs(section):
             sub = Gio.Menu()
-            for mode, action in ((Mode.PULL, "win.pull"), (Mode.SYNC, "win.sync"),
-                                 (Mode.COMMIT, "win.commit-sync")):
-                add(sub, labels.mode_name(mode), action)
+            for mode in labels.MODES:
+                add(sub, labels.mode_name(mode), f"win.{mode.value}")
             section.append_submenu(_("Sync Now"), sub)
         first, second = Gio.Menu(), Gio.Menu()
         if item.kind == Kind.REPO:
@@ -998,13 +995,16 @@ class MainWindow(Adw.ApplicationWindow):
             return
         if sig.changed and sig.incoming and sig.outgoing:
             # Diverged with edits: a sync can only replay commits on a clean tree.
-            mode, label = Mode.COMMIT, _("Commit and Sync…")
+            mode = Mode.COMMIT
+        elif sig.outgoing and sig.incoming:
+            mode = Mode.SYNC
         elif sig.outgoing:
-            mode, label = Mode.SYNC, _("Sync")
+            mode = Mode.PUSH        # nothing to pull: Push says it (D71)
         elif sig.incoming:
-            mode, label = Mode.PULL, _("Pull")
+            mode = Mode.PULL
         else:
-            mode, label = Mode.COMMIT, _("Commit and Sync…")
+            mode = Mode.COMMIT
+        label = labels.mode_name(mode)
         self._banner_action = (repo, mode)
         # The colour of the row's badge for what matters most, as the mark
         # picks it (D61): changes first (maintainer, D69).
@@ -1207,12 +1207,12 @@ class MainWindow(Adw.ApplicationWindow):
         if path in self.ws.tree.entries:
             run()
             return
-        heading = (ngettext("Pull {n} downloaded repo now?", "Pull {n} downloaded repos now?", n)
-                   if mode == Mode.PULL else
-                   ngettext("Sync {n} downloaded repo now?", "Sync {n} downloaded repos now?", n))
+        heading = {
+            Mode.PULL: ngettext("Pull {n} downloaded repo now?", "Pull {n} downloaded repos now?", n),
+            Mode.PUSH: ngettext("Push {n} downloaded repo now?", "Push {n} downloaded repos now?", n),
+        }.get(mode) or ngettext("Sync {n} downloaded repo now?", "Sync {n} downloaded repos now?", n)
         dialogs.confirm(self, heading.format(n=n), labels.mode_help(mode),
-                        [("go", _("Pull") if mode == Mode.PULL else _("Sync Now"), "suggested")],
-                        lambda _r: run())
+                        [("go", labels.mode_name(mode), "suggested")], lambda _r: run())
 
     def on_level(self, path: str) -> None:
         dialogs.level_dialog(self, self.ws, path, lambda lv: self._save_level(path, lv))
@@ -1598,6 +1598,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.repos_btn.set_active(True)
         if os.environ.get("ARBORETUM_TERMINAL"):
             self.term_btn.set_active(True)
+        if os.environ.get("ARBORETUM_SYNC_MENU"):
+            GLib.timeout_add(600, lambda: self.sync_here_btn.popup() and False)
         if (sel := os.environ.get("ARBORETUM_SELECT")) in self.rows:
             self.select_item(sel)
         action = os.environ.get("ARBORETUM_ACTION")
@@ -1625,9 +1627,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.allocate(w, h, -1, None)
         self._render(self, w, h, out)
         # A popover is a surface of its own and missing from the window's image.
-        if self.overview_pop.get_visible():
-            pop = self.overview_pop
-            self._render(pop, pop.get_width(), pop.get_height(), out.removesuffix(".png") + "-popover.png")
+        for pop in (self.overview_pop, self.sync_here_btn.get_popover()):
+            if pop is not None and pop.get_visible():
+                self._render(pop, pop.get_width(), pop.get_height(),
+                             out.removesuffix(".png") + "-popover.png")
         self.get_application().quit()
         return GLib.SOURCE_REMOVE
 

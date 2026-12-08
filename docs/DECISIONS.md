@@ -643,3 +643,41 @@ picks it (D61): yellow when there are changes, else blue (commits not
 pushed, or new on the remote). Its button, the action that settles it, is
 green, whatever it says (Commit et ve senkronla…, Senkronla, Çek); the
 maintainer asked for Commit et ve senkronla and Claude kept the three alike.
+
+## D70 — Tabs for the open terminals, and a way back to their folder (maintainer, 2026-12-08, M3)
+Moving between projects the maintainer walked the folders (up, in, up, in)
+when all they wanted was another open terminal. They proposed a row of the
+open terminals at the top of the panel and a button that takes the left
+side to the terminal's folder, either beside the window buttons or on the
+tab. Claude chose:
+- A row of tabs under the panel's header, one per open terminal in the
+  order opened, each with the folder's mark (D61) and name (full path in
+  the tooltip). It shows when there are two or more, or one while the panel
+  shows another folder. A tab shows its terminal and leaves the left side
+  where it is.
+- Each tab has a ×. It closes the terminal at once when only the shell runs
+  there; when another program runs in the foreground (a build, an editor,
+  Claude Code) it asks first.
+- "Bu klasörü solda göster" is a folder button in the header, just left of
+  the window buttons, so it works with a single terminal too; the left side
+  enters the folder and the panel stays on the same terminal.
+- Found on the way: removing a terminal (closing, or `prune` after a folder
+  went away) left its shell running unseen; the widget's end does not end
+  the child. Closing now sends SIGHUP to the shell's and the foreground
+  process groups, as closing a terminal window does (never the app's own).
+
+## D71 — Sync Now: Çek, Gönder, Eşitle, Commitle ve Eşitle (maintainer, 2026-12-08, M3)
+The maintainer named Sync Now's choices: Çek, Gönder, Eşitle, Commitle ve
+Eşitle (English source: Pull, Push, Sync, Commit and Sync…). Gönder is new:
+`Mode.PUSH` sends commits already made and does nothing else. It never
+pulls, rebases or commits; when the remote has new commits it pushes
+nothing (a push would be rejected, and pulling was not asked for): diverged
+history is reported and Eşitle settles it, a repo only behind is left as
+it is. The same four are everywhere Sync Now is: the folder bar, the row
+menu, the header popover (D65) and the top bar icon's menu. Inside a repo
+with only commits to send, the banner's button is now Gönder (Eşitle when
+the remote has new commits too). The Sync Now button got an icon of its
+own (two chasing arrows drawn by Claude, `arboretum-sync-now-symbolic`;
+Adwaita's emblem sits in a filled square and read as a badge) and moved
+next to the automatic sync drop-down, at the maintainer's word; Get All
+stays at the right edge. CLI: `sync --mode push`.
