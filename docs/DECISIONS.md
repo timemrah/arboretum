@@ -939,3 +939,14 @@ platform that lacks a Linux piece:
   installed app (English, Turkish, Turkish without git, the runner's
   default), uninstalls it and checks nothing of the app is left; the
   screenshots are a workflow artifact.
+
+## D90 — Windows: a terminal button that opens the system's terminal; crumbs fixed (maintainer report, 2026-12-10, W)
+First hands-on report from Windows: the header had no terminal button (the
+VTE panel does not exist there) and the address row lost its crumbs inside
+a folder. The terminal button now opens Windows Terminal (else PowerShell,
+else cmd) in the same folder the panel would show: the selected folder,
+or the repo / folder on screen. The address row scrolls to its last crumb
+through Gtk.Viewport.scroll_to, which waits for the row's allocation;
+setting the adjustment at idle scrolled all crumbs out of view under
+GTK 4.24. The smoke job now screenshots two folders on Windows, one with a
+path long enough to scroll.

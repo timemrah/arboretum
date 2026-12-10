@@ -281,6 +281,7 @@ after the first release.
    the maintainer's word). Installing the `.deb` on a maintainer machine
    (local launcher removed first with `tools/install-local.sh --remove`)
    is still untried; offer it again when they have time.
-4. W (D87): a friend tries the installer on Windows 10 and 11 (steps
+4. W (D87): first Windows report fixed in D90 (terminal button, crumbs);
+   check the smoke screenshots of the run that carries it. A friend tries the installer on Windows 10 and 11 (steps
    given to the maintainer on 2026-12-10); fix what they find; then the
    release carrying both the .deb and the installer.

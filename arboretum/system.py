@@ -120,6 +120,34 @@ def single_instance(app_id: str, window_title: str) -> bool:
     return False
 
 
+# --- an outside terminal -------------------------------------------------
+
+def terminal_command(path: str, which=None) -> tuple[list[str], bool]:
+    """How to open a terminal in *path* outside the app, where there is no
+    VTE panel (Windows, D88): Windows Terminal if installed, else
+    PowerShell, else cmd. Returns (argv, needs a new console); the folder
+    is passed as cwd except to Windows Terminal, which takes it as -d.
+    *which* is shutil.which, replaceable in tests."""
+    import shutil
+    which = which or shutil.which
+    if IS_MACOS:
+        return ["open", "-a", "Terminal", path], False
+    if which("wt"):
+        # wt reads ";" as its own command separator.
+        return [which("wt"), "-d", path.replace(";", "\\;")], False
+    for shell in ("powershell", "cmd"):
+        if which(shell):
+            return [which(shell), *(["-NoExit"] if shell == "powershell" else [])], True
+    raise OSError("no terminal found")
+
+
+def open_terminal(path: str) -> None:
+    argv, console = terminal_command(path)
+    flags = subprocess.CREATE_NEW_CONSOLE if IS_WINDOWS and console else 0
+    subprocess.Popen(argv, cwd=path, stdin=subprocess.DEVNULL, creationflags=flags,
+                     close_fds=True)
+
+
 # --- paths -----------------------------------------------------------------
 
 def is_link(p: Path) -> bool:

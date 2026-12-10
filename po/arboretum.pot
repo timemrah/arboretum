@@ -577,9 +577,6 @@ msgstr ""
 msgid "Your GitHub repos"
 msgstr ""
 
-msgid "A terminal in the selected repo"
-msgstr ""
-
 msgid "On This Computer"
 msgstr ""
 
@@ -667,6 +664,9 @@ msgstr ""
 msgid "Checking remotes"
 msgstr ""
 
+msgid "Select a folder that is on this computer"
+msgstr ""
+
 msgid "Every repo below this folder that is not downloaded yet is cloned now."
 msgstr ""
 
@@ -737,6 +737,12 @@ msgid "Where are your projects?"
 msgstr ""
 
 msgid "Choose the folder that holds your projects, for example Projects in your home folder. Arboretum adds the folders and git repos in it to the tree. Nothing is moved or deleted.\n\nComing from another computer? Open the tree file you brought."
+msgstr ""
+
+msgid "A terminal in the selected repo"
+msgstr ""
+
+msgid "Open a terminal in the selected folder"
 msgstr ""
 
 msgid "Parent Folder"

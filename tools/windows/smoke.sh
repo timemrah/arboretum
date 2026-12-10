@@ -30,6 +30,18 @@ shot tr-nogit LANGUAGE=tr ARBORETUM_NO_GIT=1
 # Windows picks Turkish by itself only on a Turkish Windows; the runner is
 # English, so this one must come out in English with no LANGUAGE set.
 shot default
+# Inside folders (D90): the address row must show its crumbs, also when a
+# long path makes it scroll; the header must have the terminal button.
+root="$out/projects"
+long="Bir-cok-uzun-klasor-adi-olan-proje-klasoru"
+mkdir -p "$root/WEB/site/inner" "$root/$long/$long-iki/$long-uc/son"
+cfg=(XDG_CONFIG_HOME="$(cygpath -w "$out/browse/config")" XDG_STATE_HOME="$(cygpath -w "$out/browse/state")")
+env "${cfg[@]}" timeout 120 "$exe" init "$(cygpath -w "$root")"
+for name in browse browse-long; do
+    mkdir -p "$out/$name"; cp -r "$out/browse/config" "$out/$name/" 2>/dev/null || true
+done
+shot browse LANGUAGE=tr ARBORETUM_START=WEB/site
+shot browse-long LANGUAGE=tr ARBORETUM_START="$long/$long-iki/$long-uc/son"
 
 timeout 300 "$inst/Uninstall.exe" /S "_?=$(cygpath -w "$inst")"
 test ! -e "$exe" && test ! -e "$inst/_internal"

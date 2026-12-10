@@ -16,7 +16,7 @@ import gi
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
 
-from arboretum import autostart, browse, config, disk, engine, paths, progress  # noqa: E402
+from arboretum import autostart, browse, config, disk, engine, paths, progress, system  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
@@ -274,10 +274,18 @@ class MainWindow(Adw.ApplicationWindow):
         # Icons only; the repos icon used to look like the main menu's (D52).
         self.repos_btn = Gtk.ToggleButton(icon_name="view-app-grid-symbolic",
                                           tooltip_text=_("Your GitHub repos"))
-        self.term_btn = Gtk.ToggleButton(icon_name="utilities-terminal-symbolic",
-                                         tooltip_text=_("A terminal in the selected repo"),
-                                         visible=self.term is not None)
-        self._panel_btns = {"repos": self.repos_btn, "terminal": self.term_btn}
+        if self.term is not None:
+            self.term_btn = Gtk.ToggleButton(icon_name="utilities-terminal-symbolic",
+                                             tooltip_text=_("A terminal in the selected repo"))
+            self._panel_btns = {"repos": self.repos_btn, "terminal": self.term_btn}
+        else:
+            # No VTE (Windows): the same button opens the system's terminal
+            # in the same folder the panel would have shown (D90).
+            self.term_btn = Gtk.Button(icon_name="utilities-terminal-symbolic",
+                                       tooltip_text=_("Open a terminal in the selected folder"),
+                                       visible=sys.platform == "win32")
+            self.term_btn.connect("clicked", lambda *_a: self._open_outside_terminal())
+            self._panel_btns = {"repos": self.repos_btn}
         for name, btn in self._panel_btns.items():
             btn.connect("toggled", self._panel_toggled, name)
         header.pack_end(self.repos_btn)
@@ -881,8 +889,13 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.idle_add(self._address_to_end)
 
     def _address_to_end(self) -> bool:
-        adj = self.address_scroll.get_hadjustment()
-        adj.set_value(adj.get_upper() - adj.get_page_size())
+        # Scroll to the last crumb through the viewport: it waits for the
+        # row's next allocation. Setting the adjustment by hand did not, and
+        # GTK 4.24 (Windows) then scrolled every crumb out of view (D90).
+        last = self.address.get_last_child()
+        viewport = self.address_scroll.get_child()
+        if last is not None and isinstance(viewport, Gtk.Viewport):
+            viewport.scroll_to(last, None)
         return False
 
     def _update_bar(self, has_items: bool) -> None:
@@ -1346,6 +1359,23 @@ class MainWindow(Adw.ApplicationWindow):
                     other.unselect_all()
             self._unselecting = False
         self._selection_changed()
+
+    def _open_outside_terminal(self) -> None:
+        row = self.selected_row()
+        rel = browse.terminal_target(self.cwd, row.item if row is not None else None,
+                                     self.ws.tree.entry_containing)
+        try:
+            folder = disk.safe_path(self.ws.root, rel) if rel is not None else None
+        except disk.UnsafePath as exc:
+            self.show_error(exc)
+            return
+        if folder is None or not folder.is_dir():
+            self.toast(_("Select a folder that is on this computer"))
+            return
+        try:
+            system.open_terminal(str(folder))
+        except OSError as exc:
+            self.show_error(exc)
 
     def _selection_changed(self) -> None:
         self.repos.update_button()
@@ -1857,7 +1887,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.navigate(os.environ["ARBORETUM_START"])
         if os.environ.get("ARBORETUM_SIDEBAR"):
             self.repos_btn.set_active(True)
-        if os.environ.get("ARBORETUM_TERMINAL"):
+        if os.environ.get("ARBORETUM_TERMINAL") and self.term is not None:
             self.term_btn.set_active(True)
         if os.environ.get("ARBORETUM_SYNC_MENU"):
             GLib.timeout_add(600, lambda: self.sync_here_btn.popup() and False)

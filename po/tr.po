@@ -984,3 +984,9 @@ msgstr "Arboretum repolarınızı indirmek ve eşitlemek için git kullanır. gi
 
 msgid "Download Git"
 msgstr "Git'i İndir"
+
+msgid "Open a terminal in the selected folder"
+msgstr "Seçili klasörde terminal aç"
+
+msgid "Select a folder that is on this computer"
+msgstr "Bu bilgisayarda bulunan bir klasör seçin"

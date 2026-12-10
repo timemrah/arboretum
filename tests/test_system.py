@@ -142,3 +142,16 @@ def test_windows_display_language_picks_the_translation():
     assert windows_languages(0x041F) == ["tr_TR", "tr"]
     assert windows_languages(0x0409) == ["en_US", "en"]
     assert windows_languages(0x7FFF_FFFF) is None
+
+
+def test_outside_terminal_prefers_windows_terminal(monkeypatch):
+    monkeypatch.setattr(system, "IS_MACOS", False)
+    found = {"wt": r"C:\wt.exe", "powershell": r"C:\ps.exe", "cmd": r"C:\cmd.exe"}
+    argv, console = system.terminal_command(r"C:\p\a;b", found.get)
+    assert argv == [r"C:\wt.exe", "-d", r"C:\p\a\;b"] and not console
+    del found["wt"]
+    assert system.terminal_command(r"C:\p", found.get) == ([r"C:\ps.exe", "-NoExit"], True)
+    del found["powershell"]
+    assert system.terminal_command(r"C:\p", found.get) == ([r"C:\cmd.exe"], True)
+    with pytest.raises(OSError):
+        system.terminal_command(r"C:\p", {}.get)
