@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from arboretum import gitops, progress
+from arboretum import gitops, progress, trash
 from arboretum.disk import DiskState, UnsafePath, probe, safe_path
 from arboretum.syncrules import Action, Mode, next_action
 from arboretum.tree import Entry
@@ -67,12 +67,31 @@ def get(root: Path, entry: Entry, env: dict[str, str] | None = None,
                      _git_reporter(report, entry.path, progress.CLONE), cancel)
     except gitops.Cancelled:
         # git removed what it had written; the placeholder stays as it was.
-        dest.mkdir(parents=True, exist_ok=True)
+        _clear_half_clone(dest)
         return Result(entry.path, SKIPPED, STOPPED)
     except gitops.GitError as exc:
-        dest.mkdir(parents=True, exist_ok=True)   # keep the placeholder if git removed it
+        _clear_half_clone(dest)
         return _failure(entry.path, "clone", exc, [])
     return Result(entry.path, OK, "fetched", ["clone"])
+
+
+# Replaced in tests; the real one moves to the desktop trash or Recycle Bin.
+discard = trash.trash
+
+
+def _clear_half_clone(dest: Path) -> None:
+    """Leave the placeholder as it was before a clone that did not finish.
+    git removes a half clone itself when it is asked to stop, but a process
+    ended hard (Windows has no SIGTERM, D88; a timeout everywhere) leaves it
+    behind and the folder would stay "not empty" for ever. The folder was an
+    empty placeholder when the clone began, so all it holds is git's: it goes
+    to the trash, never deleted (product rule), and an empty folder returns."""
+    try:
+        if dest.is_dir() and any(dest.iterdir()):
+            discard(dest)
+    except (OSError, trash.TrashError):
+        pass                # left as it is: shown as "not empty", the user decides
+    dest.mkdir(parents=True, exist_ok=True)
 
 
 def _rejected(exc: gitops.GitError) -> bool:

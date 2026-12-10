@@ -105,7 +105,6 @@ def test_recycle_bin_keeps_the_folder(tmp_path):
 
 @windows_only
 def test_run_key_entry_is_ours_only(monkeypatch):
-    monkeypatch.setattr(autostart, "APP_ID", f"io.github.timemrah.Arboretum.Test{os.getpid()}")
     try:
         autostart.set_enabled(True, r"C:\x\arboretum.exe")
         assert autostart.enabled()

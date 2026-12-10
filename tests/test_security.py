@@ -2,6 +2,7 @@
 tree file, not through a suggested root."""
 
 import os
+import sys
 
 import pytest
 
@@ -39,6 +40,7 @@ def test_hidden_components_rejected(p):
                    f'[{{"path": "{p}", "remote": "r"}}]}}')
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX folders; Windows in test_system.py")
 def test_root_must_be_a_projects_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()

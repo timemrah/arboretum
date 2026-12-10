@@ -170,12 +170,15 @@ class Workspace:
         if arg in ("", ".", "/"):
             return ""
         if os.path.isabs(arg):
-            rel = os.path.relpath(os.path.realpath(arg), os.path.realpath(self.root))
+            try:
+                rel = os.path.relpath(os.path.realpath(arg), os.path.realpath(self.root))
+            except ValueError:      # Windows: another drive
+                rel = ".."
             if rel == ".":
                 return ""
-            if rel.startswith(".."):
+            if rel == ".." or rel.startswith(".." + os.sep):
                 raise OpError(f"{arg} is outside the root {self.root}")
-            arg = rel
+            arg = rel.replace(os.sep, "/")
         try:
             return paths.check(arg.strip("/"))
         except paths.PathError as exc:

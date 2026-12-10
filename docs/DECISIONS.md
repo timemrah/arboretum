@@ -910,3 +910,8 @@ platform that lacks a Linux piece:
 - Settings in %APPDATA%\Arboretum, window state and logs in
   %LOCALAPPDATA%\Arboretum (not roamed with a domain profile).
 - No terminal panel on Windows for now (no VTE).
+- A clone that is stopped or fails ends git hard on Windows, so git cannot
+  remove its half clone. The engine then moves what is in the placeholder
+  to the trash and recreates it empty: the folder was an empty placeholder
+  when the clone began, so all it holds is git's (everywhere, also after a
+  timeout on Linux). Trashed, not deleted, as the product rules require.

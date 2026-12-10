@@ -4,6 +4,7 @@ GitHub is a fake transport; nothing here reaches the network."""
 import io
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -144,6 +145,7 @@ def test_arboretum_login_wins_over_gh(keyring):
     assert a.credential().source == "gh"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 def test_gh_token_comes_from_the_cli(tmp_path, monkeypatch):
     bin_ = tmp_path / "bin"
     bin_.mkdir()

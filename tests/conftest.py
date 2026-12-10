@@ -4,12 +4,13 @@ their real Arboretum config: everything lives under tmp_path."""
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from arboretum import auth, github
+from arboretum import auth, autostart, engine, github
 
 # GUI strings stay in English in tests, whatever the machine's locale; set
 # before any test module imports arboretum.gui.i18n.
@@ -40,6 +41,12 @@ def keyring(monkeypatch: pytest.MonkeyPatch) -> auth.MemoryStore:
     store = auth.MemoryStore()
     monkeypatch.setattr(auth, "default_store", lambda: store)
     monkeypatch.setattr(auth, "gh_token", lambda host: None)
+    # A half clone left behind goes to the real trash in the app; in tests it
+    # lives under tmp_path and is simply removed.
+    monkeypatch.setattr(engine, "discard", lambda p: shutil.rmtree(p))
+    # On Windows start at login is a real registry value: a test-only name.
+    if os.name == "nt":
+        monkeypatch.setattr(autostart, "APP_ID", f"io.github.timemrah.Arboretum.Test{os.getpid()}")
 
     def no_network(*args):
         raise AssertionError("tests must not reach the network")

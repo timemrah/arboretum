@@ -1,5 +1,6 @@
 """Real git against throwaway local bare repos."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -290,3 +291,21 @@ def test_check_only_looks_at_the_remote(make_remote, tmp_path):
     assert (root / "r/README").read_text() == "editing\n" and not (root / "r/theirs.txt").exists()
     assert rem.head() == remote_before
     assert engine.check_repo(root, Entry("missing", rem.url)).outcome == "skipped"
+
+
+def test_a_half_clone_left_behind_goes_to_the_trash(make_remote, tmp_path, monkeypatch):
+    # Windows ends git hard (D88) and a timeout does everywhere: git cannot
+    # clean up, so the engine moves its leftovers to the trash.
+    rem = make_remote()
+    root = tmp_path / "root"
+    (root / "r").mkdir(parents=True)
+    trashed = []
+    monkeypatch.setattr(engine, "discard", lambda p: (trashed.append(p.name), shutil.rmtree(p)))
+
+    def half_clone(remote, dest, *a, **k):
+        (dest / ".git").mkdir()
+        raise gitops.GitError(["clone"], None, "timed out after 3600s")
+    monkeypatch.setattr(gitops, "clone", half_clone)
+    r = engine.get(root, Entry("r", rem.url))
+    assert r.outcome != "ok" and trashed == ["r"]
+    assert (root / "r").is_dir() and not any((root / "r").iterdir())

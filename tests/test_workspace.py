@@ -1,5 +1,6 @@
 """Workspace operations end to end on temp dirs: two 'machines' share a tree file."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -211,7 +212,7 @@ def test_off_limits_paths_are_refused(tmp_path, monkeypatch, fake_trash):
     with pytest.raises(OpError):
         ws.mkdir("PRIVATE/x")
     with pytest.raises(OpError):
-        ws.tree_path("/etc")
+        ws.tree_path(os.path.abspath("/etc"))
 
 
 def test_change_root_carrying_the_tree(tmp_path, make_remote, monkeypatch, fake_trash):
