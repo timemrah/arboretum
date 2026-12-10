@@ -93,12 +93,14 @@ class TerminalPanel:
         self.terms: dict[str, Vte.Terminal] = {}
         self.pids: dict[str, int] = {}      # the shell of each terminal
         self.target: str | None = None      # repo the panel should show
+        # What the left side last pointed at: a refresh repeats it, and
+        # repeating it must not undo a tab the user picked (D72).
+        self.followed: str | None = None
         self.current: str | None = None     # repo the panel shows
         self.shown = False
 
         header = Adw.HeaderBar()
         self.title = Adw.WindowTitle(title=_("Terminal"))
-        header.set_title_widget(self.title)
         # What the shell sits in, at a glance (D53): a git repo in green, a
         # repo not downloaded yet in yellow, a plain folder in red.
         self.kind = Gtk.Image(visible=False, margin_start=6)
@@ -107,12 +109,16 @@ class TerminalPanel:
         # downloaded", ... (D61, maintainer D67), on the mark's line.
         self.badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, visible=False)
         header.pack_start(self.badges)
-        # The left side goes to this terminal's folder (maintainer, D70); just
-        # left of the window buttons.
+        # The left side goes to this terminal's folder (maintainer, D70); it
+        # sits just left of the folder's name it acts on (maintainer).
         self.goto = Gtk.Button(icon_name="folder-open-symbolic", visible=False,
+                               valign=Gtk.Align.CENTER, css_classes=["flat"],
                                tooltip_text=_("Show This Folder on the Left"))
         self.goto.connect("clicked", lambda *_a: self._go_to_folder())
-        header.pack_end(self.goto)
+        title_box = Gtk.Box(spacing=6)
+        title_box.append(self.goto)
+        title_box.append(self.title)
+        header.set_title_widget(title_box)
         self.view.add_top_bar(header)
         # One tab per open terminal: moving between projects without walking
         # the folders (maintainer, D70).
@@ -160,8 +166,9 @@ class TerminalPanel:
 
     def follow(self, path: str | None) -> None:
         """The repo the user is looking at; None keeps the one shown."""
-        if path is None or path == self.target:
+        if path is None or path == self.followed:
             return
+        self.followed = path
         self.target = path
         if self.shown:
             self._show(path)
@@ -179,6 +186,8 @@ class TerminalPanel:
         for path in list(self.terms):
             if root is None or not (root / path).is_dir():
                 self._close(path)
+        if self.followed is not None and (root is None or not (root / self.followed).is_dir()):
+            self.followed = None
         if self.target is not None and (root is None or not (root / self.target).is_dir()):
             self.target = None
             if self.shown:
@@ -237,9 +246,11 @@ class TerminalPanel:
             return
         self.win.navigate(path)
         # Entering a folder inside a repo makes the panel follow the repo;
-        # stay on the terminal the user came from.
-        self.target = None
-        self.follow(path)
+        # stay on the terminal the user came from. What the left side points
+        # at now stays the followed one, so a later refresh keeps it too.
+        self.target = path
+        if self.shown:
+            self._show(path)
 
     def _fill_tabs(self) -> None:
         box = self.tabs

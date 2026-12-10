@@ -508,7 +508,8 @@ repo's folder and inside it, in plain sight".
   downloaded repo is fetched: `git fetch` only, which moves remote-tracking
   refs and never the branch, the working tree or the user's commits. Repos
   with automatic sync on are left to the sync right after, which fetches
-  anyway. "Uzakları şimdi kontrol et" in the main menu does it at once;
+  anyway. "Uzakları şimdi kontrol et" (since 2026-12-10 only in the
+  header popover, no longer in the main menu) does it at once;
   both can be stopped (D56).
 - Repo rows show coloured pills: "↓ 2 yeni commit" (blue), "↑ 1 gönderilmedi"
   (green), "✎ 3 değişiklik" (yellow; changed, new and conflicted files). The
@@ -660,7 +661,9 @@ tab. Claude chose:
   Claude Code) it asks first.
 - "Bu klasörü solda göster" is a folder button in the header, just left of
   the window buttons, so it works with a single terminal too; the left side
-  enters the folder and the panel stays on the same terminal.
+  enters the folder and the panel stays on the same terminal. Moved on
+  2026-12-10 (maintainer) to just left of the folder's name in the middle
+  of the header: it belongs next to what it acts on.
 - Found on the way: removing a terminal (closing, or `prune` after a folder
   went away) left its shell running unseen; the widget's end does not end
   the child. Closing now sends SIGHUP to the shell's and the foreground
@@ -681,3 +684,50 @@ own (two chasing arrows drawn by Claude, `arboretum-sync-now-symbolic`;
 Adwaita's emblem sits in a filled square and read as a badge) and moved
 next to the automatic sync drop-down, at the maintainer's word; Get All
 stays at the right edge. CLI: `sync --mode push`.
+
+## D72 — Scheduled work runs out of sight; it never moves the terminal (maintainer, 2026-12-10, M3)
+The maintainer saw the bottom bar come up every so often "checking
+something" without having turned anything on: the scheduled remote check
+(D60, D63) used the same bar as the work the user starts. Asked whether to
+hide it, make it switchable off, or both, they chose to hide it only; the
+check keeps running so the badges stay current.
+- Scheduled work (remote check, automatic sync) is a silent task: the
+  bottom bar does not open for it. The bar stays for work the user starts,
+  including "Uzakları şimdi kontrol et".
+- If the user starts something while silent work runs, the bar opens on it
+  (with Stop) beside the "wait" toast, so the wait is never unexplained.
+- Found at the same time: after such a check the terminal panel jumped from
+  the tab the user had picked back to the folder on the left. Every finished
+  task refreshes the list, and the refresh told the panel to follow the
+  left side again. The panel now follows the left side only when what the
+  left side points at changes; a refresh repeating it changes nothing.
+
+## D73 — The main menu loses Refresh, Check Remotes Now, Open in Files (maintainer, 2026-12-10, M3)
+The maintainer asked to drop the main menu's first three entries. Each
+stays reachable elsewhere: Refresh (rescan for new repos) on F5, Check
+Remotes Now in the header popover (D65), Open in Files as the button at
+the right end of the address row (added the same day).
+
+## D74 — The two sync icons swap (maintainer, 2026-12-10, M3)
+The maintainer asked to swap the icons of the automatic sync setting and
+Sync Now. The setting (drop-down, and the small mark on rows with automatic
+sync) now shows the two chasing arrows; Sync Now shows the up/down arrows.
+Only `labels.SYNC_ICON` and `labels.SYNC_NOW_ICON` changed values; the icon
+files keep their names.
+
+## D75 — The automatic sync button always reads "Oto Senk.", green while on (maintainer, 2026-12-10, M3)
+The drop-down's button showed the chosen setting (Varsayılan, Kapalı, ...).
+The maintainer wants it to read "Oto Senk." (`Auto Sync`) after the icon,
+always, and be green when automatic sync is on for the open folder (the
+effective level, so an inherited On counts), in its usual colour when off.
+The open list stays as it was (Default with what it means here, Off, On,
+On (commit)) with a check beside the chosen one; our own list factory had
+dropped GTK's check, so the row draws it (`object-select-symbolic`,
+following the list item's `selected`). The full setting stays in the
+tooltip.
+
+## D76 — New Folder moves to the address row (maintainer, 2026-12-10, M3)
+New Folder left the folder bar for the address row's right end, just left
+of Open in Files: both act on the folder the row shows. The folder bar now
+holds only sync controls, so it hides where the tree does not reach
+(it used to stay there for New Folder alone).

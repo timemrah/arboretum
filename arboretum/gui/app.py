@@ -44,6 +44,8 @@ banner.changed > revealer > widget { background: alpha(@warning_bg_color, 0.30);
 banner.incoming > revealer > widget, banner.outgoing > revealer > widget {
     background: alpha(@blue_3, 0.25); color: @blue_2; font-weight: 700; }
 banner button { background: @success_bg_color; color: @success_fg_color; }
+dropdown.auto-on > button { background: @success_bg_color; color: @success_fg_color; }
+dropdown.auto-on > button:hover { background: mix(@success_bg_color, white, 0.1); }
 banner button:hover { background: mix(@success_bg_color, white, 0.1); }
 .termtabs { padding: 0 6px 6px 6px; }
 .termtab { border-radius: 8px; }

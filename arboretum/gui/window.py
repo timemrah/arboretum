@@ -168,6 +168,8 @@ class MainWindow(Adw.ApplicationWindow):
         return GLib.SOURCE_CONTINUE
 
     def _show_status(self) -> bool:
+        if self._status_timer:
+            GLib.source_remove(self._status_timer)
         self._status_timer = 0
         self.status.set_reveal_child(True)
         return GLib.SOURCE_REMOVE
@@ -181,11 +183,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _main_menu(self) -> Gio.Menu:
         menu = Gio.Menu()
-        here = Gio.Menu()
-        here.append(_("Refresh"), "win.refresh")
-        here.append(_("Check Remotes Now"), "win.check")
-        here.append(_("Open in Files"), "win.open-here")
-        menu.append_section(None, here)
+        # Refresh (F5), Check Remotes Now (header popover) and Open in Files
+        # (address row) left the menu at the maintainer's word (2026-12-10).
         tree = Gio.Menu()
         tree.append(_("Change Projects Folder…"), "win.change-root")
         tree.append(_("Import Tree File…"), "win.import")
@@ -227,7 +226,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_browser(self) -> Gtk.Widget:
         view = Adw.ToolbarView()
         header = self.main_header = Adw.HeaderBar()
-        # Main menu first on the left, New Folder down in the folder bar (D52).
+        # Main menu first on the left, New Folder in the address row (D52, D76).
         self.menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
                                        primary=True, tooltip_text=_("Main Menu"))
         header.pack_start(self.menu_btn)
@@ -256,6 +255,12 @@ class MainWindow(Adw.ApplicationWindow):
         frame.append(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
                                 action_name="win.go-up", css_classes=["flat"]))
         frame.append(self.address_scroll)
+        # New Folder and the open folder in the file manager, at the row's
+        # right end: both act on the folder the row shows (maintainer, D76).
+        frame.append(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
+                                action_name="win.new-folder", css_classes=["flat"]))
+        frame.append(Gtk.Button(icon_name="folder-open-symbolic", tooltip_text=_("Open in Files"),
+                                action_name="win.open-here", css_classes=["flat"]))
         # Full width at any window size (maintainer, D52): no clamp.
         view.add_top_bar(_padded(frame, top=6))
 
@@ -265,7 +270,7 @@ class MainWindow(Adw.ApplicationWindow):
         # A wrap box, so a narrow window (a wide terminal beside it, D52) puts
         # the buttons on a second line instead of refusing to get narrower.
         self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # Spread: New Folder and the setting at the left edge, the actions at
+        # Spread: the setting and Sync Now at the left edge, the actions at
         # the right (maintainer, D52); also on a single line.
         wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, justify=Adw.JustifyMode.SPREAD,
                            justify_last_line=True)
@@ -273,8 +278,6 @@ class MainWindow(Adw.ApplicationWindow):
         self._bar_choices = None
         self.level_dd = self._dropdown()
         settings = Gtk.Box(spacing=6)
-        settings.append(Gtk.Button(icon_name="folder-new-symbolic", tooltip_text=_("New Folder"),
-                                   action_name="win.new-folder", valign=Gtk.Align.CENTER))
         settings.append(self.level_dd)
         self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
         # A plain drop-down: every run is picked from the list (maintainer,
@@ -508,12 +511,16 @@ class MainWindow(Adw.ApplicationWindow):
         self.alert(_("That did not work"), str(exc))
 
     def run_task(self, fn, done=None, fail=None, quiet: bool = False, label: str | None = None,
-                 cancel: progress.Cancel | None = None) -> None:
+                 cancel: progress.Cancel | None = None, silent: bool = False) -> None:
         """Run workspace work off the UI thread, one task at a time. *fn* may
         pass self.report to the workspace to fill the bottom bar. With
-        *cancel* (the token *fn* hands to the workspace) the bar offers Stop."""
+        *cancel* (the token *fn* hands to the workspace) the bar offers Stop.
+        A *silent* task (the scheduled background work) keeps the bar hidden
+        unless the user asks for something while it runs (maintainer, D72)."""
         if self.busy:
             if not quiet:
+                # The user waits on hidden work: let them see what and stop it.
+                self._show_status()
                 self.toast(_("Wait until the current task is finished"))
             return
         self.busy = True
@@ -525,7 +532,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.status_detail.set_text("")
         self._set_fraction(None)
         # Quick tasks finish before the bar shows, so it does not flicker.
-        self._status_timer = GLib.timeout_add(400, self._show_status)
+        if not silent:
+            self._status_timer = GLib.timeout_add(400, self._show_status)
 
         def work():
             try:
@@ -695,7 +703,9 @@ class MainWindow(Adw.ApplicationWindow):
         holder = ws.tree.entry_containing(cwd) if cwd else None
         state = disk.probe(ws.root, entry) if entry else None
         in_tree = cwd == "" or cwd in ws.tree.all_folders() or entry is not None
-        # The bar stays for New Folder; the sync controls only where the tree reaches.
+        # The sync controls only where the tree reaches; with nothing in it
+        # the bar goes (New Folder lives in the address row, D76).
+        self.bar.set_visible(in_tree)
         self.level_dd.set_visible(in_tree)
         self.get_here_btn.set_visible(entry is None and in_tree)
         self.sync_here_btn.set_visible(in_tree)
@@ -719,36 +729,40 @@ class MainWindow(Adw.ApplicationWindow):
                 if holder is None else "")
 
     def _dropdown(self) -> Gtk.DropDown:
-        """The automatic sync setting: the sync icon, then Default / Off /
-        On / On (commit) (D58). The open list adds what Default means here."""
+        """The automatic sync setting: the sync icon and always "Auto Sync",
+        green while it is on here (maintainer, D75); the open list shows
+        Default / Off / On / On (commit) (D58), what Default means here, and a
+        check beside the one chosen."""
         def button_setup(_f, li):
             box = Gtk.Box(spacing=6)
             box.append(Gtk.Image(icon_name=labels.SYNC_ICON))
-            box.append(Gtk.Label(xalign=0))
+            box.append(Gtk.Label(label=_("Auto Sync"), xalign=0))
             li.set_child(box)
-
-        def button_bind(_f, li):
-            li.get_child().get_last_child().set_label(li.get_item().get_string())
 
         def list_setup(_f, li):
             box = Gtk.Box(spacing=8)
             box.append(Gtk.Label(xalign=0))
-            box.append(Gtk.Label(xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Label(xalign=0, css_classes=["dim-label"], hexpand=True))
+            box.append(Gtk.Image(icon_name="object-select-symbolic"))
             li.set_child(box)
+            li.connect("notify::selected", lambda *_a: box.get_last_child().set_opacity(
+                1 if li.get_selected() else 0))
 
         def list_bind(_f, li):
-            name, hint = li.get_child().get_first_child(), li.get_child().get_last_child()
+            name = li.get_child().get_first_child()
+            hint, check = name.get_next_sibling(), li.get_child().get_last_child()
             name.set_label(li.get_item().get_string())
             ch = self._bar_choices
             default = ch is not None and ch.inherit and li.get_position() == 0
             hint.set_label(ch.hint if default else "")
-            hint.set_visible(default)
+            check.set_opacity(1 if li.get_selected() else 0)
 
         factories = []
-        for setup, bind in ((button_setup, button_bind), (list_setup, list_bind)):
+        for setup, bind in ((button_setup, None), (list_setup, list_bind)):
             f = Gtk.SignalListItemFactory()
             f.connect("setup", setup)
-            f.connect("bind", bind)
+            if bind is not None:
+                f.connect("bind", bind)
             factories.append(f)
         dd = Gtk.DropDown(valign=Gtk.Align.CENTER, factory=factories[0], list_factory=factories[1])
         dd.connect("notify::selected", self._on_bar_setting)
@@ -767,6 +781,10 @@ class MainWindow(Adw.ApplicationWindow):
         if eff.level > Level.FREE:
             tip += "\n\n" + dialogs.when_help(self.ws)
         self.level_dd.set_tooltip_text(_("Automatic sync") + ": " + tip)
+        if eff.level > Level.FREE:
+            self.level_dd.add_css_class("auto-on")
+        else:
+            self.level_dd.remove_css_class("auto-on")
 
     def _on_bar_setting(self, *_a) -> None:
         if self._filling_bar or self._bar_choices is None:
@@ -1581,7 +1599,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.toasts.add_toast(toast)
         if any(self.ws.downloaded(e) for e in self.ws.entries("")):
             c = progress.Cancel()
-            self.run_task(lambda: work(c), done, quiet=True, cancel=c,
+            self.run_task(lambda: work(c), done, quiet=True, cancel=c, silent=True,
                           label=_("Checking remotes") if check else _("Syncing"))
 
     # ---- debugging (screenshots for Claude's checks) -------------------

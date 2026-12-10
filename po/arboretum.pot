@@ -485,15 +485,6 @@ msgstr ""
 msgid "The terminal could not start"
 msgstr ""
 
-msgid "Refresh"
-msgstr ""
-
-msgid "Check Remotes Now"
-msgstr ""
-
-msgid "Open in Files"
-msgstr ""
-
 msgid "Change Projects Folder…"
 msgstr ""
 
@@ -590,6 +581,9 @@ msgid "Get"
 msgstr ""
 
 msgid "All downloaded repos"
+msgstr ""
+
+msgid "Check Remotes Now"
 msgstr ""
 
 msgid "Arboretum starts in the background when you log in"
@@ -730,6 +724,9 @@ msgstr ""
 msgid "Parent Folder"
 msgstr ""
 
+msgid "Open in Files"
+msgstr ""
+
 msgid "Sync Now, all downloaded repos"
 msgstr ""
 
@@ -842,6 +839,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Nothing to do"
+msgstr ""
+
+msgid "Auto Sync"
 msgstr ""
 
 msgid "Turn On"

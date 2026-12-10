@@ -944,3 +944,6 @@ msgid "Push {n} downloaded repo now?"
 msgid_plural "Push {n} downloaded repos now?"
 msgstr[0] "İndirilmiş {n} repo şimdi gönderilsin mi?"
 msgstr[1] "İndirilmiş {n} repo şimdi gönderilsin mi?"
+
+msgid "Auto Sync"
+msgstr "Oto Senk."

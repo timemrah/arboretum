@@ -11,7 +11,9 @@ from arboretum.gui.i18n import _, ngettext
 from arboretum.levels import Level
 from arboretum.syncrules import Mode, Overview, RepoStatus, Signals
 
-SYNC_ICON = "arboretum-sync-symbolic"
+# The automatic setting shows the chasing arrows and Sync Now the up/down
+# arrows: swapped at the maintainer's word (2026-12-10, D74).
+SYNC_ICON = "arboretum-sync-now-symbolic"
 
 
 def level_name(level: Level) -> str:
@@ -40,7 +42,7 @@ def mode_name(mode: Mode) -> str:
             Mode.COMMIT: _("Commit and Sync…")}[mode]
 
 
-SYNC_NOW_ICON = "arboretum-sync-now-symbolic"
+SYNC_NOW_ICON = "arboretum-sync-symbolic"
 
 
 def mode_help(mode: Mode) -> str:

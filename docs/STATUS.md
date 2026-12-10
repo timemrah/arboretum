@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-08.
+Last update: 2026-12-10.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
@@ -150,6 +150,19 @@ after the first release.
   pushes; behind or diverged changes nothing), a CLI run in scratch, and
   broadway screenshots of the bar, its list, the header popover and banner.
   Not yet tried by the maintainer.
+  2026-12-10: the terminal's go-to-folder button moved from beside the
+  window buttons to just left of the folder name in the header (D70).
+  Scheduled remote check and automatic sync no longer open the bottom bar;
+  it opens only if the user starts something meanwhile. A finished task no
+  longer moves the terminal off the tab the user picked (D72). Checked by a
+  scripted broadway run (two shells, pick a tab, background check: tab
+  kept, bar hidden).
+  The address row has an Open in Files button at its right end.
+  The main menu no longer lists Refresh, Check Remotes Now, Open in Files (D73).
+  The automatic sync and Sync Now icons swapped (D74).
+  The automatic sync button reads "Oto Senk.", green while on; its list
+  checks the chosen setting (D75).
+  New Folder moved to the address row, left of Open in Files (D76).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
