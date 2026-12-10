@@ -403,7 +403,8 @@ normalized remote is a move.
 - Releasing: set `__version__` (no `.dev`), add a `<release>` to the
   metainfo (a test fails without it), commit, tag `v<version>`, push the
   tag, write the notes into the draft, publish; then bump to the next
-  `.dev0`. Every step that leaves the machine needs the maintainer's yes.
+  `.dev0`. Pushing and tagging need the maintainer's yes; publishing a due
+  draft Claude may do itself (CLAUDE.md, 2026-12-10).
 
 ## Platforms (D87, D88)
 

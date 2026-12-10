@@ -41,6 +41,9 @@ the repository does.
 - End of a work unit: update `docs/STATUS.md`, then ask the maintainer before
   committing and pushing; never commit or push without their yes (maintainer,
   2026-12-08). Unpushed work is invisible to the other machines, so do ask.
+- GitHub Releases: Claude may publish a release that is due on its own
+  (maintainer, 2026-12-10), e.g. a draft the workflow made for a tag the
+  maintainer agreed to. Which version ships when is still their decision.
 
 | Doc | Holds |
 |---|---|

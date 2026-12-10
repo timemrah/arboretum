@@ -277,10 +277,10 @@ after the first release.
    answer: D41 (a) or (b).
 2. Next session (work computer): D64, watch downloaded repos so local
    changes show at once; warning when the inotify limit runs out.
-3. M4: the maintainer reads the draft release v0.1.0 on GitHub and
-   publishes it. Installing the `.deb` on a maintainer machine (local
-   launcher removed first with `tools/install-local.sh --remove`) is still
-   untried; offer it again when they have time.
+3. M4 done: v0.1.0 published on GitHub Releases (2026-12-10, by Claude at
+   the maintainer's word). Installing the `.deb` on a maintainer machine
+   (local launcher removed first with `tools/install-local.sh --remove`)
+   is still untried; offer it again when they have time.
 4. W (D87): a friend tries the installer on Windows 10 and 11 (steps
    given to the maintainer on 2026-12-10); fix what they find; then the
    release carrying both the .deb and the installer.
