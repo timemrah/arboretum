@@ -171,6 +171,11 @@ after the first release.
   CLI. Checked with tests, broadway screenshots (tr) and a scripted run
   (reorder, go from the list, star / unstar, rename keeps the star). Drag
   reorder tried only through its handler; not yet tried by the maintainer.
+  Favorites strip (D78): the drop-down became a strip of chips above the
+  address row, the header star toggles it, the open folder is starred from
+  the address row; address row restyled (accent tint and frame). Checked
+  with broadway screenshots and the suite; chip drag and right-click not
+  yet tried by hand.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

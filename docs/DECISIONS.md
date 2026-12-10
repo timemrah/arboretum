@@ -746,3 +746,19 @@ user deletes the folder (trash, Remove From Tree), because they asked for
 that folder to be gone; it stays, dimmed, when the folder is only missing
 on this machine, since it may exist on another or come back. A missing
 favorite is never removed by itself.
+
+## D78 — Favorites as a strip, not a drop-down; a distinct address row (maintainer, 2026-12-10, M3)
+Changes D77's list. The maintainer did not want to open a drop-down each
+time: the favorites are now a row of chips above the address row, always
+there. A chip goes to the folder; the terminal panel follows the folder on
+screen as before, so its shell shows, or Open Terminal when it has none
+(D66 kept, Claude's recommendation, accepted). The header star is now a
+toggle that hides or shows the strip, remembered in ui.json. With nothing
+starred the strip is not shown at all, not even a hint (maintainer). The
+open folder's chip is highlighted; a chip is unstarred from its right-click
+menu and reordered by drag; a missing one stays dimmed and only says so
+when clicked. Starring the open folder moved from the drop-down to a star
+button at the address row's right end, filled when starred.
+The maintainer also found the address row blending in with everything
+else. It now has an accent-tinted background and frame, accent-coloured
+separators, and the current folder larger and in the accent colour.

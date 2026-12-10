@@ -506,6 +506,9 @@ msgstr ""
 msgid "About Arboretum"
 msgstr ""
 
+msgid "Remove From Favorites"
+msgstr ""
+
 msgid "That did not work"
 msgstr ""
 
@@ -583,10 +586,7 @@ msgstr ""
 msgid "All downloaded repos"
 msgstr ""
 
-msgid "Favorites"
-msgstr ""
-
-msgid "Remove From Favorites"
+msgid "Show Favorites"
 msgstr ""
 
 msgid "Check Remotes Now"
@@ -608,6 +608,9 @@ msgid "Working…"
 msgstr ""
 
 msgid "Scanning the projects folder"
+msgstr ""
+
+msgid "Add to Favorites"
 msgstr ""
 
 msgid "Not downloaded yet"
@@ -762,9 +765,6 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-msgid "Add to Favorites"
-msgstr ""
-
 msgid "Downloading"
 msgstr ""
 
@@ -832,7 +832,7 @@ msgstr ""
 msgid "kept this computer’s version"
 msgstr ""
 
-msgid "Star a folder or repo from its menu, or with the button below, to reach it from here in one click."
+msgid "“{name}” is not on this computer"
 msgstr ""
 
 msgid "Open this repo"
@@ -924,9 +924,6 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
-msgid "Drag to change the order."
-msgstr ""
-
 msgid "Remove “{name}” from the tree?"
 msgstr ""
 
@@ -962,9 +959,3 @@ msgid "and {n} more"
 msgid_plural "and {n} more"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Remove “{name}” From Favorites"
-msgstr ""
-
-msgid "Add “{name}” to Favorites"
-msgstr ""

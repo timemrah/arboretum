@@ -948,8 +948,6 @@ msgstr[1] "İndirilmiş {n} repo şimdi gönderilsin mi?"
 msgid "Auto Sync"
 msgstr "Oto Senk."
 
-msgid "Favorites"
-msgstr "Favoriler"
 
 msgid "Favorite"
 msgstr "Favori"
@@ -960,17 +958,13 @@ msgstr "Favorilere Ekle"
 msgid "Remove From Favorites"
 msgstr "Favorilerden Çıkar"
 
-msgid "Add “{name}” to Favorites"
-msgstr "“{name}” Favorilere Ekle"
 
-msgid "Remove “{name}” From Favorites"
-msgstr "“{name}” Favorilerden Çıkar"
 
 msgid "Not on this computer"
 msgstr "Bu bilgisayarda yok"
 
-msgid "Star a folder or repo from its menu, or with the button below, to reach it from here in one click."
-msgstr "Bir klasörü ya da repoyu menüsünden veya aşağıdaki düğmeyle favorilere ekleyin; buradan tek tıkla ulaşırsınız."
+msgid "Show Favorites"
+msgstr "Favorileri Göster"
 
-msgid "Drag to change the order."
-msgstr "Sırayı değiştirmek için sürükleyin."
+msgid "“{name}” is not on this computer"
+msgstr "“{name}” bu bilgisayarda yok"

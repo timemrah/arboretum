@@ -22,10 +22,14 @@ CSS = """
 .badge { padding: 1px 8px; border-radius: 99px; background: alpha(currentColor, 0.10); }
 .badge.warning { background: alpha(@warning_bg_color, 0.25); }
 .code { font-size: 2.2em; font-weight: 800; letter-spacing: 0.12em; }
-.addressbar { background: alpha(currentColor, 0.07); border-radius: 10px; padding: 3px; }
+.addressbar { background: alpha(@accent_bg_color, 0.12); border: 1px solid alpha(@accent_color, 0.45);
+              border-radius: 12px; padding: 4px; }
 .addressbar button { min-height: 30px; padding: 2px 8px; font-weight: normal; }
-.crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
-.crumb-here { font-weight: 700; margin: 0 8px; }
+.addressbar .crumb-sep { color: @accent_color; opacity: 0.7; -gtk-icon-size: 12px; }
+.crumb-here { font-weight: 800; margin: 0 8px; color: @accent_color; font-size: 1.1em; }
+.fav-chip { border-radius: 99px; padding: 2px 12px; font-weight: normal; }
+.fav-chip.current { background: alpha(@yellow_3, 0.30); font-weight: 700; }
+.fav-chip.missing { opacity: 0.5; }
 row.placed { background-color: alpha(@success_color, 0.13); }
 image.folder-mark { -gtk-icon-size: 18px; }
 image.repo-mark.clean { color: @success_color; }
