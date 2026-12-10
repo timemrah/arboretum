@@ -655,7 +655,7 @@ tab. Claude chose:
   order opened, each with the folder's mark (D61) and name (full path in
   the tooltip). It shows when there are two or more, or one while the panel
   shows another folder. A tab shows its terminal and leaves the left side
-  where it is.
+  where it is (changed by D86: the left side selects the tab's folder).
 - Each tab has a ×. It closes the terminal at once when only the shell runs
   there; when another program runs in the foreground (a build, an editor,
   Claude Code) it asks first.
@@ -663,7 +663,7 @@ tab. Claude chose:
   the window buttons, so it works with a single terminal too; the left side
   enters the folder and the panel stays on the same terminal. Moved on
   2026-12-10 (maintainer) to just left of the folder's name in the middle
-  of the header: it belongs next to what it acts on.
+  of the header: it belongs next to what it acts on. Removed by D86.
 - Found on the way: removing a terminal (closing, or `prune` after a folder
   went away) left its shell running unseen; the widget's end does not end
   the child. Closing now sends SIGHUP to the shell's and the foreground
@@ -858,3 +858,15 @@ the same 10 px either side, so names keep their place.
 ## D85 — More room between the list's sections (maintainer, 2026-12-10, M3)
 Favorites, On This Computer and Not Downloaded and Folders sat 18 px apart
 and ran together; they are now 30 px apart (`window.SECTION_GAP`).
+
+## D86 — A terminal tab selects its folder on the left (maintainer, 2026-12-10, M3)
+Changes D70's "a tab leaves the left side where it is". The maintainer
+wants the project picked in the terminal to be the one selected on the
+left too. Picking a tab now opens the folder's parent on the left and
+selects the folder's row, scrolled into view; the root, having no row, is
+shown with nothing selected. That is the inverse of how the panel follows
+the left side (a selected folder), so selecting the row keeps the panel on
+the tab. Claude's choice: select the row rather than enter the folder; the
+row's menu, Sync Now and the repos panel's target then act on that
+project. The header's "Bu klasörü solda göster" button (D70) is gone at
+the maintainer's word: the tab now does that job.

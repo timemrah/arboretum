@@ -104,14 +104,6 @@ class TerminalPanel:
         # squeeze the name to a few letters in a narrow panel (D79). The
         # path is the name's tooltip.
         header = Adw.HeaderBar(show_title=False)
-        # The left side goes to this terminal's folder (maintainer, D70),
-        # just left of what it acts on; the repos panel's "show in the tree"
-        # icon, as it does the same.
-        self.goto = Gtk.Button(icon_name="go-jump-symbolic", visible=False,
-                               valign=Gtk.Align.CENTER, css_classes=["flat"],
-                               tooltip_text=_("Show This Folder on the Left"))
-        self.goto.connect("clicked", lambda *_a: self._go_to_folder())
-        header.pack_start(self.goto)
         # What the shell sits in, at a glance (D53, coloured as in D61).
         self.kind = Gtk.Image(visible=False)
         self.title = Gtk.Label(label=_("Terminal"), css_classes=["heading"], xalign=0,
@@ -202,7 +194,6 @@ class TerminalPanel:
     def _show(self, path: str | None, focus: bool = False) -> None:
         self.current = path
         self._fill_tabs()
-        self.goto.set_visible(path is not None)
         if path is None:
             self.title.set_label(_("Terminal"))
             self.title.set_width_chars(-1)
@@ -245,21 +236,13 @@ class TerminalPanel:
         self._fill_tabs()
 
     def _switch(self, path: str) -> None:
-        """A tab: show its terminal; the left side stays where it is."""
+        """A tab: show its terminal and select its folder on the left
+        (maintainer, D86; D70 left the left side alone)."""
+        self.win.reveal(path)
+        # Selecting the row makes the panel follow it already; set it again
+        # in case the row is not in the list (the panel must not move).
         self.target = path
         self._show(path, focus=True)
-
-    def _go_to_folder(self) -> None:
-        path = self.current
-        if path is None:
-            return
-        self.win.navigate(path)
-        # Entering a folder inside a repo makes the panel follow the repo;
-        # stay on the terminal the user came from. What the left side points
-        # at now stays the followed one, so a later refresh keeps it too.
-        self.target = path
-        if self.shown:
-            self._show(path)
 
     def _fill_tabs(self) -> None:
         box = self.tabs

@@ -63,8 +63,8 @@ No online account, no server of ours, no mirror of anyone's remote.
   badges as the folder's row in the list (D67). Files dragged onto it are
   typed in as their paths, as in GNOME Terminal (D68). With more than one
   terminal open, a row of tabs moves between them without walking the
-  folders; a button beside the window buttons takes the left side to the
-  terminal's folder; a tab's × closes its terminal, asking first when a
+  folders, and the left side follows: the tab's folder is selected in its
+  parent folder (D86); a tab's × closes its terminal, asking first when a
   program still runs in it (D70).
 - Favorites: any folder or repo can be starred from its menu; they sit
   in a Favorites section above the folder's lists, looking like the list's

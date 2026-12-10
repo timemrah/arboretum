@@ -206,7 +206,12 @@ after the first release.
   Address row without its frame, the background alone (D84).
   Address row's open folder no longer bold, padded like the crumb buttons,
   so names do not shift on going deeper (D84); measured in screenshots.
-  List sections 30 px apart, was 18 (D85). Not yet installed with
+  List sections 30 px apart, was 18 (D85).
+  A terminal tab selects its folder on the left: parent folder opened, row
+  selected and scrolled into view, panel stays on the tab (D86). Checked by
+  a scripted broadway run (three shells, tabs in two folders and one far
+  down a 30-folder list, a refresh after) and a test. The terminal header's
+  "Bu klasörü solda göster" button removed (D86). Not yet installed with
   tools/install-local.sh: installs now wait for the maintainer to ask.
 
 ## Known gaps (carry into later milestones)

@@ -85,6 +85,14 @@ def terminal_target(cwd: str, selected: Item | None, entry_containing) -> str | 
     return entry.path if entry is not None else cwd
 
 
+def reveal_target(path: str) -> tuple[str, str | None]:
+    """Where the left side goes to point at a terminal's folder (maintainer,
+    D86): its parent folder with *path* selected, the inverse of
+    terminal_target. The root has no row of its own, so it is shown with
+    nothing selected."""
+    return (paths.parent(path), path) if path else ("", None)
+
+
 def git_folder(root: Path, rel: str) -> bool:
     """*rel* is a git work tree or lies inside one, below *root*. Shown on
     the terminal panel: green repo or red plain folder (D53)."""

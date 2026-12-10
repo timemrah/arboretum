@@ -922,8 +922,6 @@ msgstr "Terminal Aç"
 msgid "No terminal here yet"
 msgstr "Burada henüz terminal yok"
 
-msgid "Show This Folder on the Left"
-msgstr "Bu klasörü solda göster"
 
 msgid "Close Terminal"
 msgstr "Terminali kapat"

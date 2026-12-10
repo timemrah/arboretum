@@ -446,9 +446,6 @@ msgstr ""
 msgid "Close this terminal?"
 msgstr ""
 
-msgid "Show This Folder on the Left"
-msgstr ""
-
 msgid "Terminal"
 msgstr ""
 

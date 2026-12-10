@@ -348,8 +348,9 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self.empty)
         # 6 px from the folder bar (or the banner): libadwaita's 3 under the
         # last top bar, and 3 (D82).
-        view.set_content(Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
-                                            hscrollbar_policy=Gtk.PolicyType.NEVER))
+        self.list_scroll = Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
+                                              hscrollbar_policy=Gtk.PolicyType.NEVER)
+        view.set_content(self.list_scroll)
         return view
 
     def _build_overview(self) -> Gtk.Widget:
@@ -1278,6 +1279,31 @@ class MainWindow(Adw.ApplicationWindow):
     def select_item(self, path: str) -> None:
         row = self.rows[path]
         row.get_parent().select_row(row)
+
+    def reveal(self, path: str) -> None:
+        """Point the left side at *path*: open its parent folder and select
+        its row, scrolled into view (a terminal tab, D86). Selecting moves
+        the terminal there too, which is where it already is."""
+        cwd, sel = browse.reveal_target(path)
+        if cwd != self.cwd:
+            self.navigate(cwd)
+        if sel in self.rows:
+            self.select_item(sel)
+            GLib.idle_add(self._scroll_to_row, self.rows[sel])
+        else:
+            self.unselect_rows()
+
+    def _scroll_to_row(self, row) -> bool:
+        # After layout: a freshly filled list has no allocation yet.
+        ok, bounds = row.compute_bounds(self.list_scroll.get_child())
+        if ok:
+            adj = self.list_scroll.get_vadjustment()
+            top, bottom = bounds.get_y(), bounds.get_y() + bounds.get_height()
+            if top < adj.get_value():
+                adj.set_value(top)
+            elif bottom > adj.get_value() + adj.get_page_size():
+                adj.set_value(bottom - adj.get_page_size())
+        return GLib.SOURCE_REMOVE
 
     def unselect_rows(self) -> None:
         for lb in self.lists:

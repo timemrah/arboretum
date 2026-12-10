@@ -101,6 +101,18 @@ def test_terminal_follows_the_selected_folder_else_the_one_on_screen(tmp_path, m
     assert target("WEB", missing) is None
 
 
+def test_a_terminal_tab_selects_its_folder_in_the_parent(tmp_path, make_remote):
+    ws, root = make_ws(tmp_path, make_remote)
+    (root / "WEB/lib/src").mkdir()
+    target = lambda cwd, sel: browse.terminal_target(cwd, sel, ws.tree.entry_containing)  # noqa: E731
+    # D86: the inverse of terminal_target, so the panel stays on the tab.
+    for path in ("WEB/lib", "WEB/lib/src", "WEB"):
+        cwd, sel = browse.reveal_target(path)
+        items = {i.path: i for i in browse.list_folder(ws, cwd)}
+        assert target(cwd, items[sel]) == path
+    assert browse.reveal_target("") == ("", None) and target("", None) == ""
+
+
 def test_git_folder_tells_repos_from_plain_folders(tmp_path, make_remote):
     ws, root = make_ws(tmp_path, make_remote)
     (root / "WEB/lib/src").mkdir()
