@@ -731,3 +731,18 @@ New Folder left the folder bar for the address row's right end, just left
 of Open in Files: both act on the folder the row shows. The folder bar now
 holds only sync controls, so it hides where the tree does not reach
 (it used to stay there for New Folder alone).
+
+## D77 — Favorites (maintainer, 2026-12-10, M3)
+The maintainer asked for favorites. Asked where and whether they travel,
+they chose the recommended answers: a star button in the header (right of
+the main menu) opening a list, and favorites kept in the tree so they
+travel to the other machines with it (paths are the same on every
+machine). Any folder under the root can be starred, in the tree or not;
+files cannot. Starring is from the row menu or from the list's button for
+the open folder; the list unstars with × and reorders by drag. No keyboard
+shortcut: Ctrl+D would be taken from the shell in the terminal panel.
+A star follows its folder when it is moved or renamed. It goes when the
+user deletes the folder (trash, Remove From Tree), because they asked for
+that folder to be gone; it stays, dimmed, when the folder is only missing
+on this machine, since it may exist on another or come back. A missing
+favorite is never removed by itself.

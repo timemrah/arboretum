@@ -66,6 +66,10 @@ No online account, no server of ours, no mirror of anyone's remote.
   folders; a button beside the window buttons takes the left side to the
   terminal's folder; a tab's × closes its terminal, asking first when a
   program still runs in it (D70).
+- Favorites: any folder or repo can be starred from its menu; the star
+  button beside the main menu lists them, one click away from any folder,
+  in the user's order (drag to reorder). They travel with the tree to the
+  other computers; one that is not on this computer shows dimmed (D77).
 - Closing the window keeps Arboretum running: it keeps syncing, and an icon
   in the top bar opens it again; Quit ends it (D50). It can start by itself
   at login, in the background, if the user turns that on in the main menu

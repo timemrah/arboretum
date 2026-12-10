@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from arboretum import levels, paths, progress, remotes
@@ -290,3 +292,44 @@ def test_check_and_sync_keep_their_own_schedules():
     assert due(10 * 60, 0, 0, 15, 60) == (False, False)
     assert due(15 * 60, 0, 0, 15, 60) == (True, False)
     assert due(60 * 60, 50 * 60, 0, 15, 60) == (False, True)
+
+
+def test_favorites_roundtrip_move_and_bad_paths():
+    t = Tree()
+    t.place("WEB/site", "https://github.com/u/site")
+    t.add_folder("DESKTOP")
+    assert t.add_favorite("WEB/site") and t.add_favorite("DESKTOP") and t.add_favorite("WEB/site/src")
+    assert not t.add_favorite("DESKTOP")
+    t.move_favorite("DESKTOP", 0)
+    assert t.favorites == ["DESKTOP", "WEB/site", "WEB/site/src"]
+    t.move("WEB", "SITES")
+    assert t.favorites == ["DESKTOP", "SITES/site", "SITES/site/src"]
+    back = Tree.loads(t.dumps())
+    assert back.favorites == t.favorites and back.content_hash() == t.content_hash()
+    t.drop_favorites("SITES")
+    assert t.favorites == ["DESKTOP"]
+    # A bad star is skipped, the tree still loads; older files have none.
+    data = json.loads(back.dumps())
+    data["favorites"] = ["../etc", ".git", 7, "DESKTOP"]
+    assert Tree.from_json(data).favorites == ["DESKTOP"]
+    del data["favorites"]
+    assert Tree.from_json(data).favorites == []
+
+
+def test_failed_move_leaves_favorites():
+    t = Tree()
+    t.place("a", "https://github.com/u/a")
+    t.place("b", "https://github.com/u/b")
+    t.add_favorite("a")
+    with pytest.raises(TreeError):
+        t.move("a", "b/a")
+    assert t.favorites == ["a"]
+
+
+def test_merge_favorites_both_sides():
+    base, ours, theirs = Tree(), Tree(), Tree()
+    base.favorites = ["A", "B", "C"]
+    ours.favorites = ["C", "A", "D"]          # dropped B, added D, reordered
+    theirs.favorites = ["A", "B", "E"]        # dropped C, added E
+    merged, _ = merge3(base, ours, theirs)
+    assert merged.favorites == ["A", "D", "E"]

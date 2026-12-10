@@ -187,6 +187,20 @@ def cmd_level(ws, a) -> int:
     return EXIT_OK
 
 
+def cmd_fav(ws, a) -> int:
+    if a.remove:
+        for p in a.paths:
+            ws.set_favorite(p, False)
+    else:
+        for p in a.paths:
+            ws.set_favorite(p, True)
+    for f in ws.favorites():
+        print(f.path if f.present else f"{f.path}  (not on this computer)")
+    if not ws.tree.favorites:
+        print("no favorites")
+    return EXIT_OK
+
+
 def cmd_export(ws, a) -> int:
     print(f"wrote {ws.export(Path(a.file))}")
     return EXIT_OK
@@ -329,6 +343,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("level", nargs="?")
     p.add_argument("--clear", action="store_true")
     p.set_defaults(fn=cmd_level)
+
+    p = sub.add_parser("fav", help="list favorite folders, or star / unstar some")
+    p.add_argument("paths", nargs="*")
+    p.add_argument("--remove", action="store_true", help="unstar the paths given")
+    p.set_defaults(fn=cmd_fav)
 
     p = sub.add_parser("export", help="write the tree file")
     p.add_argument("file")

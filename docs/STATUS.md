@@ -165,6 +165,12 @@ after the first release.
   item, not the list row under the pointer (GTK selects rows on hover); the
   chosen row has a green check and bold name, hover stays grey.
   New Folder moved to the address row, left of Open in Files (D76).
+  Favorites (D77): star button beside the main menu with a list (go, unstar,
+  drag to reorder, star the open folder), star and menu item on rows, kept in
+  the tree file and merged on import, follow moves, `arboretum fav` in the
+  CLI. Checked with tests, broadway screenshots (tr) and a scripted run
+  (reorder, go from the list, star / unstar, rename keeps the star). Drag
+  reorder tried only through its handler; not yet tried by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

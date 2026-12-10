@@ -359,3 +359,49 @@ def test_intervals_are_set_checked_and_kept(tmp_path, monkeypatch, fake_trash):
     raw = (config.config_dir() / "config.json")
     raw.write_text(raw.read_text().replace('"check_interval_minutes": 5', '"check_interval_minutes": "x"'))
     assert Config.load().check_interval_minutes == 15        # unusable value: the default
+
+
+def test_favorites_follow_moves_and_travel(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "root"
+    build_existing_tree(root, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root, exclude=["PRIVATE"])
+    (root / "DESKTOP/notes").mkdir()
+    for p in ("WEB/MY/blog", "DESKTOP/notes", "TEST"):
+        a.set_favorite(p, True)
+    with pytest.raises(OpError):
+        a.set_favorite("PRIVATE", True)                # off-limits
+    with pytest.raises(OpError):
+        a.set_favorite("", True)
+    a.move("WEB/MY", "SITES")                          # tree folder
+    a.move("DESKTOP/notes", "DESKTOP/notes2")          # plain folder
+    assert a.tree.favorites == ["SITES/blog", "DESKTOP/notes2", "TEST"]
+    a.move_favorite("TEST", 0)
+
+    file = a.export(tmp_path / "carry/t")
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(file, root=tmp_path / "B-root")
+    assert [(f.path, f.present) for f in b.favorites()] == [
+        ("TEST", True), ("SITES/blog", True), ("DESKTOP/notes2", False)]
+
+    # Starred on B, unstarred on A: both carried by the next import.
+    b.set_favorite("SITES", True)
+    file2 = b.export(tmp_path / "carry/t2")     # before the XDG dirs switch back to A
+    a2 = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a2.set_favorite("TEST", False)
+    a2.import_(file2)
+    assert a2.tree.favorites == ["SITES/blog", "DESKTOP/notes2", "SITES"]
+
+
+def test_deleting_a_folder_drops_its_star(tmp_path, make_remote, monkeypatch, fake_trash):
+    root = tmp_path / "root"
+    build_existing_tree(root, make_remote)
+    ws = machine(tmp_path, "A", monkeypatch, fake_trash)
+    ws.init(root, exclude=["PRIVATE"])
+    for p in ("DESKTOP/notes-project", "WEB/site", "TEST"):
+        ws.set_favorite(p, True)
+    ws.remove("WEB/site")                       # only this computer: star stays
+    assert "WEB/site" in ws.tree.favorites
+    ws.remove("DESKTOP/notes-project", force=True)      # plain folder to the trash
+    ws.remove("TEST", from_tree=True)
+    assert ws.tree.favorites == ["WEB/site"]

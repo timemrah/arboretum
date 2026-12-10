@@ -59,6 +59,12 @@ class StatusRow:
 
 
 @dataclass
+class Favorite:
+    path: str
+    present: bool       # the folder is on this computer
+
+
+@dataclass
 class PublishPlan:
     """What "Publish to GitHub" would upload from one folder (D46)."""
     path: str
@@ -399,7 +405,9 @@ class Workspace:
         self.cfg.levels = levels.rebase_keys(self.cfg.levels, src, dst)
         self.state.orphans = sorted(paths.rebase(o, src, dst) if paths.is_within(o, src) else o
                                     for o in self.state.orphans)
-        self.save(stamp=in_tree)
+        # Tree.move rebased the stars of tree items; a plain folder's here.
+        starred = not in_tree and self.tree.rebase_favorites(src, dst)
+        self.save(stamp=in_tree or starred)
         return dst
 
     def _is_placeholder_dir(self, path: str) -> bool:
@@ -442,7 +450,7 @@ class Workspace:
                 raise OpError(f"{path} does not exist")
             self.trash(abs_path)
             self.state.orphans = [o for o in self.state.orphans if not paths.is_within(o, path)]
-            self.save(stamp=False)
+            self.save(stamp=self.tree.drop_favorites(path))
             return [f"trashed {path}"]
         affected = self.entries(path)
         warnings = [w for e in affected for w in self.risks(e)]
@@ -462,6 +470,7 @@ class Workspace:
                     self.trash(abs_path)
                     done.append(f"trashed {path}")
             self.tree.remove(path)
+            self.tree.drop_favorites(path)
             self.cfg.levels = levels.drop_keys(self.cfg.levels, path)
             self.state.orphans = [o for o in self.state.orphans if not paths.is_within(o, path)]
             done.append(f"removed {path} from the tree")
@@ -521,6 +530,44 @@ class Workspace:
         disk._rename(src_abs, self._abs(dst))
         self.state.orphans = [o for o in self.state.orphans if o != src]
         self.save(stamp=False)
+
+    # ---- favorites (D77) -----------------------------------------------
+
+    def favorites(self) -> list[Favorite]:
+        """The starred folders in their order, without the off-limits ones;
+        *present* says whether the folder is on this computer."""
+        out = []
+        for f in self.tree.favorites:
+            if any(paths.is_within(f, x) for x in self.cfg.exclude):
+                continue
+            try:
+                present = self._abs(f).is_dir()
+            except OpError:
+                present = False
+            out.append(Favorite(f, present))
+        return out
+
+    def is_favorite(self, path: str) -> bool:
+        return path in self.tree.favorites
+
+    def set_favorite(self, path: str, on: bool) -> None:
+        path = self.tree_path(path)
+        if not path:
+            raise OpError("the root cannot be a favorite")
+        self._check_allowed(path)
+        if on:
+            try:
+                changed = self.tree.add_favorite(path)
+            except paths.PathError as exc:
+                raise OpError(str(exc)) from exc
+        else:
+            changed = self.tree.remove_favorite(path)
+        if changed:
+            self.save()
+
+    def move_favorite(self, path: str, index: int) -> None:
+        if self.tree.move_favorite(path, index):
+            self.save()
 
     # ---- sync levels ---------------------------------------------------
 

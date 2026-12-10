@@ -583,6 +583,12 @@ msgstr ""
 msgid "All downloaded repos"
 msgstr ""
 
+msgid "Favorites"
+msgstr ""
+
+msgid "Remove From Favorites"
+msgstr ""
+
 msgid "Check Remotes Now"
 msgstr ""
 
@@ -727,6 +733,9 @@ msgstr ""
 msgid "Open in Files"
 msgstr ""
 
+msgid "Not on this computer"
+msgstr ""
+
 msgid "Sync Now, all downloaded repos"
 msgstr ""
 
@@ -751,6 +760,9 @@ msgid "Automatic sync saved"
 msgstr ""
 
 msgid "More"
+msgstr ""
+
+msgid "Add to Favorites"
 msgstr ""
 
 msgid "Downloading"
@@ -820,6 +832,9 @@ msgstr ""
 msgid "kept this computer’s version"
 msgstr ""
 
+msgid "Star a folder or repo from its menu, or with the button below, to reach it from here in one click."
+msgstr ""
+
 msgid "Open this repo"
 msgstr ""
 
@@ -845,6 +860,9 @@ msgid "Auto Sync"
 msgstr ""
 
 msgid "Turn On"
+msgstr ""
+
+msgid "Favorite"
 msgstr ""
 
 msgid "Open"
@@ -906,6 +924,9 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
+msgid "Drag to change the order."
+msgstr ""
+
 msgid "Remove “{name}” from the tree?"
 msgstr ""
 
@@ -941,3 +962,9 @@ msgid "and {n} more"
 msgid_plural "and {n} more"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Remove “{name}” From Favorites"
+msgstr ""
+
+msgid "Add “{name}” to Favorites"
+msgstr ""

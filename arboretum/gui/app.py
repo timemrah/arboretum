@@ -33,6 +33,7 @@ image.repo-mark.dirty { color: @warning_color; }
 image.repo-mark.ahead { color: @blue_2; }
 image.repo-mark.absent { color: @error_color; }
 image.repo-mark.problem { color: @error_color; }
+.fav-star { color: @yellow_4; }
 .signal { padding: 1px 8px; border-radius: 99px; font-weight: 700; }
 .signal.neutral { background: alpha(currentColor, 0.10); font-weight: normal; }
 .signal.ok { background: alpha(@success_bg_color, 0.20); color: @success_color; font-weight: normal; }

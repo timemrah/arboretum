@@ -51,6 +51,10 @@ class Tree:
     folders: set[str] = field(default_factory=set)
     root_hint: str | None = None
     revision: Revision | None = None
+    # Folders the user starred for quick access, in their order (D77). Any
+    # path under the root, in the tree or not; part of the tree so they
+    # travel to the other machines with it.
+    favorites: list[str] = field(default_factory=list)
 
     # ---- queries -------------------------------------------------------
 
@@ -88,7 +92,8 @@ class Tree:
         """Hash of what the tree says, ignoring revision and hint."""
         body = json.dumps(
             {"entries": [e.to_json() for _, e in sorted(self.entries.items())],
-             "folders": sorted(self.minimal_folders())},
+             "folders": sorted(self.minimal_folders()),
+             "favorites": self.favorites},
             sort_keys=True,
         )
         return hashlib.sha256(body.encode()).hexdigest()
@@ -146,8 +151,56 @@ class Tree:
         keep = self._parent_keeper(old)
         try:
             self._move(old, new)
+            self.rebase_favorites(old, new)
         finally:
             keep()
+
+    # ---- favorites ------------------------------------------------------
+
+    def add_favorite(self, path: str) -> bool:
+        """Star *path*, last in the list. False if it already was."""
+        paths.check(path)
+        if path in self.favorites:
+            return False
+        self.favorites.append(path)
+        return True
+
+    def remove_favorite(self, path: str) -> bool:
+        if path not in self.favorites:
+            return False
+        self.favorites.remove(path)
+        return True
+
+    def move_favorite(self, path: str, index: int) -> bool:
+        """Put *path* at *index* of the list (clamped)."""
+        if path not in self.favorites:
+            return False
+        rest = [f for f in self.favorites if f != path]
+        index = max(0, min(index, len(rest)))
+        new = rest[:index] + [path] + rest[index:]
+        if new == self.favorites:
+            return False
+        self.favorites = new
+        return True
+
+    def rebase_favorites(self, old: str, new: str) -> bool:
+        """A folder moved: favorites at or below it follow. True if any did."""
+        out, changed = [], False
+        for f in self.favorites:
+            if paths.is_within(f, old):
+                f, changed = paths.rebase(f, old, new), True
+            if f not in out:
+                out.append(f)
+        self.favorites = out
+        return changed
+
+    def drop_favorites(self, path: str) -> bool:
+        """*path* is gone for good (the user deleted it): so are favorites at
+        or below it. True if any were."""
+        keep = [f for f in self.favorites if not paths.is_within(f, path)]
+        changed = keep != self.favorites
+        self.favorites = keep
+        return changed
 
     def _move(self, old: str, new: str) -> None:
         if old in self.entries:
@@ -197,7 +250,8 @@ class Tree:
         )
 
     def copy(self) -> Tree:
-        return Tree(dict(self.entries), set(self.folders), self.root_hint, self.revision)
+        return Tree(dict(self.entries), set(self.folders), self.root_hint, self.revision,
+                    list(self.favorites))
 
     # ---- JSON ----------------------------------------------------------
 
@@ -209,6 +263,7 @@ class Tree:
             "root_hint": self.root_hint,
             "folders": sorted(self.minimal_folders()),
             "entries": [e.to_json() for _, e in sorted(self.entries.items())],
+            "favorites": list(self.favorites),
         }
 
     def dumps(self) -> str:
@@ -238,6 +293,14 @@ class Tree:
                                         raw.get("branch") or None)
             for f in data.get("folders") or []:
                 t.folders.add(paths.check(f))
+            # Older files have none; a bad one is skipped, not fatal: a star
+            # is not worth refusing a whole tree over.
+            for f in data.get("favorites") or []:
+                try:
+                    if isinstance(f, str) and paths.check(f) not in t.favorites:
+                        t.favorites.append(f)
+                except paths.PathError:
+                    pass
         except (KeyError, TypeError) as exc:
             raise TreeError(f"malformed tree: {exc}") from exc
         except paths.PathError as exc:
@@ -336,4 +399,15 @@ def merge3(base: Tree | None, ours: Tree, theirs: Tree) -> tuple[Tree, list[Merg
     merged.folders = {f for f in folders
                       if f not in merged.entries
                       and not any(a in merged.entries for a in paths.ancestors(f))}
+    merged.favorites = merge_favorites(base.favorites, ours.favorites, theirs.favorites)
     return merged, conflicts
+
+
+def merge_favorites(base: list[str], ours: list[str], theirs: list[str]) -> list[str]:
+    """A star added on either side stays, one removed on either side goes;
+    our order first, their new ones after it in their order."""
+    b, o, t = set(base), set(ours), set(theirs)
+    keep = (o & t) | (o - b) | (t - b)
+    out = [f for f in ours if f in keep]
+    out += [f for f in theirs if f in keep and f not in out]
+    return out

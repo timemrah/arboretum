@@ -13,7 +13,7 @@ from pathlib import Path
 import gi
 
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango  # noqa: E402
 
 from arboretum import autostart, browse, config, disk, engine, paths, progress  # noqa: E402
 from arboretum.browse import Item, Kind  # noqa: E402
@@ -230,6 +230,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self._main_menu(),
                                        primary=True, tooltip_text=_("Main Menu"))
         header.pack_start(self.menu_btn)
+        header.pack_start(self._build_favorites())
         # Icons only; the repos icon used to look like the main menu's (D52).
         self.repos_btn = Gtk.ToggleButton(icon_name="view-app-grid-symbolic",
                                           tooltip_text=_("Your GitHub repos"))
@@ -353,6 +354,107 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self.overview_btn)
         return box
 
+    def _build_favorites(self) -> Gtk.Widget:
+        """Starred folders one click away from any folder, in the header
+        beside the main menu (maintainer, D77). Filled each time it opens."""
+        self.fav_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                               margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
+                               width_request=300)
+        self.fav_pop = Gtk.Popover(child=self.fav_box)
+        self.fav_pop.connect("show", lambda *_a: self._fill_favorites())
+        self.favorites_btn = Gtk.MenuButton(icon_name="starred-symbolic", popover=self.fav_pop,
+                                            tooltip_text=_("Favorites"))
+        return self.favorites_btn
+
+    def _fill_favorites(self) -> None:
+        box = self.fav_box
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        box.append(Gtk.Label(label=_("Favorites"), xalign=0, css_classes=["heading"]))
+        favs = self.ws.favorites()
+        if not favs:
+            box.append(Gtk.Label(label=_("Star a folder or repo from its menu, or with the button "
+                                         "below, to reach it from here in one click."),
+                                 xalign=0, wrap=True, max_width_chars=36,
+                                 css_classes=["caption", "dim-label"]))
+        else:
+            lb = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+            lb.connect("row-activated", self._favorite_activated)
+            for i, fav in enumerate(favs):
+                lb.append(self._favorite_row(fav, i))
+            box.append(lb)
+            if len(favs) > 1:
+                box.append(Gtk.Label(label=_("Drag to change the order."), xalign=0,
+                                     css_classes=["caption", "dim-label"]))
+        if self.cwd:
+            starred = self.ws.is_favorite(self.cwd)
+            btn = Gtk.Button(child=Adw.ButtonContent(
+                icon_name="non-starred-symbolic" if starred else "starred-symbolic",
+                label=(_("Remove “{name}” From Favorites") if starred
+                       else _("Add “{name}” to Favorites")).format(name=paths.name(self.cwd))),
+                action_name="win.favorite-here", css_classes=["flat"], margin_top=6)
+            btn.connect("clicked", lambda *_a: self.fav_pop.popdown())
+            box.append(btn)
+
+    def _favorite_row(self, fav, index: int) -> Gtk.ListBoxRow:
+        path = fav.path
+        item = self.ws.tree.entries.get(path)
+        icon = labels.icon(self.items_for(path)) if item is not None else "folder-symbolic"
+        line = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6, margin_start=8, margin_end=4)
+        line.append(Gtk.Image(icon_name=icon))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        text.append(Gtk.Label(label=paths.name(path), xalign=0, ellipsize=Pango.EllipsizeMode.END))
+        where = paths.parent(path) or Path(self.ws.root).name
+        if not fav.present:
+            where = _("Not on this computer") + " · " + where
+        text.append(Gtk.Label(label=where, xalign=0, ellipsize=Pango.EllipsizeMode.START,
+                              css_classes=["caption", "dim-label"]))
+        line.append(text)
+        remove = Gtk.Button(icon_name="window-close-symbolic", css_classes=["flat", "circular"],
+                            valign=Gtk.Align.CENTER, tooltip_text=_("Remove From Favorites"))
+        remove.connect("clicked", lambda *_a: self.toggle_favorite(path))
+        line.append(remove)
+        # A missing folder stays listed, dimmed, until the user unstars it:
+        # it may be on another computer or come back (D77).
+        row = Gtk.ListBoxRow(child=line, activatable=fav.present, tooltip_text=path)
+        if not fav.present:
+            text.add_css_class("dim-label")
+        row.fav_path = path
+        drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+        drag.connect("prepare", lambda *_a: Gdk.ContentProvider.new_for_value(path))
+        drag.connect("drag-begin", lambda src, _d: src.set_icon(
+            Gtk.WidgetPaintable.new(line), 0, 0))
+        row.add_controller(drag)
+        drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        drop.connect("drop", lambda _t, value, _x, _y: self.move_favorite(value, index))
+        row.add_controller(drop)
+        return row
+
+    def _favorite_activated(self, _lb, row) -> None:
+        self.fav_pop.popdown()
+        self.navigate(row.fav_path)
+
+    def toggle_favorite(self, path: str) -> None:
+        try:
+            self.ws.set_favorite(path, not self.ws.is_favorite(path))
+        except OpError as exc:
+            self.show_error(exc)
+            return
+        self._favorites_changed()
+
+    def move_favorite(self, path: str, index: int) -> bool:
+        self.ws.move_favorite(path, index)
+        # Later, not inside the drop handler: refilling removes the row the
+        # drop target belongs to.
+        GLib.idle_add(self._favorites_changed)
+        return True
+
+    def _favorites_changed(self) -> bool:
+        if self.fav_pop.get_visible():
+            self._fill_favorites()
+        self.refresh()          # the rows' stars and menus
+        return GLib.SOURCE_REMOVE
+
     def _update_overview(self) -> None:
         ov = self._overview
         shown = ov is not None and ov.total > 0
@@ -422,7 +524,7 @@ class MainWindow(Adw.ApplicationWindow):
         with_path = {"get": self.on_get, "free": self.on_free, "publish": self.on_publish,
                      "level": self.on_level,
                      "rename": self.on_rename, "remove": self.on_remove, "open": self.on_open,
-                     "go": self.navigate}
+                     "go": self.navigate, "favorite": self.toggle_favorite}
         # Sync Now in each mode: on a row (win.<mode>), the folder on screen
         # (win.<mode>-here) and every downloaded repo (win.<mode>-all, D65).
         for mode in labels.MODES:
@@ -440,6 +542,8 @@ class MainWindow(Adw.ApplicationWindow):
                  "schedule": self.on_schedule,
                  "import": self.on_import, "export": self.on_export, "login": self.on_login,
                  "change-root": self.on_change_root,
+                 "favorite-here": lambda: self.cwd and self.toggle_favorite(self.cwd),
+                 "favorites": self.favorites_btn.popup,
                  "rename-selected": lambda: self._on_selected(self.on_rename)}
         for mode in labels.MODES:
             plain[f"{mode.value}-here"] = lambda m=mode: self.on_sync(self.cwd, m)
@@ -853,6 +957,9 @@ class MainWindow(Adw.ApplicationWindow):
                                   halign=Gtk.Align.START, hexpand=True)
         line = Gtk.Box(spacing=10)
         line.append(name)
+        if self.ws.is_favorite(item.path):
+            line.append(Gtk.Image(icon_name="starred-symbolic", pixel_size=12,
+                                  css_classes=["fav-star"], tooltip_text=_("Favorite")))
         line.append(row.signals)
         # margin_start: the gap a row's own title keeps from its icon.
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True,
@@ -924,6 +1031,9 @@ class MainWindow(Adw.ApplicationWindow):
         if (item.kind in (Kind.FOLDER, Kind.PROJECT, Kind.LOOSE_REPO, Kind.DIR) and not item.repos
                 and self.ws.tree.entry_containing(item.path) is None):
             add(first, _("Publish to GitHub…"), "win.publish")
+        if item.kind not in (Kind.FILE, Kind.LINK):
+            add(first, _("Remove From Favorites") if self.ws.is_favorite(item.path)
+                else _("Add to Favorites"), "win.favorite")
         if item.kind == Kind.REPO and item.state == DiskState.FETCHED:
             # Only in the menu (maintainer, D62): not worth a button on every row.
             add(second, _("Remove From Computer…"), "win.free")
@@ -1660,7 +1770,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.allocate(w, h, -1, None)
         self._render(self, w, h, out)
         # A popover is a surface of its own and missing from the window's image.
-        for pop in (self.overview_pop, self.sync_here_btn.get_popover()):
+        for pop in (self.overview_pop, self.fav_pop, self.sync_here_btn.get_popover()):
             if pop is not None and pop.get_visible():
                 self._render(pop, pop.get_width(), pop.get_height(),
                              out.removesuffix(".png") + "-popover.png")

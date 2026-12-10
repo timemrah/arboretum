@@ -50,7 +50,8 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
     {"path": "WEB/example-site", "remote": "https://github.com/someone/example-site.git"},
     {"path": "DESKTOP/player", "remote": "https://github.com/someone/music-player.git",
      "branch": null}
-  ]
+  ],
+  "favorites": ["DESKTOP/player", "WEB"]
 }
 ```
 
@@ -60,6 +61,15 @@ The GUI holds no logic the CLI lacks. Everything testable lives in 1-6.
 - `folders`: tree folders that hold no repo, e.g. a category the user just
   created (D21). Ancestors of entries are implied, not listed. Which non-git
   folders count as tree folders: D29.
+- `favorites`: starred folders in the user's order (D77). Any path under the
+  root, in the tree or not (a plain folder, a folder inside a repo). Absent in
+  older files; an invalid one is skipped on load, never fatal. They follow a
+  move or rename (`Tree.move`, and `Workspace.move` for plain folders), go
+  away when the user deletes the folder (trash, Remove From Tree) and stay
+  when it only goes missing or is freed on this machine (listed dimmed, "not
+  on this computer"). Counted in `content_hash`. Off-limits ones are hidden.
+  Three-way import merge per star (`merge_favorites`): added on either side
+  stays, removed on either side goes; our order, their new ones after.
 - `root_hint`: suggestion only; the importing machine chooses its root.
 - `revision`: new random id on every change, `parent` = the revision it was
   based on, `by` = machine display name. Lets any store tell "newer", "same"
@@ -290,7 +300,7 @@ normalized remote is a move.
 |---|---|
 | `browse` (core) | one folder's items: disk merged with the tree (kinds folder, repo, loose repo, project, dir, file, link) |
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS, about |
-| `gui/window` | main window: welcome page, list over the current folder with a folder bar (shown only where the tree reaches, D76; the automatic sync drop-down that saves at once, asking first before a level that pushes, its button always "Auto Sync" and green (`auto-on`) while the effective level is on, its list with a check on the chosen setting, D75; beside it Sync Now with its own icon, a drop-down of `labels.MODES` PULL / PUSH / SYNC / COMMIT, D54, D71; Get All at the right edge), rows built as mark + name + badges (D61, D62), Get and Remove From Computer… (D35 local free, to the trash) in the row menu (D62), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep; New Folder and Open in Files at its right end, D76), tasks, import/export, auto sync |
+| `gui/window` | main window: welcome page, a star button right of the main menu with a popover of `Workspace.favorites` (click goes there, × unstars, rows reorder by drag through `Gtk.DragSource`/`Gtk.DropTarget` with the path as a string, a button to star or unstar the open folder; D77) and a star beside starred rows' names and Add to / Remove From Favorites in their menus (not files), list over the current folder with a folder bar (shown only where the tree reaches, D76; the automatic sync drop-down that saves at once, asking first before a level that pushes, its button always "Auto Sync" and green (`auto-on`) while the effective level is on, its list with a check on the chosen setting, D75; beside it Sync Now with its own icon, a drop-down of `labels.MODES` PULL / PUSH / SYNC / COMMIT, D54, D71; Get All at the right edge), rows built as mark + name + badges (D61, D62), Get and Remove From Computer… (D35 local free, to the trash) in the row menu (D62), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep; New Folder and Open in Files at its right end, D76), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.cached_repos` at once, then `Workspace.repos` in the background, D57), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; placing never downloads (D54) |
 | `gui/terminal` | terminal panel (D49, D53): one VTE shell per folder keyed by tree path ("" is the root), started only by Open Terminal (D66; a folder without a shell shows the "offer" page) in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header mark from `labels.repo_mark` and, beside it in the header, the row's badges from `MainWindow.badges_for` (the containing repo's status badges, else a folder's counts), the same as the list (D61, D67); a `Gtk.DropTarget` types dropped files as shell-quoted paths (`drop_text`) or dropped text, through `paste_text` (D68); a tab row (`tabs_wanted`: two or more shells, or one while another folder is shown) switches terminals without moving the left side, each tab with a close button that asks first when a program other than the shell runs in the foreground (`tcgetpgrp` of the pty); a header button left of the title sends the left side to the terminal's folder (D70); `follow` acts only when the left side's target changes (`followed`), so a list refresh never undoes a picked tab (D72); closing a terminal hangs up its shell's and foreground process groups (`hang_up`), since dropping the widget left the shell running; `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
 | `gui/watchdog` | stall log (D55): faulthandler re-armed every second from the main loop; a 6 s stall writes all stacks to `state_dir/hang.log` |
@@ -336,7 +346,7 @@ normalized remote is a move.
   needed); `tools/i18n.py check` fails on any untranslated GUI string.
 - Screenshots for checks: `ARBORETUM_SNAPSHOT=<png>` renders the window after
   `ARBORETUM_SNAPSHOT_DELAY` ms and quits; `ARBORETUM_START` (folder),
-  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]` (`win.overview` opens the header popover; `ARBORETUM_SYNC_MENU=1` opens the folder bar's Sync Now list; an open popover is saved beside the PNG as `<name>-popover.png`, being a surface of its own). A visible running VTE terminal makes the window's snapshot come out empty (no PNG): show a folder without a shell when the picture is about something else. Run under
+  `ARBORETUM_SIDEBAR=1`, `ARBORETUM_TERMINAL=1`, `ARBORETUM_SELECT=<path>` (select a row), `ARBORETUM_ACTION=win.<name>[:<path>]` (`win.overview` opens the header popover, `win.favorites` the favorites list; `ARBORETUM_SYNC_MENU=1` opens the folder bar's Sync Now list; an open popover is saved beside the PNG as `<name>-popover.png`, being a surface of its own). A visible running VTE terminal makes the window's snapshot come out empty (no PNG): show a folder without a shell when the picture is about something else. Run under
   `gtk4-broadwayd` so nothing opens on the user's screen. Snapshot runs never
   create the tray. To check tray, close-to-hide or `--background` without
   touching the user's session, run the app under `dbus-run-session` with
