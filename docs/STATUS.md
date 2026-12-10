@@ -281,7 +281,13 @@ after the first release.
    the maintainer's word). Installing the `.deb` on a maintainer machine
    (local launcher removed first with `tools/install-local.sh --remove`)
    is still untried; offer it again when they have time.
-4. W (D87): first Windows report fixed in D90 (terminal button, crumbs);
-   check the smoke screenshots of the run that carries it. A friend tries the installer on Windows 10 and 11 (steps
+4. W (D87): first Windows report fixed in D90 (terminal button, crumbs).
+   Hands-on on a Windows 11 VM on the work computer (local.md), 2026-12-10:
+   folder picker (native, Turkish), first-run folder choice, main list,
+   crumbs inside folders and on a long Turkish path, terminal button
+   (Windows Terminal in the repo), New Folder, a folder with a file to the
+   Recycle Bin (seen in the user's bin), GitHub login without network
+   (clear error, partly English). Not tried there: anything needing GitHub
+   (the VM cannot reach it). A friend tries the installer on Windows 10 and 11 (steps
    given to the maintainer on 2026-12-10); fix what they find; then the
    release carrying both the .deb and the installer.

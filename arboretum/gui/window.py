@@ -874,7 +874,7 @@ class MainWindow(Adw.ApplicationWindow):
             else:
                 self.address.append(Gtk.Button(child=content, css_classes=["flat"], action_name="win.go",
                                                action_target=GLib.Variant.new_string(rel),
-                                               tooltip_text=rel or self.ws.root))
+                                               tooltip_text=rel or str(self.ws.root)))
         self._enable("go-up", bool(self.cwd))
         starred = self.ws.is_favorite(self.cwd)
         self.fav_here_btn.set_visible(bool(self.cwd))     # the root cannot be one
@@ -889,13 +889,8 @@ class MainWindow(Adw.ApplicationWindow):
         GLib.idle_add(self._address_to_end)
 
     def _address_to_end(self) -> bool:
-        # Scroll to the last crumb through the viewport: it waits for the
-        # row's next allocation. Setting the adjustment by hand did not, and
-        # GTK 4.24 (Windows) then scrolled every crumb out of view (D90).
-        last = self.address.get_last_child()
-        viewport = self.address_scroll.get_child()
-        if last is not None and isinstance(viewport, Gtk.Viewport):
-            viewport.scroll_to(last, None)
+        adj = self.address_scroll.get_hadjustment()
+        adj.set_value(adj.get_upper() - adj.get_page_size())
         return False
 
     def _update_bar(self, has_items: bool) -> None:

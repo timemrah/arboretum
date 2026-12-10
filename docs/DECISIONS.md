@@ -945,8 +945,9 @@ First hands-on report from Windows: the header had no terminal button (the
 VTE panel does not exist there) and the address row lost its crumbs inside
 a folder. The terminal button now opens Windows Terminal (else PowerShell,
 else cmd) in the same folder the panel would show: the selected folder,
-or the repo / folder on screen. The address row scrolls to its last crumb
-through Gtk.Viewport.scroll_to, which waits for the row's allocation;
-setting the adjustment at idle scrolled all crumbs out of view under
-GTK 4.24. The smoke job now screenshots two folders on Windows, one with a
-path long enough to scroll.
+or the repo / folder on screen. The crumbs: the root crumb's tooltip was
+given the root as a Path; Debian's PyGObject takes that, MSYS2's newer
+one raises TypeError, which stopped the row half built (at the root there
+is no root button, so only folders showed it). GTK string properties get
+str, always. Found by the smoke job, which now screenshots two folders on
+Windows, one with a path long enough to scroll.
