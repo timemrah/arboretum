@@ -46,6 +46,8 @@ banner.incoming > revealer > widget, banner.outgoing > revealer > widget {
 banner button { background: @success_bg_color; color: @success_fg_color; }
 dropdown.auto-on > button { background: @success_bg_color; color: @success_fg_color; }
 dropdown.auto-on > button:hover { background: mix(@success_bg_color, white, 0.1); }
+.setting-item.chosen > label:first-child { font-weight: 700; }
+.setting-item.chosen > image { color: @success_color; }
 banner button:hover { background: mix(@success_bg_color, white, 0.1); }
 .termtabs { padding: 0 6px 6px 6px; }
 .termtab { border-radius: 8px; }

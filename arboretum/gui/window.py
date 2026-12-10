@@ -740,22 +740,35 @@ class MainWindow(Adw.ApplicationWindow):
             li.set_child(box)
 
         def list_setup(_f, li):
-            box = Gtk.Box(spacing=8)
+            box = Gtk.Box(spacing=8, css_classes=["setting-item"])
             box.append(Gtk.Label(xalign=0))
             box.append(Gtk.Label(xalign=0, css_classes=["dim-label"], hexpand=True))
             box.append(Gtk.Image(icon_name="object-select-symbolic"))
             li.set_child(box)
-            li.connect("notify::selected", lambda *_a: box.get_last_child().set_opacity(
-                1 if li.get_selected() else 0))
+
+        # The list's own selection follows the pointer while the popup is
+        # open, so the check is drawn from the drop-down's chosen item.
+        bound = set()
+
+        def mark(li):
+            # Chosen: green check and bold name, so it never looks like the
+            # grey row under the pointer.
+            box, chosen = li.get_child(), li.get_position() == dd.get_selected()
+            box.get_last_child().set_opacity(1 if chosen else 0)
+            if chosen:
+                box.add_css_class("chosen")
+            else:
+                box.remove_css_class("chosen")
 
         def list_bind(_f, li):
             name = li.get_child().get_first_child()
-            hint, check = name.get_next_sibling(), li.get_child().get_last_child()
+            hint = name.get_next_sibling()
             name.set_label(li.get_item().get_string())
             ch = self._bar_choices
             default = ch is not None and ch.inherit and li.get_position() == 0
             hint.set_label(ch.hint if default else "")
-            check.set_opacity(1 if li.get_selected() else 0)
+            bound.add(li)
+            mark(li)
 
         factories = []
         for setup, bind in ((button_setup, None), (list_setup, list_bind)):
@@ -764,7 +777,9 @@ class MainWindow(Adw.ApplicationWindow):
             if bind is not None:
                 f.connect("bind", bind)
             factories.append(f)
+        factories[1].connect("unbind", lambda _f, li: bound.discard(li))
         dd = Gtk.DropDown(valign=Gtk.Align.CENTER, factory=factories[0], list_factory=factories[1])
+        dd.connect("notify::selected", lambda *_a: [mark(li) for li in bound])
         dd.connect("notify::selected", self._on_bar_setting)
         return dd
 

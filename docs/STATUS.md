@@ -161,7 +161,9 @@ after the first release.
   The main menu no longer lists Refresh, Check Remotes Now, Open in Files (D73).
   The automatic sync and Sync Now icons swapped (D74).
   The automatic sync button reads "Oto Senk.", green while on; its list
-  checks the chosen setting (D75).
+  checks the chosen setting (D75). The check follows the drop-down's chosen
+  item, not the list row under the pointer (GTK selects rows on hover); the
+  chosen row has a green check and bold name, hover stays grey.
   New Folder moved to the address row, left of Open in Files (D76).
 
 ## Known gaps (carry into later milestones)
