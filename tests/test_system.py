@@ -135,3 +135,10 @@ def test_windows_system_folders_cannot_be_the_root():
     for bad in ("C:\\", os.environ.get("SystemRoot", r"C:\Windows"), os.path.expanduser("~")):
         with pytest.raises(OpError):
             check_root(bad)
+
+
+def test_windows_display_language_picks_the_translation():
+    from arboretum.gui.i18n import windows_languages
+    assert windows_languages(0x041F) == ["tr_TR", "tr"]
+    assert windows_languages(0x0409) == ["en_US", "en"]
+    assert windows_languages(0x7FFF_FFFF) is None

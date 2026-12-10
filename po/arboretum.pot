@@ -482,6 +482,15 @@ msgstr ""
 msgid "The terminal could not start"
 msgstr ""
 
+msgid "Arboretum uses git to download and sync your repositories. Install Git for Windows, then start Arboretum again."
+msgstr ""
+
+msgid "Arboretum uses git to download and sync your repositories. Install git, then start Arboretum again."
+msgstr ""
+
+msgid "Download Git"
+msgstr ""
+
 msgid "Get All Here"
 msgstr ""
 
@@ -548,6 +557,9 @@ msgid "Leave It"
 msgstr ""
 
 msgid "Move Into Place"
+msgstr ""
+
+msgid "Git is not installed"
 msgstr ""
 
 msgid "Stop after the step running now; half-done downloads are cleaned up"

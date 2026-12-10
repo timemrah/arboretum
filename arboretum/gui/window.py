@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import threading
 import time
@@ -81,6 +82,32 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             self.stack.set_visible_child_name("welcome")
         self._debug_hooks()
+        if shutil.which("git") is None or os.environ.get("ARBORETUM_NO_GIT"):
+            # Once shown: a dialog given an unmapped window floats on its own.
+            self._git_note = self.connect("map", lambda *_a: GLib.idle_add(self._tell_git_missing))
+
+    def _tell_git_missing(self) -> bool:
+        """Nothing can be downloaded or synced without git. On Linux the
+        package depends on it; on Windows it is a separate install (D89)."""
+        if sys.platform == "win32":
+            body = _("Arboretum uses git to download and sync your repositories. Install Git for "
+                     "Windows, then start Arboretum again.")
+            url = "https://git-scm.com/downloads/win"
+        else:
+            body = _("Arboretum uses git to download and sync your repositories. Install git, then "
+                     "start Arboretum again.")
+            url = "https://git-scm.com/downloads"
+        d = Adw.AlertDialog(heading=_("Git is not installed"), body=body)
+        d.add_response("close", _("Close"))
+        d.add_response("download", _("Download Git"))
+        d.set_response_appearance("download", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("download")
+        d.set_close_response("close")
+        d.connect("response", lambda _d, r: r == "download" and Gtk.UriLauncher.new(url).launch(
+            self, None, None))
+        d.present(self)
+        self.disconnect(self._git_note)
+        return GLib.SOURCE_REMOVE
 
     # ---- layout --------------------------------------------------------
 

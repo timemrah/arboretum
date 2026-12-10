@@ -915,3 +915,27 @@ platform that lacks a Linux piece:
   to the trash and recreates it empty: the folder was an empty placeholder
   when the clone began, so all it holds is git's (everywhere, also after a
   timeout on Linux). Trashed, not deleted, as the product rules require.
+
+## D89 — The Windows installer (Claude, 2026-12-10, W)
+- PyInstaller freezes the app with MSYS2 UCRT64's Python, PyGObject, GTK4,
+  libadwaita and Adwaita icons (the way Gaphor ships a PyGObject GTK app);
+  NSIS makes the installer. PyInstaller is pip-installed into a build venv
+  on the CI runner: a build tool, never something users install.
+- Per-user install to %LOCALAPPDATA%\Programs\Arboretum, no admin rights or
+  UAC prompt (friends install it without asking IT). Start menu shortcut,
+  `.arboretum` file type, uninstall entry, all under HKCU.
+- Uninstall removes only the app's own files and registry entries (and the
+  start at login value, which would point at nothing). Settings, the login
+  in Credential Manager and the user's projects stay.
+- Git is not bundled: Git for Windows is what Windows developers already
+  have and keep updated. Without git the app says so at start and offers
+  the download page.
+- The app has no console; what it prints goes to
+  %LOCALAPPDATA%\Arboretum\arboretum.log, rewritten at each start, for
+  bug reports.
+- The UI language follows Windows' display language (Windows sets no LANG);
+  LANGUAGE still wins when set.
+- CI installs the built installer silently, takes screenshots of the
+  installed app (English, Turkish, Turkish without git, the runner's
+  default), uninstalls it and checks nothing of the app is left; the
+  screenshots are a workflow artifact.

@@ -419,6 +419,14 @@ drive roots for `check_root`, `windows_name_problem` (pure; used by
 Platform code elsewhere: `auth.WindowsCredentialStore` (advapi32 Cred*),
 `trash._trash_windows` (SHFileOperationW, fixed drives only), `autostart`
 (HKCU Run value on Windows), `gui/app` (tray only on Linux).
+Windows installer (D89): `tools/windows/build.py` (icon from the SVG via
+rsvg-convert + Pillow, PyInstaller with `tools/windows/arboretum.spec`, NSIS
+with `tools/windows/installer.nsi`) -> `dist/Arboretum-<v>-Setup.exe`; entry
+`tools/windows/launch.py` sends output to `arboretum.log`;
+`tools/windows/smoke.sh` installs, screenshots, uninstalls. Job
+`windows-installer`; a `v*` tag attaches the installer to the draft release.
+Frozen app: `sys.frozen`, translations in `<_MEIPASS>/share/locale`,
+autostart runs `sys.executable`.
 Windows CI: `.github/workflows/build.yml` job `windows`, MSYS2 UCRT64
 (Python, PyGObject, GTK4, libadwaita) with the runner's Git for Windows;
 Windows-only tests in `tests/test_system.py` use test-only names so a

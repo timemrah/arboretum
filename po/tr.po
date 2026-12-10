@@ -972,3 +972,15 @@ msgstr "“{name}” bu bilgisayarda yok"
 
 msgid "Favorites"
 msgstr "Favoriler"
+
+msgid "Git is not installed"
+msgstr "Git kurulu değil"
+
+msgid "Arboretum uses git to download and sync your repositories. Install Git for Windows, then start Arboretum again."
+msgstr "Arboretum repolarınızı indirmek ve eşitlemek için git kullanır. Git for Windows'u kurun, sonra Arboretum'u yeniden başlatın."
+
+msgid "Arboretum uses git to download and sync your repositories. Install git, then start Arboretum again."
+msgstr "Arboretum repolarınızı indirmek ve eşitlemek için git kullanır. git'i kurun, sonra Arboretum'u yeniden başlatın."
+
+msgid "Download Git"
+msgstr "Git'i İndir"
