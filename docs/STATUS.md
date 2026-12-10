@@ -233,11 +233,13 @@ after the first release.
 - W started (2026-12-10; the friends use Windows 10 and 11). Platform layer
   `arboretum/system.py` and the Windows pieces of auth, trash, autostart,
   disk safety, root checks, git children, GUI tray and single instance
-  (D88). Linux suite and a broadway start still pass. Windows CI job added
-  but not yet run on GitHub (needs a push); expect existing tests that
-  assume POSIX (os.symlink, HOME, "/" roots) to need marks or Windows
-  variants after the first run. Not started: freezing the app and the
-  installer, git missing on the PC, handing a tree file to the running app.
+  (D88). Windows CI job green (MSYS2 Python 3.14, GTK 4.24, libadwaita
+  1.10, Git for Windows 2.56): 202 passed, including the real Credential
+  Manager, Recycle Bin, Run key and junction tests. The first run found a
+  real bug: a stopped clone left git's half clone in the placeholder; it
+  now goes to the trash (D88). The GUI has never been started on Windows.
+  Not started: freezing the app and the installer, git missing on the PC,
+  handing a tree file to the running app.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -273,7 +275,7 @@ after the first release.
    publishes it. Installing the `.deb` on a maintainer machine (local
    launcher removed first with `tools/install-local.sh --remove`) is still
    untried; offer it again when they have time.
-4. W (D87): push, make the Windows CI job green, then freeze the app
+4. W (D87): freeze the app
    (MSYS2 GTK runtime bundled) into an installer built by the workflow and
    attached to the release; a check when git is missing; hand-on check by a
    friend on Windows 10 and 11.
