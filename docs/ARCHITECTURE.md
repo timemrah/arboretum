@@ -441,8 +441,8 @@ developer's own login and Run key are never touched.
 | M1 | core, gitops, scanner, tree file import/export, create tree, get, status, sync levels engine; CLI; tests | done |
 | M2 | GitHub login, repo list for the panel (D36), Getir of private repos | done (CLI; login screen comes with M3) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | first slice done; waiting for the maintainer's hands-on check |
-| M4 | `.deb`, end-user README, first GitHub Release | — |
-| W | Windows build and installer, released beside the `.deb` (D87) | M4 |
+| M4 | `.deb`, end-user README, first GitHub Release | done (v0.1.0) |
+| W | Windows build and installer, released beside the `.deb` (D87) | installer built; waiting for a friend's check on Windows |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
 | M6 | "yerleşmemiş" and "yeni" marks in the repos panel (D36) | — |
 | M7 | SSH servers | — |
