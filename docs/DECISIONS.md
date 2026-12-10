@@ -779,8 +779,10 @@ D69's and D75's green.
   problem, yellow changes, blue commits waiting, green clean (D61), plus the
   yellow star. Navigation and chrome are neutral.
 - The address row stays apart from the buttons by shape, not colour: a
-  framed field on the view background, as high as the folder bar's
-  buttons; the current folder in bold in the normal text colour.
+  framed field on the view background; the current folder in bold in the
+  normal text colour. First as high as the folder bar's buttons (34 px);
+  the maintainer found that too thin the same day, so it is 44 px with
+  slightly larger text.
 - "Where you are" looks the same everywhere: the open folder's favorite
   chip and the current terminal tab get a neutral fill and a bold name (the
   chip was yellow). Other chips are outlined.
@@ -796,3 +798,31 @@ D69's and D75's green.
   go-to-folder button uses the repos panel's "show in the tree" icon (it
   used Open in Files' icon for a different action).
 - The welcome page's menu moved to the left, like the main window's (D52).
+
+## D80 — Get All leaves the folder bar for the main menu (maintainer, 2026-12-10, M3)
+The maintainer: almost nobody downloads every repo of a folder at once, so
+the button does not earn its place in the folder bar. It is now the first
+item of the main menu ("Get All Here"), acting on the open folder as the
+button did; it is greyed out where the button was hidden (inside a repo,
+outside the tree). The folder bar keeps only the automatic sync setting and
+Sync Now. Getting single repos is unchanged: the row menus (Get, and Get
+All on a folder) and the Get button on an empty repo's page.
+- Same day, the maintainer: the two buttons left in the folder bar (Auto
+  Sync, Sync Now) go to its right edge. Sync Now is "Şimdi Senk." in
+  Turkish (was "Şimdi senkronla"), matching "Oto Senk."; the row menus'
+  submenu and the other strings naming the command use the same words.
+
+## D81 — Favorites as a section of rows above the folder's lists (maintainer, 2026-12-10, M3)
+Changes D78's strip. The maintainer wanted the favorites to look like the
+folders and repos in the list, not like chips: they are now a "Favorites"
+section at the top of the list area, above "On This Computer" (İndirilenler),
+with rows built like the list's own (mark coloured by state, badges, ⋮ menu
+and right-click), the same in every folder. The header star still shows or
+hides it, now with a slide animation. One click opens a favorite (the
+folder's own rows open on a double click; favorites are there to be one
+click away). The open folder's row has the neutral "where you are" fill; a
+missing favorite is a dimmed row that says so; rows reorder by drag. With
+the section shown, the folder's lists always carry their headings, so the
+favorites do not seem to run on into them. The section scrolls with the
+list (Claude's choice; a fixed one would eat the list's height with many
+favorites).

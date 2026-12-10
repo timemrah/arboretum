@@ -216,8 +216,11 @@ msgstr "Arboretum hakkında"
 msgid "That did not work"
 msgstr "Bu işlem yapılamadı"
 
-msgid "No downloaded repos here; use Get All to download them"
-msgstr "Burada indirilmiş repo yok; indirmek için Hepsini indir'i kullanın"
+msgid "No downloaded repos here; use Get All Here in the main menu"
+msgstr "Burada indirilmiş repo yok; ana menüdeki Buradakilerin hepsini indir'i kullanın"
+
+msgid "Get All Here"
+msgstr "Buradakilerin hepsini indir"
 
 msgid "Sync {n} downloaded repo now?"
 msgid_plural "Sync {n} downloaded repos now?"
@@ -276,7 +279,7 @@ msgid "Get All"
 msgstr "Hepsini indir"
 
 msgid "Sync Now"
-msgstr "Şimdi senkronla"
+msgstr "Şimdi Senk."
 
 msgid "Get"
 msgstr "Getir"
@@ -670,7 +673,7 @@ msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushe
 msgstr "İndirilmemiş repolara dokunulmaz. Hiçbir zaman zorla push yapılmaz; çakışma olan yerde hiçbir şey değişmez ve size haber verilir."
 
 msgid "Nothing runs by itself here. Sync Now and Get work whenever you click them."
-msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi senkronla ve Getir, tıkladığınızda çalışır."
+msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi Senk. ve Getir, tıkladığınızda çalışır."
 
 msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr "Yeni commit'leri kendiliğinden çeker, sizin commit'lerinizi gönderir. Commit etmediğiniz değişiklikler olduğu gibi kalır. İndirilmemiş repolara dokunulmaz."
@@ -903,7 +906,7 @@ msgid "All downloaded repos"
 msgstr "İndirilen tüm repolar"
 
 msgid "Sync Now, all downloaded repos"
-msgstr "Şimdi senkronla, indirilen tüm repolar"
+msgstr "Şimdi Senk., indirilen tüm repolar"
 
 msgid "Open this repo"
 msgstr "Bu repoya git"
@@ -968,3 +971,6 @@ msgstr "Favorileri Göster"
 
 msgid "“{name}” is not on this computer"
 msgstr "“{name}” bu bilgisayarda yok"
+
+msgid "Favorites"
+msgstr "Favoriler"

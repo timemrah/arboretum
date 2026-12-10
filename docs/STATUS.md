@@ -184,6 +184,19 @@ after the first release.
   list, inside a repo with the banner, repos panel, terminal panel with
   tabs, task bar, overview popover, dialogs, welcome page. Not yet seen by
   the maintainer.
+  Address row 34 → 44 px, slightly larger text (maintainer: "too thin");
+  broadway screenshot.
+  Get All out of the folder bar into the main menu as "Get All Here" (D80);
+  broadway screenshot of the menu. Folder bar's Oto Senk. and Sync Now at
+  the right edge; Sync Now is "Şimdi Senk." in Turkish (D80). Not yet seen
+  by the maintainer.
+  Fixed: the address row's mark of a repo not downloaded turned from red to
+  green once git status was read (it was recoloured as if downloaded);
+  broadway screenshots of a placeholder and a downloaded repo.
+  Favorites: the chip strip above the address row is replaced by a
+  Favorites section of list-style rows above the folder's lists, sliding
+  open and shut with the header star (D81); broadway screenshots (shown,
+  inside a favorite, hidden).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

@@ -54,21 +54,21 @@ image.repo-mark.absent, image.repo-mark.problem { color: var(--arb-absent); }
 .fav-star { color: var(--arb-star); }
 
 /* Address row: a location field, set apart by its shape, not by colour
-   (maintainer, D79): the view background in a thin frame, as high as the
-   buttons of the folder bar. */
+   (maintainer, D79): the view background in a thin frame. Taller than the
+   folder bar's buttons: at their height it read as too thin (maintainer,
+   2026-12-10). */
 .addressbar { background: var(--view-bg-color); border: 1px solid alpha(currentColor, 0.12);
-              border-radius: 9px; padding: 2px; }
-.addressbar button { min-height: 28px; padding: 0 8px; font-weight: normal; }
-.addressbar button.image-button { min-width: 32px; padding: 0; }
+              border-radius: 10px; padding: 3px; font-size: 1.05em; }
+.addressbar button { min-height: 36px; padding: 0 10px; font-weight: normal; }
+.addressbar button.image-button { min-width: 38px; padding: 0; }
 .addressbar .crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
 .crumb-here { font-weight: 700; margin: 0 8px; }
 
 /* "Where you are" looks the same everywhere: a neutral fill and a heavier
-   name (favorite chip, terminal tab). */
-.fav-chip { border-radius: 99px; padding: 2px 12px; font-weight: normal;
-            box-shadow: inset 0 0 0 1px alpha(currentColor, 0.15); }
-.fav-chip.current { font-weight: 700; background: alpha(currentColor, 0.15); box-shadow: none; }
-.fav-chip.missing { opacity: 0.5; }
+   name (favorite row, terminal tab). */
+row.current { background: alpha(currentColor, 0.08); }
+row.current .row-name { font-weight: 700; }
+row.missing { opacity: 0.5; }
 .termtabs { padding: 0 6px 6px 6px; }
 .termtab { border-radius: 8px; }
 .termtab button { font-weight: normal; }

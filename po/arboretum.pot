@@ -485,6 +485,9 @@ msgstr ""
 msgid "The terminal could not start"
 msgstr ""
 
+msgid "Get All Here"
+msgstr ""
+
 msgid "Change Projects Folder…"
 msgstr ""
 
@@ -504,9 +507,6 @@ msgid "Start at Login"
 msgstr ""
 
 msgid "About Arboretum"
-msgstr ""
-
-msgid "Remove From Favorites"
 msgstr ""
 
 msgid "That did not work"
@@ -571,9 +571,6 @@ msgstr ""
 msgid "A terminal in the selected repo"
 msgstr ""
 
-msgid "Get All"
-msgstr ""
-
 msgid "On This Computer"
 msgstr ""
 
@@ -587,6 +584,9 @@ msgid "All downloaded repos"
 msgstr ""
 
 msgid "Show Favorites"
+msgstr ""
+
+msgid "Remove From Favorites"
 msgstr ""
 
 msgid "Check Remotes Now"
@@ -664,7 +664,7 @@ msgstr ""
 msgid "No repos here"
 msgstr ""
 
-msgid "No downloaded repos here; use Get All to download them"
+msgid "No downloaded repos here; use Get All Here in the main menu"
 msgstr ""
 
 msgid "Remove From Computer moves the folder to the trash and leaves an empty folder; the repo stays in the tree and Get downloads it again. Remove From Tree also takes it out of the tree on every computer. The repository on GitHub is never touched."
@@ -736,6 +736,9 @@ msgstr ""
 msgid "Open in Files"
 msgstr ""
 
+msgid "Favorites"
+msgstr ""
+
 msgid "Not on this computer"
 msgstr ""
 
@@ -763,6 +766,9 @@ msgid "Automatic sync saved"
 msgstr ""
 
 msgid "More"
+msgstr ""
+
+msgid "Get All"
 msgstr ""
 
 msgid "Downloading"

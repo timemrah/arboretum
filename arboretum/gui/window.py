@@ -183,6 +183,12 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _main_menu(self) -> Gio.Menu:
         menu = Gio.Menu()
+        # Get All for the open folder: rarely used, so out of the folder bar
+        # and into the menu (maintainer, D80). Placeholders still get the
+        # empty page's Get button and the row menus' Get / Get All.
+        here = Gio.Menu()
+        here.append(_("Get All Here"), "win.get-folder")
+        menu.append_section(None, here)
         # Refresh (F5), Check Remotes Now (header popover) and Open in Files
         # (address row) left the menu at the maintainer's word (2026-12-10).
         tree = Gio.Menu()
@@ -247,9 +253,6 @@ class MainWindow(Adw.ApplicationWindow):
         header.set_title_widget(self._build_overview())
         view.add_top_bar(header)
 
-        # Favorites above the address row, one click to any of them (D78).
-        view.add_top_bar(_padded(self._build_fav_strip(), top=6))
-
         # Address row: the maintainer missed the path when it sat in the header
         # looking like a window title, so it gets a row of its own that stays
         # put while the list scrolls.
@@ -283,16 +286,14 @@ class MainWindow(Adw.ApplicationWindow):
         # A wrap box, so a narrow window (a wide terminal beside it, D52) puts
         # the buttons on a second line instead of refusing to get narrower.
         self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # Spread: the setting and Sync Now at the left edge, the actions at
-        # the right (maintainer, D52); also on a single line.
-        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, justify=Adw.JustifyMode.SPREAD,
-                           justify_last_line=True)
+        # The setting and Sync Now at the right edge (maintainer, D80; they
+        # sat at the left while Get All held the right).
+        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, halign=Gtk.Align.END)
         self._filling_bar = False
         self._bar_choices = None
         self.level_dd = self._dropdown()
         settings = Gtk.Box(spacing=6)
         settings.append(self.level_dd)
-        self.get_here_btn = Gtk.Button(label=_("Get All"), action_name="win.get-here")
         # A plain drop-down: every run is picked from the list (maintainer,
         # D54; a split button with a default click came first). Beside the
         # automatic setting, with an icon of its own (maintainer, D71).
@@ -304,10 +305,7 @@ class MainWindow(Adw.ApplicationWindow):
                                             child=Adw.ButtonContent(icon_name=labels.SYNC_NOW_ICON,
                                                                     label=_("Sync Now")))
         settings.append(self.sync_here_btn)
-        acts = Gtk.Box(spacing=6)
-        acts.append(self.get_here_btn)
         wrap.append(settings)
-        wrap.append(acts)
         self.bar.append(wrap)
         # Stays put while the list scrolls, like the address row (D52).
         view.add_top_bar(_padded(self.bar, top=12, bottom=6))
@@ -337,6 +335,8 @@ class MainWindow(Adw.ApplicationWindow):
                                     css_classes=["pill", "suggested-action"], action_name="win.get-here")
         self.empty.set_child(self.empty_get)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        # Favorites above the folder's own lists, in every folder (D81).
+        box.append(self._build_fav_section())
         box.append(self.lists_box)
         box.append(self.empty)
         # 12 px from the folder bar (or the banner), as between the other
@@ -369,73 +369,92 @@ class MainWindow(Adw.ApplicationWindow):
         return box
 
     def _build_favorites(self) -> Gtk.Widget:
-        """The star beside the main menu shows or hides the favorites strip
-        above the address row; the choice is kept in ui.json (maintainer,
-        D78, replacing D77's drop-down)."""
+        """The star beside the main menu shows or hides the favorites
+        section; the choice is kept in ui.json (maintainer, D78, D81)."""
         self.favorites_btn = Gtk.ToggleButton(icon_name="starred-symbolic",
                                               tooltip_text=_("Show Favorites"),
                                               active=self._ui.get("favorites_shown", True))
         self.favorites_btn.connect("toggled", self._favorites_toggled)
         return self.favorites_btn
 
-    def _build_fav_strip(self) -> Gtk.Widget:
-        # A wrap box: a long list goes on to a second line instead of
-        # scrolling its end out of sight.
-        self.fav_strip = Adw.WrapBox(child_spacing=6, line_spacing=6, visible=False)
-        return self.fav_strip
+    def _build_fav_section(self) -> Gtk.Widget:
+        """Favorites as rows like the folder's own, under a heading above
+        them, the same in every folder; it slides open and shut (maintainer,
+        D81, replacing D78's chips above the address row). One click opens
+        a favorite: being there in one click is what they are for."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_bottom=18)
+        box.append(Gtk.Label(label=_("Favorites"), xalign=0, css_classes=["heading"], margin_bottom=6))
+        self.fav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE,
+                                    activate_on_single_click=True, valign=Gtk.Align.START)
+        self.fav_list.connect("row-activated", lambda _l, row: self._favorite_clicked(row.fav))
+        box.append(self.fav_list)
+        self.fav_rows: dict[str, Adw.ActionRow] = {}
+        self.fav_revealer = Gtk.Revealer(child=box, reveal_child=False, transition_duration=250,
+                                         transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+        return self.fav_revealer
 
     def _favorites_toggled(self, btn) -> None:
         self._ui["favorites_shown"] = btn.get_active()
         self._save_ui()
         self._fill_favorites()
+        self._update_heads()
+
+    def _favorites_shown(self) -> bool:
+        return self.fav_revealer.get_reveal_child()
 
     def _fill_favorites(self) -> None:
-        strip = self.fav_strip
-        while (child := strip.get_first_child()) is not None:
-            strip.remove(child)
         favs = self.ws.favorites() if self.ws.cfg.root else []
-        # Nothing starred: no strip at all, not an empty row (maintainer, D78).
+        # Nothing starred: no section at all, not an empty one (maintainer, D78).
         shown = bool(favs) and self.favorites_btn.get_active()
-        strip.set_visible(shown)
+        # Hiding keeps the rows, so they slide away instead of vanishing first.
         if shown:
+            self.fav_list.remove_all()
+            self.fav_rows = {}
             for i, fav in enumerate(favs):
-                strip.append(self._favorite_chip(fav, i))
+                row = self._favorite_row(fav, i)
+                self.fav_rows[fav.path] = row
+                self.fav_list.append(row)
+        self.fav_revealer.set_reveal_child(shown)
 
-    def _favorite_chip(self, fav, index: int) -> Gtk.Widget:
+    def _favorite_row(self, fav, index: int) -> Gtk.Widget:
         path = fav.path
-        item = self.ws.tree.entries.get(path)
-        icon = labels.icon(self.items_for(path)) if item is not None else "folder-symbolic"
-        content = Gtk.Box(spacing=6)
-        content.append(Gtk.Image(icon_name=icon))
-        content.append(Gtk.Label(label=paths.name(path), ellipsize=Pango.EllipsizeMode.END,
-                                 max_width_chars=24))
-        classes = ["fav-chip"]
+        item = self._item_at(path) if fav.present else None
+        if item is not None:
+            row = self._row(item, in_favorites=True)
+        else:
+            # A missing folder stays, dimmed, until the user unstars it: it
+            # may be on another computer or come back (D77).
+            row = Adw.ActionRow(title=paths.name(path), subtitle=_("Not on this computer"),
+                                activatable=True, use_markup=False, css_classes=["missing"])
+            row.add_prefix(Gtk.Image(icon_name="folder-symbolic"))
+            menu = Gio.Menu()
+            menu.append(_("Remove From Favorites"),
+                        Gio.Action.print_detailed_name("win.favorite", GLib.Variant.new_string(path)))
+            click = Gtk.GestureClick(button=3)
+            click.connect("pressed", self._context_menu, row, menu)
+            row.add_controller(click)
+        row.fav = fav
+        row.set_tooltip_text(path)
         if path == self.cwd:
-            classes.append("current")
-        tip = path
-        # A missing folder stays, dimmed, until the user unstars it: it may
-        # be on another computer or come back (D77).
-        if not fav.present:
-            classes.append("missing")
-            tip = _("Not on this computer") + " · " + path
-        btn = Gtk.Button(child=content, css_classes=classes, tooltip_text=tip)
-        btn.connect("clicked", lambda *_a: self._favorite_clicked(fav))
-        menu_item = Gio.MenuItem.new(_("Remove From Favorites"), None)
-        menu_item.set_action_and_target_value("win.favorite", GLib.Variant.new_string(path))
-        menu = Gio.Menu()
-        menu.append_item(menu_item)
-        click = Gtk.GestureClick(button=3)
-        click.connect("pressed", self._context_menu, btn, menu)
-        btn.add_controller(click)
+            row.add_css_class("current")        # where you are (D79)
         drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
         drag.connect("prepare", lambda *_a: Gdk.ContentProvider.new_for_value(path))
-        drag.connect("drag-begin", lambda src, _d: src.set_icon(
-            Gtk.WidgetPaintable.new(content), 0, 0))
-        btn.add_controller(drag)
+        drag.connect("drag-begin", lambda src, _d: src.set_icon(Gtk.WidgetPaintable.new(row), 0, 0))
+        row.add_controller(drag)
         drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
         drop.connect("drop", lambda _t, value, _x, _y: self.move_favorite(value, index))
-        btn.add_controller(drop)
-        return btn
+        row.add_controller(drop)
+        return row
+
+    def _update_heads(self) -> None:
+        """Headings over the folder's lists when two groups need telling
+        apart, or when the favorites above would otherwise seem to run on
+        into them (D81). Only a heading under another list keeps a gap."""
+        groups = [lb.get_visible() for lb in self.lists]
+        named = all(groups) or (self._favorites_shown() and any(groups))
+        for i, head in enumerate(self.list_heads):
+            head.set_visible(named and groups[i])
+            head.set_margin_top(18 if i and groups[0] else 0)
 
     def _favorite_clicked(self, fav) -> None:
         if not fav.present:
@@ -461,7 +480,7 @@ class MainWindow(Adw.ApplicationWindow):
         return True
 
     def _favorites_changed(self) -> bool:
-        self.refresh()          # the strip, the rows' stars and menus, the address star
+        self.refresh()          # the section, the rows' stars and menus, the address star
         return GLib.SOURCE_REMOVE
 
     def _update_overview(self) -> None:
@@ -549,6 +568,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.add_action(a)
         plain = {"go-up": self.go_up, "new-folder": self.on_new_folder,
                  "get-here": lambda: self.on_get(self.cwd),
+                 "get-folder": lambda: self.on_get(self.cwd),
                  "overview": lambda: self.overview_btn.get_visible() and self.overview_btn.popup(),
                  "level-here": lambda: self.on_level(self.cwd),
                  "open-here": lambda: self.on_open(self.cwd), "refresh": self.on_refresh,
@@ -760,13 +780,11 @@ class MainWindow(Adw.ApplicationWindow):
                 self.rows[item.path] = row
                 lb.append(row)
             lb.set_visible(bool(group))
-        # Headings only when there are two groups to tell apart.
-        for head in self.list_heads:
-            head.set_visible(all(groups))
         if keep in self.rows:
             self.select_item(keep)
         self._update_pathbar()
         self._fill_favorites()
+        self._update_heads()
         self._update_bar(bool(items))
         self._selection_changed()
         if self.term is not None:
@@ -836,7 +854,7 @@ class MainWindow(Adw.ApplicationWindow):
         # the bar goes (New Folder lives in the address row, D76).
         self.bar.set_visible(in_tree)
         self.level_dd.set_visible(in_tree)
-        self.get_here_btn.set_visible(entry is None and in_tree)
+        self._enable("get-folder", entry is None and in_tree)
         self.sync_here_btn.set_visible(in_tree)
         if in_tree:
             self._fill_levels()
@@ -966,7 +984,7 @@ class MainWindow(Adw.ApplicationWindow):
         e = self.ws.tree.entries[rel]
         return Item(paths.name(rel), rel, Kind.REPO, state=disk.probe(self.ws.root, e))
 
-    def _row(self, item: Item) -> Adw.ActionRow:
+    def _row(self, item: Item, in_favorites: bool = False) -> Adw.ActionRow:
         # The name with its badges right beside it (maintainer, D61), built
         # here because an action row's title takes no widgets. Repos, loose
         # repos and project folders say what they are in badges; a folder
@@ -978,14 +996,14 @@ class MainWindow(Adw.ApplicationWindow):
         # no more than the name's length, so a short name leaves no gap
         # before its badges.
         name = Gtk.Label(label=item.name, xalign=0, ellipsize=Pango.EllipsizeMode.END,
-                         width_chars=min(6, len(item.name)), max_width_chars=60)
+                         css_classes=["row-name"], width_chars=min(6, len(item.name)), max_width_chars=60)
         # Wraps onto more lines rather than squeezing the name: with the
         # terminal open a row is narrow and once read "l-i-b".
         row.signals = Adw.WrapBox(child_spacing=4, line_spacing=4, valign=Gtk.Align.CENTER,
                                   halign=Gtk.Align.START, hexpand=True)
         line = Gtk.Box(spacing=10)
         line.append(name)
-        if self.ws.is_favorite(item.path):
+        if self.ws.is_favorite(item.path) and not in_favorites:
             line.append(Gtk.Image(icon_name="starred-symbolic", pixel_size=12,
                                   css_classes=["fav-star"], tooltip_text=_("Favorite")))
         line.append(row.signals)
@@ -1107,7 +1125,13 @@ class MainWindow(Adw.ApplicationWindow):
                     self._fill_signals(row, labels.status_badges(st))
                 elif item.kind == Kind.FOLDER:
                     self._fill_signals(row, labels.folder_signal_texts(tally(statuses, item.path)))
-            if self._crumb_repo is not None:
+            # Only a repo git status was read for, as for the rows: a repo
+            # not downloaded has none and keeps its red (it turned green).
+            for path, row in self.fav_rows.items():
+                if path in statuses and getattr(row, "mark", None) is not None:
+                    self._color_mark(row.mark, statuses, path)
+                    self._fill_signals(row, labels.status_badges(statuses[path]))
+            if self._crumb_repo is not None and self._crumb_repo[0] in statuses:
                 self._color_mark(self._crumb_repo[1], statuses, self._crumb_repo[0])
             self._update_banner(holder.path if holder is not None else None)
             if self.term is not None:
@@ -1364,7 +1388,7 @@ class MainWindow(Adw.ApplicationWindow):
             return
         n = sum(1 for e in self.ws.entries(path) if self.ws.downloaded(e))
         if n == 0:
-            self.toast(_("No downloaded repos here; use Get All to download them"))
+            self.toast(_("No downloaded repos here; use Get All Here in the main menu"))
             return
         name = paths.name(path) if path else Path(self.ws.cfg.root).name
         if mode == Mode.COMMIT:
@@ -1771,6 +1795,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.term_btn.set_active(True)
         if os.environ.get("ARBORETUM_SYNC_MENU"):
             GLib.timeout_add(600, lambda: self.sync_here_btn.popup() and False)
+        if os.environ.get("ARBORETUM_MAIN_MENU"):
+            GLib.timeout_add(600, lambda: self.menu_btn.popup() and False)
         if (sel := os.environ.get("ARBORETUM_SELECT")) in self.rows:
             self.select_item(sel)
         action = os.environ.get("ARBORETUM_ACTION")
@@ -1798,7 +1824,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.allocate(w, h, -1, None)
         self._render(self, w, h, out)
         # A popover is a surface of its own and missing from the window's image.
-        for pop in (self.overview_pop, self.sync_here_btn.get_popover()):
+        for pop in (self.overview_pop, self.sync_here_btn.get_popover(), self.menu_btn.get_popover()):
             if pop is not None and pop.get_visible():
                 self._render(pop, pop.get_width(), pop.get_height(),
                              out.removesuffix(".png") + "-popover.png")
