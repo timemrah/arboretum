@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.timemrah.Arboretum</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Arboretum</name>
+  <summary>Carry a folder tree of git repositories between computers</summary>
+  <summary xml:lang="tr">Git repolarından oluşan klasör ağacınızı bilgisayarlar arasında taşıyın</summary>
+  <description>
+    <p>
+      Arboretum keeps your projects folder the same on every computer: the
+      folders, which git repository sits where, and whether each one is
+      downloaded and kept in sync. Export the tree to a file, open it on
+      another computer, and the folders and repository links are set up at
+      once.
+    </p>
+    <p>
+      Nothing is deleted automatically and local work is never discarded:
+      conflicts are reported, not resolved.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.timemrah.Arboretum.desktop</launchable>
+  <url type="homepage">https://github.com/timemrah/arboretum</url>
+  <url type="bugtracker">https://github.com/timemrah/arboretum/issues</url>
+  <developer id="io.github.timemrah">
+    <name>timemrah</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>arboretum</binary>
+    <mediatype>application/x-arboretum</mediatype>
+  </provides>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <releases>
+    <release version="0.1.0" date="2026-12-10"/>
+  </releases>
+</component>

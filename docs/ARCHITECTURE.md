@@ -371,19 +371,39 @@ normalized remote is a move.
   portal; libadwaita would hang waiting for it). Override `do_startup` in a
   subclass for hooks: vfuncs cannot be monkeypatched.
 
-## Packaging (D17)
+## Packaging (D17, D87)
 
-- `.deb`, `Architecture: all`, built by a script with `dpkg-deb --build` from a
-  staged tree. Attached to GitHub Releases.
+- `.deb`, `Architecture: all`, built by `tools/build-deb.py` with `dpkg-deb
+  --build` from a staged tree in `build/deb/`; output `dist/arboretum_<v>_all.deb`.
+  Version from `arboretum/__init__.py`; a PEP 440 pre-release becomes a Debian
+  `~` version (`0.1.0.dev0` -> `0.1.0~dev0`, sorts before `0.1.0`).
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
   `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
 - Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50).
 - The package ships `arboretum/gui/icons/` (app-private icons in a hicolor layout, added to the
   icon theme search path at startup) with the code.
-- Installs: code under `/usr/lib/arboretum/`, launcher `/usr/bin/arboretum`,
-  desktop file, icon, AppStream metainfo, MIME definition for `.arboretum`,
-  locale files.
-- Check with `lintian` before release.
+- Installs: code under `/usr/lib/arboretum/` (byte-compiled by postinst,
+  caches removed by prerm), launcher `/usr/bin/arboretum` (`python3 -I`, so a
+  user's site-packages or PYTHONPATH cannot shadow the code), desktop file
+  with `MimeType=application/x-arboretum`, icon, AppStream metainfo
+  (`data/*.metainfo.xml`), MIME definition for `*.arboretum`
+  (`data/*.mime.xml`), `tr` locale, man page generated from the CLI's argparse
+  help, DEP-5 copyright, changelog. Desktop, MIME and icon caches are
+  refreshed by Debian's dpkg triggers, so no maintainer script does that.
+- Maintainer field: the GitHub noreply address (the repo is public).
+- `tools/ci-debian.sh` is the whole check in a clean `debian:trixie`:
+  Debian runtime packages, pytest + ruff in a venv, i18n check, suite, build,
+  desktop-file-validate, appstreamcli, `lintian --fail-on error,warning`,
+  then installs the `.deb` and runs `arboretum --version`. Run locally in
+  docker on a copy of the checkout (command in the script's header), never
+  with the checkout mounted: root-owned files would land in it.
+- `.github/workflows/build.yml` runs that script on every push to main and on
+  pull requests. A pushed tag `v<version>` also creates a **draft** GitHub
+  Release with the `.deb` attached; the maintainer publishes it (D87).
+- Releasing: set `__version__` (no `.dev`), add a `<release>` to the
+  metainfo (a test fails without it), commit, tag `v<version>`, push the
+  tag, write the notes into the draft, publish; then bump to the next
+  `.dev0`. Every step that leaves the machine needs the maintainer's yes.
 
 ## Roadmap
 
@@ -394,9 +414,10 @@ normalized remote is a move.
 | M2 | GitHub login, repo list for the panel (D36), Getir of private repos | done (CLI; login screen comes with M3) |
 | M3 | GTK4/Adw app: file manager, repos panel, levels and actions, import wizard, export | first slice done; waiting for the maintainer's hands-on check |
 | M4 | `.deb`, end-user README, first GitHub Release | — |
+| W | Windows build and installer, released beside the `.deb` (D87) | M4 |
 | M5 | sync levels applied in background, notifications, synced-folder tree store (D27) | — |
 | M6 | "yerleşmemiş" and "yeni" marks in the repos panel (D36) | — |
 | M7 | SSH servers | — |
-| later | macOS, Windows; hosted account store (D28) | — |
+| later | macOS (after Windows, D87); hosted account store (D28) | — |
 
 First usable release = M1-M4.

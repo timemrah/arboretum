@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-arboretum">
+    <sub-class-of type="application/json"/>
+    <comment>Arboretum tree file</comment>
+    <comment xml:lang="tr">Arboretum ağaç dosyası</comment>
+    <icon name="io.github.timemrah.Arboretum"/>
+    <glob pattern="*.arboretum"/>
+  </mime-type>
+</mime-info>

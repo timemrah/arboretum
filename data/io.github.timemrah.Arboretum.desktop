@@ -8,4 +8,5 @@ Icon=io.github.timemrah.Arboretum
 Terminal=false
 Categories=Development;RevisionControl;GTK;
 Keywords=git;repository;tree;sync;
+MimeType=application/x-arboretum;
 StartupNotify=true

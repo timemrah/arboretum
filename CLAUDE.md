@@ -87,6 +87,8 @@ Names: app "Arboretum", binary `arboretum`, Debian package `arboretum`, app id
 python3 tools/i18n.py extract     # after changing GUI strings; then translate po/tr.po
 python3 tools/i18n.py check       # must pass before committing GUI strings
 python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkish from the repo
+python3 tools/build-deb.py        # dist/arboretum_<v>_all.deb (D17)
+tools/ci-debian.sh                # CI's full check in a clean debian:trixie; run in docker, see its header
 tools/install-local.sh            # per-user launcher running a copy of the checkout (pre-.deb); --remove undoes
                                   # the maintainer's app runs that copy: re-run it only when they ask to
                                   # try the changes, not after each one; they often ask for more first

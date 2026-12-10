@@ -870,3 +870,21 @@ the tab. Claude's choice: select the row rather than enter the folder; the
 row's menu, Sync Now and the repos panel's target then act on that
 project. The header's "Bu klasörü solda göster" button (D70) is gone at
 the maintainer's word: the tab now does that job.
+
+## D87 — Windows after the first release; both on GitHub Releases, unsigned (maintainer, 2026-12-10)
+Friends of the maintainer want the app on Windows and macOS. Order, at the
+maintainer's word: finish M4 (the `.deb` and the first GitHub Release),
+then a Windows build; every release after that carries both the `.deb` and
+the Windows installer. macOS follows Windows. Builds are unsigned for now:
+Windows SmartScreen and macOS Gatekeeper warn on first start, which is
+acceptable for friends; signing (paid certificates) is revisited when users
+outside that circle appear. Narrows D12 and widens D17.
+Claude's design, which the maintainer accepted: keep Python + GTK4 +
+libadwaita on every platform (they run on Windows and macOS; Gaphor ships a
+PyGObject GTK4/libadwaita app this way) rather than rewrite the GUI in Qt
+or a web toolkit. The core is already GTK-free; the Linux-only pieces
+(libsecret, Gio trash, XDG autostart and paths, VTE terminal, tray icon)
+go behind small per-platform modules. The Windows build is made by GitHub
+Actions (MSYS2 GTK runtime, frozen into an installer), and the test suite
+runs on Linux and Windows there, since no maintainer machine runs Windows;
+friends do the hands-on checks.

@@ -215,6 +215,18 @@ after the first release.
   on the work computer (2026-12-10): working. Not yet installed with
   tools/install-local.sh: installs now wait for the maintainer to ask.
 
+- M4 started (2026-12-10). D87: Windows comes right after the first
+  release, unsigned, and every release carries the `.deb` and the Windows
+  installer; macOS after Windows. `tools/build-deb.py` builds the `.deb`
+  (desktop file now opens `.arboretum` files, MIME type, metainfo, man page
+  from argparse). `tools/ci-debian.sh` + `.github/workflows/build.yml`:
+  suite, lintian, install and start in a clean debian:trixie; a `v*` tag
+  makes a draft release. Checked: the package unpacked in scratch starts
+  the GUI in Turkish under broadway; the CI script passed in docker
+  (lintian clean once the man page was added). Not yet installed on a
+  maintainer machine; the workflow has not run on GitHub yet (needs a
+  push).
+
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
   hang.log (D55) should show it if it happens again.
@@ -245,6 +257,11 @@ after the first release.
    answer: D41 (a) or (b).
 2. Next session (work computer): D64, watch downloaded repos so local
    changes show at once; warning when the inotify limit runs out.
-3. Rest of M3 from the gaps above, then M4 (`.deb`; remove the local
-   launcher with `tools/install-local.sh --remove` when the package is
-   installed).
+3. M4: the maintainer installs the `.deb` on this machine (local launcher
+   removed first with `tools/install-local.sh --remove`) and tries it;
+   push so the workflow runs on GitHub; decide README for the release (D19)
+   and the release notes; then tag v0.1.0 and publish the draft (D87).
+4. W (D87): Windows build. Platform modules for keyring, trash, autostart,
+   config paths and path rules; terminal and tray hidden; MSYS2 GTK build
+   in GitHub Actions with the suite running on Windows; installer attached
+   to the same release.
