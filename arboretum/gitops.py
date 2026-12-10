@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import os
 import re
-import signal
 import subprocess
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from arboretum import progress
+from arboretum import progress, system
 from arboretum.syncrules import RepoStatus
 
 # (phase, percent, detail) of a transfer, parsed from git's --progress output
@@ -75,7 +74,8 @@ def run(args: list[str], cwd: Path | None = None, timeout: int = LOCAL_TIMEOUT,
     try:
         proc = subprocess.run(
             ["git", *args], cwd=cwd, env=_env(env), stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+            **system.quiet_kwargs(),
         )
     except subprocess.TimeoutExpired as exc:
         raise GitError(args, None, f"timed out after {timeout}s") from exc
@@ -94,17 +94,14 @@ def run_reporting(args: list[str], on_progress: OnProgress | None, cwd: Path | N
         # Own process group: a timeout also ends the helpers git started
         # (ssh, remote helpers), which would otherwise keep the pipes open.
         proc = subprocess.Popen(["git", *args], cwd=cwd, env=_env(env), stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, **system.child_kwargs())
     except OSError as exc:
         raise GitError(args, None, str(exc)) from exc
     kept: list[str] = []
     out: list[bytes] = []
 
     def stop() -> None:
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+        system.stop_tree(proc)
     hook = cancel.add(stop) if cancel else None
 
     def line(raw: bytes) -> None:
@@ -138,10 +135,7 @@ def run_reporting(args: list[str], on_progress: OnProgress | None, cwd: Path | N
     try:
         code = proc.wait(timeout)
     except subprocess.TimeoutExpired as exc:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        system.stop_tree(proc, hard=True)
         proc.wait()
         raise GitError(args, None, f"timed out after {timeout}s") from exc
     finally:

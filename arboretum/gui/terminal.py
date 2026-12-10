@@ -8,7 +8,6 @@ button and everything else works (and macOS/Windows builds have no VTE)."""
 from __future__ import annotations
 
 import os
-import pwd
 import shlex
 import signal
 from pathlib import Path
@@ -35,8 +34,9 @@ def user_shell() -> str:
     shell = os.environ.get("SHELL")
     if not shell:
         try:
+            import pwd  # POSIX only; this module also loads on Windows (D87)
             shell = pwd.getpwuid(os.getuid()).pw_shell
-        except KeyError:
+        except (ImportError, KeyError):
             shell = ""
     return shell if shell and os.access(shell, os.X_OK) else "/bin/sh"
 

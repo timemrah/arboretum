@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from arboretum import gitops, paths, remotes
+from arboretum import gitops, paths, remotes, system
 from arboretum.tree import Changes, Entry, Tree
 
 
@@ -28,13 +28,17 @@ def safe_path(root: Path, rel: str, allow_final_symlink: bool = False) -> Path:
     cur = root
     parts = rel.split("/")
     for i, part in enumerate(parts):
+        # On Windows "a:b" names an alternate data stream and "CON" a device:
+        # a tree file from Linux must not reach either.
+        if system.IS_WINDOWS and (problem := system.windows_name_problem(part)):
+            raise UnsafePath(f"{rel}: {part!r} {problem} and cannot exist on Windows")
         cur = cur / part
-        if cur.is_symlink() and not (allow_final_symlink and i == len(parts) - 1):
+        if system.is_link(cur) and not (allow_final_symlink and i == len(parts) - 1):
             raise UnsafePath(f"{rel}: {'/'.join(parts[:i + 1])} is a symbolic link")
     real_root = os.path.realpath(root)
     check = cur.parent if allow_final_symlink else cur
     real = os.path.realpath(check)
-    if real != real_root and not real.startswith(real_root + os.sep):
+    if not system.same_or_inside(real, real_root):
         raise UnsafePath(f"{rel}: resolves outside the root")
     return cur
 
@@ -54,9 +58,9 @@ def probe(root: Path, entry: Entry) -> DiskState:
         p = safe_path(root, entry.path)
     except UnsafePath:
         return DiskState.UNSAFE
-    if not p.exists() and not p.is_symlink():
+    if not p.exists() and not system.is_link(p):
         return DiskState.MISSING
-    if p.is_symlink() or not p.is_dir():
+    if system.is_link(p) or not p.is_dir():
         return DiskState.NOT_A_DIR
     if gitops.is_repo(p):
         origin = gitops.origin_url(p)
@@ -98,9 +102,9 @@ def ensure_tree(root: Path, tree: Tree, exclude: list[str] = ()) -> DiskReport:
         except UnsafePath as exc:
             rep.problems.append(str(exc))
             continue
-        if p.is_dir() and not p.is_symlink():
+        if p.is_dir() and not system.is_link(p):
             continue
-        if p.exists() or p.is_symlink():
+        if p.exists() or system.is_link(p):
             rep.problems.append(f"{f}: expected a folder, found a file")
             continue
         p.mkdir(parents=True)

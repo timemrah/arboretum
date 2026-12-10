@@ -230,6 +230,15 @@ after the first release.
   release with `arboretum_0.1.0_all.deb`; Claude wrote its notes. Version
   bumped to 0.2.0.dev0.
 
+- W started (2026-12-10; the friends use Windows 10 and 11). Platform layer
+  `arboretum/system.py` and the Windows pieces of auth, trash, autostart,
+  disk safety, root checks, git children, GUI tray and single instance
+  (D88). Linux suite and a broadway start still pass. Windows CI job added
+  but not yet run on GitHub (needs a push); expect existing tests that
+  assume POSIX (os.symlink, HOME, "/" roots) to need marks or Windows
+  variants after the first run. Not started: freezing the app and the
+  installer, git missing on the PC, handing a tree file to the running app.
+
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
   hang.log (D55) should show it if it happens again.
@@ -264,7 +273,7 @@ after the first release.
    publishes it. Installing the `.deb` on a maintainer machine (local
    launcher removed first with `tools/install-local.sh --remove`) is still
    untried; offer it again when they have time.
-4. W (D87): Windows build. Platform modules for keyring, trash, autostart,
-   config paths and path rules; terminal and tray hidden; MSYS2 GTK build
-   in GitHub Actions with the suite running on Windows; installer attached
-   to the same release.
+4. W (D87): push, make the Windows CI job green, then freeze the app
+   (MSYS2 GTK runtime bundled) into an installer built by the workflow and
+   attached to the release; a check when git is missing; hand-on check by a
+   friend on Windows 10 and 11.

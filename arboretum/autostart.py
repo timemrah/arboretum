@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
+
+from arboretum import system
 
 APP_ID = "io.github.timemrah.Arboretum"
 BACKGROUND = "--background"
@@ -22,7 +25,10 @@ def path() -> Path:
 
 def command() -> str:
     """The installed `arboretum` (the .deb's or the local launcher's); a bare
-    name if neither is on PATH, so the session looks it up at login."""
+    name if neither is on PATH, so the session looks it up at login. The
+    Windows build is a frozen executable: that executable itself."""
+    if getattr(sys, "frozen", False):
+        return sys.executable
     return shutil.which("arboretum") or "arboretum"
 
 
@@ -48,6 +54,8 @@ def _quote(cmd: str) -> str:
 
 
 def enabled() -> bool:
+    if system.IS_WINDOWS:
+        return _win_get() is not None
     try:
         return MARKER in path().read_text(encoding="utf-8")
     except OSError:
@@ -55,6 +63,9 @@ def enabled() -> bool:
 
 
 def set_enabled(on: bool, cmd: str | None = None) -> None:
+    if system.IS_WINDOWS:
+        _win_set(on, cmd or command())
+        return
     p = path()
     if on:
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -63,3 +74,33 @@ def set_enabled(on: bool, cmd: str | None = None) -> None:
         os.replace(tmp, p)
     elif enabled():
         p.unlink()
+
+
+# Windows (D87): a value under the user's Run key; no admin rights needed and
+# no shortcut file (making a .lnk needs COM). Ours is the value of our name
+# whose command ends in --background; anything else is left alone.
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def win_value(cmd: str) -> str:
+    return f'"{cmd}" {BACKGROUND}'
+
+
+def _win_get() -> str | None:
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
+            value, _kind = winreg.QueryValueEx(key, APP_ID)
+    except OSError:
+        return None
+    return value if isinstance(value, str) and value.rstrip().endswith(BACKGROUND) else None
+
+
+def _win_set(on: bool, cmd: str) -> None:
+    import winreg
+    if on:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
+            winreg.SetValueEx(key, APP_ID, 0, winreg.REG_SZ, win_value(cmd))
+    elif _win_get() is not None:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, APP_ID)

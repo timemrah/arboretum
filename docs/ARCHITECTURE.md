@@ -405,6 +405,25 @@ normalized remote is a move.
   tag, write the notes into the draft, publish; then bump to the next
   `.dev0`. Every step that leaves the machine needs the maintainer's yes.
 
+## Platforms (D87, D88)
+
+`arboretum/system.py` holds every difference between Linux, Windows and
+macOS; other modules ask it instead of testing `sys.platform`. Its pieces:
+config and state folders (XDG variables win everywhere, for tests),
+`child_kwargs` / `stop_tree` (Linux: own session + killpg; Windows:
+CREATE_NO_WINDOW + new process group, `taskkill /T /F`), `quiet_kwargs` (no
+console window for short children), `is_link` (symlink or junction),
+`same_or_inside` (case-insensitive on Windows and macOS), system folders and
+drive roots for `check_root`, `windows_name_problem` (pure; used by
+`disk.safe_path` on Windows), `single_instance` (Windows named mutex).
+Platform code elsewhere: `auth.WindowsCredentialStore` (advapi32 Cred*),
+`trash._trash_windows` (SHFileOperationW, fixed drives only), `autostart`
+(HKCU Run value on Windows), `gui/app` (tray only on Linux).
+Windows CI: `.github/workflows/build.yml` job `windows`, MSYS2 UCRT64
+(Python, PyGObject, GTK4, libadwaita) with the runner's Git for Windows;
+Windows-only tests in `tests/test_system.py` use test-only names so a
+developer's own login and Run key are never touched.
+
 ## Roadmap
 
 | M | Scope | Blocked by |

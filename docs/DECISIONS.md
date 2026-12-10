@@ -888,3 +888,25 @@ go behind small per-platform modules. The Windows build is made by GitHub
 Actions (MSYS2 GTK runtime, frozen into an installer), and the test suite
 runs on Linux and Windows there, since no maintainer machine runs Windows;
 friends do the hands-on checks.
+
+## D88 — How the app behaves on Windows (Claude, 2026-12-10, W)
+Choices made while porting (D87), each to keep the product rules on a
+platform that lacks a Linux piece:
+- Delete goes to the Recycle Bin only on fixed drives. Removable and network
+  drives have no Recycle Bin and Windows would delete for good there, so the
+  move is refused with a message; FOF_WANTNUKEWARNING makes Windows ask
+  should it still decide to destroy something.
+- A tree file name Windows cannot hold (`a:b`, `CON`, a trailing dot, ...)
+  is an unsafe path there: `a:b` would name an alternate data stream and
+  `CON` a device. Shown as a problem, never written.
+- Junctions count as links: never followed, never written through.
+- No tray icon on Windows (no StatusNotifierItem): closing the window quits,
+  and Start at Login opens the window minimized instead of hidden.
+- One app at a time through a named mutex (GApplication's uniqueness needs
+  D-Bus); a second launch brings the running window forward. A tree file
+  opened while the app runs is not handed over yet.
+- Login token in Windows Credential Manager, through ctypes: no extra
+  dependency in the installer.
+- Settings in %APPDATA%\Arboretum, window state and logs in
+  %LOCALAPPDATA%\Arboretum (not roamed with a domain profile).
+- No terminal panel on Windows for now (no VTE).

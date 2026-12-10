@@ -14,18 +14,16 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from arboretum import levels
+from arboretum import levels, system
 from arboretum.tree import Tree
 
 
 def config_dir() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return Path(base) / "arboretum"
+    return system.config_dir()
 
 
 def state_dir() -> Path:
-    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    return Path(base) / "arboretum"
+    return system.state_dir()
 
 
 def atomic_write(path: Path, text: str) -> None:

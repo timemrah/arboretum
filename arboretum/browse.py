@@ -143,7 +143,7 @@ def list_folder(ws: Workspace, rel: str) -> list[Item]:
         p = paths.join(rel, d.name)
         if excluded(p):
             continue
-        if d.is_symlink():
+        if d.is_symlink() or d.is_junction():
             kind = Kind.LINK
         elif in_repo:
             kind = Kind.DIR if d.is_dir() else Kind.FILE

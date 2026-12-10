@@ -25,6 +25,12 @@ class ScanResult:
     unreadable: list[str] = field(default_factory=list)
 
 
+
+def _plain_dir(d: os.DirEntry) -> bool:
+    """A directory that is neither a symlink nor a Windows junction: the scan
+    never follows a link out of the root."""
+    return d.is_dir(follow_symlinks=False) and not d.is_junction()
+
 def scan(root: Path, exclude: list[str] = (), skip: list[str] = ()) -> ScanResult:
     """*exclude*: never read (off-limits). *skip*: known paths to leave out
     (orphans), read but not reported."""
@@ -47,13 +53,13 @@ def scan(root: Path, exclude: list[str] = (), skip: list[str] = ()) -> ScanResul
                 res.no_remote.append(rel)
             continue
         visible = [d for d in items if d.name != ".git"]
-        if rel and any(not d.is_dir(follow_symlinks=False) for d in visible):
+        if rel and any(not _plain_dir(d) for d in visible):
             res.projects.append(rel)
             continue
         if rel:
             res.tree.folders.add(rel)
         for d in visible:
-            if not d.is_dir(follow_symlinks=False):
+            if not _plain_dir(d):
                 continue
             child = paths.join(rel, d.name)
             if any(paths.is_within(child, x) for x in exclude):

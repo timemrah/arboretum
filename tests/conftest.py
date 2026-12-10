@@ -38,7 +38,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def keyring(monkeypatch: pytest.MonkeyPatch) -> auth.MemoryStore:
     """No test reads the real keyring, the user's gh login or the network."""
     store = auth.MemoryStore()
-    monkeypatch.setattr(auth, "KeyringStore", lambda: store)
+    monkeypatch.setattr(auth, "default_store", lambda: store)
     monkeypatch.setattr(auth, "gh_token", lambda host: None)
 
     def no_network(*args):

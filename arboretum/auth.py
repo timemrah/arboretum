@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from arboretum import system
+
 GITHUB = "github.com"
 TOKEN_ENV = "ARBORETUM_GIT_TOKEN"
 SCHEMA_NAME = "io.github.timemrah.Arboretum.Token"
@@ -78,6 +80,92 @@ class KeyringStore:
             raise AuthError(f"could not remove the login from the keyring: {exc}") from exc
 
 
+class WindowsCredentialStore:
+    """Windows Credential Manager (D87), through advapi32 with ctypes: the
+    standard library is enough and nothing extra goes into the installer.
+    One generic credential per host, for the current user only."""
+
+    _TYPE_GENERIC = 1
+    _PERSIST_LOCAL_MACHINE = 2          # this user on this PC; not roamed with a domain profile
+    _ERROR_NOT_FOUND = 1168
+
+    def __init__(self) -> None:
+        self._api = None
+
+    @staticmethod
+    def target(host: str) -> str:
+        return f"{SCHEMA_NAME}:{host}"
+
+    def _lib(self):
+        if self._api is None:
+            import ctypes
+            from ctypes import wintypes
+
+            class FILETIME(ctypes.Structure):
+                _fields_ = [("lo", wintypes.DWORD), ("hi", wintypes.DWORD)]
+
+            class CREDENTIAL(ctypes.Structure):
+                _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD),
+                            ("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
+                            ("LastWritten", FILETIME), ("CredentialBlobSize", wintypes.DWORD),
+                            ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+                            ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD),
+                            ("Attributes", ctypes.c_void_p), ("TargetAlias", wintypes.LPWSTR),
+                            ("UserName", wintypes.LPWSTR)]
+
+            adv = ctypes.WinDLL("advapi32", use_last_error=True)
+            adv.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                      ctypes.POINTER(ctypes.POINTER(CREDENTIAL))]
+            adv.CredReadW.restype = wintypes.BOOL
+            adv.CredWriteW.argtypes = [ctypes.POINTER(CREDENTIAL), wintypes.DWORD]
+            adv.CredWriteW.restype = wintypes.BOOL
+            adv.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
+            adv.CredDeleteW.restype = wintypes.BOOL
+            adv.CredFree.argtypes = [ctypes.c_void_p]
+            adv.CredFree.restype = None
+            self._api = (ctypes, CREDENTIAL, adv)
+        return self._api
+
+    def lookup(self, host: str) -> str | None:
+        try:
+            ctypes, credential, adv = self._lib()
+            ptr = ctypes.POINTER(credential)()
+            if not adv.CredReadW(self.target(host), self._TYPE_GENERIC, 0, ctypes.byref(ptr)):
+                return None
+            try:
+                c = ptr.contents
+                return ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize).decode("utf-8") or None
+            finally:
+                adv.CredFree(ptr)
+        except Exception:       # same as the keyring: no store means "not logged in"
+            return None
+
+    def store(self, host: str, token: str) -> None:
+        ctypes, credential, adv = self._lib()
+        blob = token.encode("utf-8")
+        buf = (ctypes.c_ubyte * len(blob)).from_buffer_copy(blob)
+        c = credential(Type=self._TYPE_GENERIC, TargetName=self.target(host),
+                       Comment=f"Arboretum: {host}", CredentialBlobSize=len(blob),
+                       CredentialBlob=ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)),
+                       Persist=self._PERSIST_LOCAL_MACHINE, UserName="x-access-token")
+        if not adv.CredWriteW(ctypes.byref(c), 0):
+            raise AuthError(f"could not save the login in Windows Credential Manager "
+                            f"(error {ctypes.get_last_error()})")
+
+    def clear(self, host: str) -> None:
+        ctypes, _credential, adv = self._lib()
+        if not adv.CredDeleteW(self.target(host), self._TYPE_GENERIC, 0):
+            err = ctypes.get_last_error()
+            if err != self._ERROR_NOT_FOUND:
+                raise AuthError(f"could not remove the login from Windows Credential Manager (error {err})")
+
+
+def default_store() -> SecretStore:
+    if system.IS_WINDOWS:
+        return WindowsCredentialStore()
+    return KeyringStore()
+
+
 class MemoryStore:
     """For tests and for machines without a keyring."""
 
@@ -98,7 +186,7 @@ def gh_token(host: str) -> str | None:
     """The token of a logged-in GitHub CLI, read from its stdout."""
     try:
         proc = subprocess.run(["gh", "auth", "token", "--hostname", host], stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=15)
+                              capture_output=True, text=True, timeout=15, **system.quiet_kwargs())
     except (OSError, subprocess.TimeoutExpired):
         return None
     token = proc.stdout.strip()
@@ -132,7 +220,7 @@ class Auth:
     @property
     def secrets(self) -> SecretStore:
         if self._secrets is None:
-            self._secrets = KeyringStore()
+            self._secrets = default_store()
         return self._secrets
 
     def credential(self, host: str = GITHUB) -> Credential | None:

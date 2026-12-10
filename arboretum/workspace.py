@@ -24,6 +24,7 @@ from arboretum import (
     progress,
     remotes,
     scanner,
+    system,
     trash,
 )
 from arboretum.auth import Auth
@@ -111,14 +112,10 @@ class ImportReport:
     disk: DiskReport = field(default_factory=DiskReport)
 
 
-_SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run",
-                "/sbin", "/sys", "/usr", "/var")
-
-
 def _root_hint(root: Path) -> str:
     home = os.path.expanduser("~")
     r = str(root)
-    return "~" + r[len(home):] if r.startswith(home + "/") else r
+    return "~" + r[len(home):] if r.startswith(home + os.sep) else r
 
 
 def check_root(root: Path | str) -> Path:
@@ -128,9 +125,9 @@ def check_root(root: Path | str) -> Path:
     r = Path(os.path.abspath(os.path.expanduser(str(root))))
     real = os.path.realpath(r)
     home = os.path.realpath(os.path.expanduser("~"))
-    if real == "/" or real == home:
+    if system.is_drive_root(real) or system.same_path(real, home):
         raise OpError(f"{r} cannot be the root; choose a folder for projects inside it")
-    if any(real == s or real.startswith(s + "/") for s in _SYSTEM_DIRS):
+    if any(system.same_or_inside(real, os.path.realpath(s)) for s in system.system_dirs()):
         raise OpError(f"{r} is a system folder")
     return r
 
@@ -400,7 +397,7 @@ class Workspace:
                 raise OpError(str(exc)) from exc
         elif not src_abs.exists():
             raise OpError(f"{src} does not exist")
-        if src_abs.exists() or src_abs.is_symlink():
+        if src_abs.exists() or system.is_link(src_abs):
             disk._rename(src_abs, dst_abs)
         self.cfg.levels = levels.rebase_keys(self.cfg.levels, src, dst)
         self.state.orphans = sorted(paths.rebase(o, src, dst) if paths.is_within(o, src) else o
@@ -446,7 +443,7 @@ class Workspace:
         is_entry = path in self.tree.entries
         is_folder = path in self.tree.all_folders()
         if not is_entry and not is_folder:
-            if not abs_path.exists() and not abs_path.is_symlink():
+            if not abs_path.exists() and not system.is_link(abs_path):
                 raise OpError(f"{path} does not exist")
             self.trash(abs_path)
             self.state.orphans = [o for o in self.state.orphans if not paths.is_within(o, path)]
@@ -505,7 +502,7 @@ class Workspace:
                 crel = paths.join(rel, c.name)
                 if crel in self.tree.entries:
                     continue
-                if crel in tree_dirs and c.is_dir() and not c.is_symlink():
+                if crel in tree_dirs and c.is_dir() and not system.is_link(c):
                     stack.append(crel)
                 else:
                     out.append(crel)

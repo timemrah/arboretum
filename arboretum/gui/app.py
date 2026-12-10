@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from arboretum import __version__  # noqa: E402
+from arboretum import __version__, system  # noqa: E402
 from arboretum.gui import labels, watchdog  # noqa: E402
 from arboretum.gui.i18n import _  # noqa: E402
 
@@ -166,6 +166,10 @@ class Application(Adw.Application):
         show up in the maintainer's session."""
         if os.environ.get("ARBORETUM_SNAPSHOT"):
             return
+        # StatusNotifierItem is a Linux desktop protocol; Windows and macOS
+        # have no session bus to offer it on (D87): there closing quits.
+        if not sys.platform.startswith("linux"):
+            return
         from arboretum.gui import tray
         try:
             self.tray = tray.Tray(APP_ID, "Arboretum", self.show_window, [
@@ -209,6 +213,12 @@ class Application(Adw.Application):
         win = self._window()
         if self.background:
             self.background = False    # the next launch shows the window
+            if self.tray is not None:
+                return
+            # No tray icon (Windows): a hidden window could never be reached
+            # again, so start at login shows it minimized instead.
+            win.present()
+            win.minimize()
             return
         win.present()
 
@@ -232,6 +242,8 @@ class Application(Adw.Application):
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if not system.single_instance(APP_ID, "Arboretum"):
+        return 0
     background = "--background" in argv
     argv = [a for a in argv if a != "--background"]
     return Application(background).run([sys.argv[0] if sys.argv else "arboretum", *argv])
