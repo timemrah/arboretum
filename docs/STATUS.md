@@ -238,8 +238,14 @@ after the first release.
   Manager, Recycle Bin, Run key and junction tests. The first run found a
   real bug: a stopped clone left git's half clone in the placeholder; it
   now goes to the trash (D88). The GUI has never been started on Windows.
-  Not started: freezing the app and the installer, git missing on the PC,
-  handing a tree file to the running app.
+  Installer (D89) built by CI: Arboretum-<v>-Setup.exe, 37 MB. The smoke
+  job installs it silently, starts the installed app (welcome page in
+  English, in Turkish, Turkish with the "git missing" dialog, the runner's
+  default English), uninstalls and checks nothing is left: all green, and
+  the screenshots look as on Linux in the light style. Only the welcome
+  page has been seen on Windows; the file manager, GitHub login, Get and
+  sync have not run there outside the test suite. Not done: handing a tree
+  file to the already running app; a console CLI on Windows.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -275,7 +281,6 @@ after the first release.
    publishes it. Installing the `.deb` on a maintainer machine (local
    launcher removed first with `tools/install-local.sh --remove`) is still
    untried; offer it again when they have time.
-4. W (D87): freeze the app
-   (MSYS2 GTK runtime bundled) into an installer built by the workflow and
-   attached to the release; a check when git is missing; hand-on check by a
-   friend on Windows 10 and 11.
+4. W (D87): a friend tries the installer on Windows 10 and 11 (steps
+   given to the maintainer on 2026-12-10); fix what they find; then the
+   release carrying both the .deb and the installer.
