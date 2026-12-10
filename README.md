@@ -2,9 +2,9 @@
 
 **Carry your folder tree of git repositories to any machine. Repos clone on demand.**
 
-> **Status: early development.** The desktop app works and is used daily by its
-> maintainer, but there is no release and no package to install yet.
-> This page follows the project as it grows.
+> **Status: early development.** The first release, 0.1.0, is out for
+> Debian 13. The app is used daily by its maintainer; expect rough edges.
+> Windows comes next, then macOS.
 
 ## The idea
 
@@ -31,6 +31,27 @@ server, starting with GitHub.
 
 There is no online account, no Arboretum server, and no copy of your code
 anywhere except your own remotes.
+
+## Install (Debian 13)
+
+1. Download `arboretum_0.1.0_all.deb` from the
+   [latest release](https://github.com/timemrah/arboretum/releases/latest).
+2. Open a terminal in the download folder and run:
+
+   ```bash
+   sudo apt install ./arboretum_0.1.0_all.deb
+   ```
+
+   apt also installs what Arboretum needs (GTK4, libadwaita, git).
+3. Open **Arboretum** from the app menu.
+
+Closing the window keeps Arboretum running with an icon in the top bar. That
+icon needs GNOME's AppIndicator extension, which apt installs with the
+package: log out and in once, then turn it on in the Extensions app.
+
+To update, install the newer `.deb` the same way. To uninstall, run
+`sudo apt remove arboretum`; your projects, tree and settings stay where
+they are.
 
 ## What the app does today
 
@@ -71,8 +92,9 @@ anywhere except your own remotes.
 ## Platform
 
 - **Now:** Debian 13 (trixie). A native GNOME app built with GTK4 and
-  libadwaita. It will be installed from a `.deb` package.
-- **Later:** macOS and Windows.
+  libadwaita, installed from a `.deb` package.
+- **Next:** Windows, released beside the `.deb`.
+- **Later:** macOS.
 
 ## Roadmap
 
@@ -82,13 +104,15 @@ anywhere except your own remotes.
 | 1 | Core engine: scan a tree, create a tree, get repos, tree file | done |
 | 2 | GitHub login for private repositories | done |
 | 3 | Desktop app | in progress, usable |
-| 4 | `.deb` package and first release | planned |
+| 4 | `.deb` package and first release | done |
+| W | Windows build | next |
 | 5 | Automatic updates and notifications | started |
 | 6 | Find GitHub repositories that are not in your tree yet | started |
 | 7 | Git servers over SSH | planned |
 
-Step 4 is the first version you can install. Watch this repository or its
-Releases page to hear about it.
+Watch this repository or its
+[Releases](https://github.com/timemrah/arboretum/releases) page to hear about
+new versions.
 
 ## How it is built
 
