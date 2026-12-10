@@ -224,8 +224,11 @@ after the first release.
   makes a draft release. Checked: the package unpacked in scratch starts
   the GUI in Turkish under broadway; the CI script passed in docker
   (lintian clean once the man page was added). Not yet installed on a
-  maintainer machine; the workflow has not run on GitHub yet (needs a
-  push).
+  maintainer machine (the maintainer declined for now, 2026-12-10).
+  Pushed; the workflow passed on GitHub. README got an install section at
+  the maintainer's word. Tag v0.1.0 pushed: the workflow made a draft
+  release with `arboretum_0.1.0_all.deb`; Claude wrote its notes. Version
+  bumped to 0.2.0.dev0.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -257,10 +260,10 @@ after the first release.
    answer: D41 (a) or (b).
 2. Next session (work computer): D64, watch downloaded repos so local
    changes show at once; warning when the inotify limit runs out.
-3. M4: the maintainer installs the `.deb` on this machine (local launcher
-   removed first with `tools/install-local.sh --remove`) and tries it;
-   push so the workflow runs on GitHub; decide README for the release (D19)
-   and the release notes; then tag v0.1.0 and publish the draft (D87).
+3. M4: the maintainer reads the draft release v0.1.0 on GitHub and
+   publishes it. Installing the `.deb` on a maintainer machine (local
+   launcher removed first with `tools/install-local.sh --remove`) is still
+   untried; offer it again when they have time.
 4. W (D87): Windows build. Platform modules for keyring, trash, autostart,
    config paths and path rules; terminal and tray hidden; MSYS2 GTK build
    in GitHub Actions with the suite running on Windows; installer attached
