@@ -1,10 +1,13 @@
 """The tray speaks D-Bus; checked on a private test bus with a fake watcher,
 so nothing reaches the maintainer's session."""
 
+import sys
 import time
 
 import pytest
 
+if not sys.platform.startswith("linux"):
+    pytest.skip("the tray is a Linux desktop protocol (D88)", allow_module_level=True)
 gi = pytest.importorskip("gi")
 from gi.repository import Gio, GLib  # noqa: E402
 
