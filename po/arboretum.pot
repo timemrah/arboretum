@@ -446,10 +446,10 @@ msgstr ""
 msgid "Close this terminal?"
 msgstr ""
 
-msgid "Terminal"
+msgid "Show This Folder on the Left"
 msgstr ""
 
-msgid "Show This Folder on the Left"
+msgid "Terminal"
 msgstr ""
 
 msgid "Open Terminal"

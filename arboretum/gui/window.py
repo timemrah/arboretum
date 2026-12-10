@@ -206,7 +206,9 @@ class MainWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         about = Gio.Menu()
         about.append(_("About Arboretum"), "app.about")
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=about))
+        # At the left, where the main window keeps its menu (D52).
+        header.pack_start(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=about,
+                                         tooltip_text=_("Main Menu")))
         view.add_top_bar(header)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         choose = Gtk.Button(label=_("Choose Projects Folder…"), css_classes=["pill", "suggested-action"])
@@ -255,9 +257,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.address_scroll = Gtk.ScrolledWindow(
             child=self.address, hexpand=True, propagate_natural_height=True,
             hscrollbar_policy=Gtk.PolicyType.EXTERNAL, vscrollbar_policy=Gtk.PolicyType.NEVER)
-        # Tinted with the accent colour and framed, so it does not read as
-        # one more row of buttons (maintainer, D78).
-        frame = Gtk.Box(spacing=4, css_classes=["addressbar"])
+        # A location field, framed so it does not read as one more row of
+        # buttons (D78), and neutral: colour is for repo states only (D79).
+        frame = Gtk.Box(spacing=2, css_classes=["addressbar"])
         frame.append(Gtk.Button(icon_name="go-up-symbolic", tooltip_text=_("Parent Folder"),
                                 action_name="win.go-up", css_classes=["flat"]))
         frame.append(self.address_scroll)
@@ -310,7 +312,7 @@ class MainWindow(Adw.ApplicationWindow):
         # Stays put while the list scrolls, like the address row (D52).
         view.add_top_bar(_padded(self.bar, top=12, bottom=6))
         # Inside a repo: what it has waiting, with the action that settles it (D60).
-        self.banner = Adw.Banner(revealed=False)
+        self.banner = Adw.Banner(revealed=False, button_style=Adw.BannerButtonStyle.SUGGESTED)
         self.banner.connect("button-clicked", lambda *_a: self._banner_clicked())
         self._banner_action = None
         view.add_top_bar(self.banner)
@@ -337,7 +339,9 @@ class MainWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(self.lists_box)
         box.append(self.empty)
-        view.set_content(Gtk.ScrolledWindow(child=_padded(box, top=6, bottom=24), vexpand=True,
+        # 12 px from the folder bar (or the banner), as between the other
+        # bars: the bar's own 6, libadwaita's 3 under the last top bar, and 3.
+        view.set_content(Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
                                             hscrollbar_policy=Gtk.PolicyType.NEVER))
         return view
 
@@ -355,7 +359,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.overview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                                     margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
                                     width_request=320)
-        self.overview_pop = Gtk.Popover(child=self.overview_box)
+        self.overview_pop = Gtk.Popover(child=self.overview_box, css_classes=["overview-pop"])
         self.overview_pop.connect("show", lambda *_a: self._fill_overview())
         self.overview_btn = Gtk.MenuButton(child=content, popover=self.overview_pop, visible=False,
                                            css_classes=["flat"], always_show_arrow=True,
@@ -489,13 +493,15 @@ class MainWindow(Adw.ApplicationWindow):
             box.remove(child)
         if ov is None:
             return
+        # Text lines start where the buttons' labels do (their padding).
+        inset = 8
         box.append(Gtk.Label(label=labels.overview_heading(ov), xalign=0, wrap=True,
-                             css_classes=["heading"]))
+                             css_classes=["heading"], margin_start=inset, margin_top=4))
         box.append(Gtk.Label(label=labels.checked_text(self.ws.state.last_check), xalign=0,
-                             css_classes=["caption", "dim-label"]))
+                             css_classes=["caption", "dim-label"], margin_start=inset))
         for kind, title, repos in labels.overview_groups(ov):
-            box.append(Gtk.Label(label=title, xalign=0, halign=Gtk.Align.START, margin_top=6,
-                                 css_classes=["caption", "signal", kind]))
+            box.append(Gtk.Label(label=title, xalign=0, halign=Gtk.Align.START, margin_top=8,
+                                 margin_start=inset - 2, css_classes=["caption", "signal", kind]))
             for path in repos[:self._OVERVIEW_ROWS]:
                 # Into the repo: its banner says what waits and settles it (D60).
                 btn = Gtk.Button(child=Gtk.Label(label=path, xalign=0,
@@ -508,16 +514,19 @@ class MainWindow(Adw.ApplicationWindow):
             if len(repos) > self._OVERVIEW_ROWS:
                 more = len(repos) - self._OVERVIEW_ROWS
                 box.append(Gtk.Label(label=ngettext("and {n} more", "and {n} more", more).format(n=more),
-                                     xalign=0, margin_start=12, css_classes=["caption", "dim-label"]))
-        box.append(Gtk.Separator(margin_top=6, margin_bottom=2))
+                                     xalign=0, margin_start=inset, css_classes=["caption", "dim-label"]))
+        box.append(Gtk.Separator(margin_top=6, margin_bottom=6))
         box.append(Gtk.Label(label=_("Sync Now, all downloaded repos"), xalign=0,
-                             css_classes=["heading"]))
+                             css_classes=["heading"], margin_start=inset, margin_bottom=2))
+        # Flat, like the folder bar's Sync Now list: four choices, not four
+        # raised buttons next to a flat one.
         for mode in labels.MODES:
             btn = Gtk.Button(label=labels.mode_name(mode), action_name=f"win.{mode.value}-all",
-                             tooltip_text=labels.mode_help(mode))
+                             tooltip_text=labels.mode_help(mode), css_classes=["flat"])
             btn.get_child().set_xalign(0)
             btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
             box.append(btn)
+        box.append(Gtk.Separator(margin_top=6, margin_bottom=6))
         check = Gtk.Button(label=_("Check Remotes Now"), action_name="win.check", css_classes=["flat"])
         check.get_child().set_xalign(0)
         check.connect("clicked", lambda *_a: self.overview_pop.popdown())
@@ -965,8 +974,11 @@ class MainWindow(Adw.ApplicationWindow):
         badged = item.kind in (Kind.REPO, Kind.LOOSE_REPO, Kind.PROJECT)
         row = Adw.ActionRow(activatable=True, use_markup=False)
         row.mark = Gtk.Image(icon_name=labels.icon(item), css_classes=labels.icon_style(item))
+        # width_chars keeps a squeezed name readable (it once read "l-i-b");
+        # no more than the name's length, so a short name leaves no gap
+        # before its badges.
         name = Gtk.Label(label=item.name, xalign=0, ellipsize=Pango.EllipsizeMode.END,
-                         width_chars=6, max_width_chars=60)
+                         width_chars=min(6, len(item.name)), max_width_chars=60)
         # Wraps onto more lines rather than squeezing the name: with the
         # terminal open a row is narrow and once read "l-i-b".
         row.signals = Adw.WrapBox(child_spacing=4, line_spacing=4, valign=Gtk.Align.CENTER,
@@ -990,7 +1002,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._fill_signals(row, labels.info_badges(item))
         eff = item.level
         if eff and (item.explicit or eff.level > Level.FREE):
-            badge = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, css_classes=["caption", "badge"],
+            badge = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, css_classes=["caption", "signal", "neutral"],
                             tooltip_text=_("Automatic sync") + ": " + labels.level_help(eff.level))
             badge.append(Gtk.Image(icon_name=labels.SYNC_ICON, pixel_size=12))
             badge.append(Gtk.Label(label=labels.level_name(eff.level)))

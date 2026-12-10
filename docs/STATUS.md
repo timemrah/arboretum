@@ -176,6 +176,14 @@ after the first release.
   the address row; address row restyled (accent tint and frame). Checked
   with broadway screenshots and the suite; chip drag and right-click not
   yet tried by hand.
+  UI pass (D79): one green action colour whatever the system accent, colour
+  only for repo states, neutral address row (framed field), one badge
+  style, 12 px insets and a 6 / 12 px rhythm, overview popover as a menu,
+  terminal header like a list row. Checked with broadway screenshots in dark
+  with a red system accent (the maintainer's setting) and in light: main
+  list, inside a repo with the banner, repos panel, terminal panel with
+  tabs, task bar, overview popover, dialogs, welcome page. Not yet seen by
+  the maintainer.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

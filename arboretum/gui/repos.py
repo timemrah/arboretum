@@ -35,14 +35,15 @@ class ReposPanel:
                                        tooltip_text=_("Filter")))
         self.view.add_top_bar(header)
 
-        self.search = Gtk.SearchEntry(placeholder_text=_("Search repos"), margin_start=8,
-                                      margin_end=8, margin_bottom=6)
+        # The same 12 px inset as the main side (D79).
+        self.search = Gtk.SearchEntry(placeholder_text=_("Search repos"), margin_start=12,
+                                      margin_end=12, margin_bottom=6)
         self.search.connect("search-changed", lambda *_a: self.list.invalidate_filter())
         self.view.add_top_bar(self.search)
 
         # Placed / not placed filter (maintainer, 2026-12-06); counts are set
         # in remark() because placing changes them.
-        self.show = Adw.ToggleGroup(margin_start=8, margin_end=8, margin_bottom=6)
+        self.show = Adw.ToggleGroup(margin_start=12, margin_end=12, margin_bottom=6)
         self.toggles = {}
         for name in ("all", "unplaced", "placed"):
             self.toggles[name] = Adw.Toggle(name=name)
@@ -71,8 +72,8 @@ class ReposPanel:
         self.stack.add_named(Adw.StatusPage(icon_name="folder-remote-symbolic", title=_("No repos"),
                                             css_classes=["compact"]), "empty")
         self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE,
-                                valign=Gtk.Align.START, margin_start=8, margin_end=8,
-                                margin_top=4, margin_bottom=8)
+                                valign=Gtk.Align.START, margin_start=12, margin_end=12,
+                                margin_top=6, margin_bottom=12)
         self.list.set_filter_func(self._filter)
         self.stack.add_named(Gtk.ScrolledWindow(child=self.list, vexpand=True,
                                                 hscrollbar_policy=Gtk.PolicyType.NEVER), "list")
@@ -93,8 +94,8 @@ class ReposPanel:
         target.append(self.target_clear)
         self.place_btn = Gtk.Button(css_classes=["suggested-action"])
         self.place_btn.connect("clicked", self._place)
-        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=8, margin_end=8,
-                         margin_top=4, margin_bottom=8)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=12, margin_end=12,
+                         margin_top=6, margin_bottom=12)
         bottom.append(target)
         bottom.append(self.place_btn)
         self.view.add_bottom_bar(bottom)

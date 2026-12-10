@@ -762,3 +762,37 @@ button at the address row's right end, filled when starred.
 The maintainer also found the address row blending in with everything
 else. It now has an accent-tinted background and frame, accent-coloured
 separators, and the current folder larger and in the accent colour.
+
+## D79 — One action colour, colour only for states, a neutral address row (maintainer asked, Claude designed, 2026-12-10, M3)
+The maintainer liked the favorites but found the UI uneven, and the address
+row's red tint (D78 tinted it with the system accent, which is red on the
+home laptop) read as a danger zone: "there is no colour tint there". They
+asked for a modern, plain, consistent UI with consistent alignment and
+left the design to Claude. Changes D78's address row; keeps D61's colours,
+D69's and D75's green.
+- The app sets its own accent: green (libadwaita's `--accent-green`). With a
+  red system accent, Save and Remove From Tree, Open Terminal and a
+  destructive button all looked alike; the maintainer had already asked for
+  green action buttons (D69, D75). Suggested buttons, selection, checks, the
+  automatic sync "on" button and the banner's button are now that one green.
+- Colour means a repo state and nothing else: red not downloaded or a
+  problem, yellow changes, blue commits waiting, green clean (D61), plus the
+  yellow star. Navigation and chrome are neutral.
+- The address row stays apart from the buttons by shape, not colour: a
+  framed field on the view background, as high as the folder bar's
+  buttons; the current folder in bold in the normal text colour.
+- "Where you are" looks the same everywhere: the open folder's favorite
+  chip and the current terminal tab get a neutral fill and a bold name (the
+  chip was yellow). Other chips are outlined.
+- One badge style: the setting badge ("⇅ Açık") is the same pill as the
+  branch; state badges are bold in their colour on a tint of it.
+- One inset (12 px) on every side of both panes, a 6 / 12 px vertical rhythm;
+  the banner inside a repo is inset and rounded like the list under it.
+- The header's overview popover reads like a menu: every line starts at
+  the same inset, the four Sync Now modes are flat like the folder bar's
+  list, repo paths in normal weight.
+- The terminal header reads like the folder's list row (mark, name, badges
+  at the left), so badges no longer squeeze the name to "api-…"; its
+  go-to-folder button uses the repos panel's "show in the tree" icon (it
+  used Open in Files' icon for a different action).
+- The welcome page's menu moved to the left, like the main window's (D52).

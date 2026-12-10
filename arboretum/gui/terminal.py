@@ -99,26 +99,30 @@ class TerminalPanel:
         self.current: str | None = None     # repo the panel shows
         self.shown = False
 
-        header = Adw.HeaderBar()
-        self.title = Adw.WindowTitle(title=_("Terminal"))
-        # What the shell sits in, at a glance (D53): a git repo in green, a
-        # repo not downloaded yet in yellow, a plain folder in red.
-        self.kind = Gtk.Image(visible=False, margin_start=6)
-        header.pack_start(self.kind)
-        # The row's badges as the list shows them: branch, what waits, "Not
-        # downloaded", ... (D61, maintainer D67), on the mark's line.
-        self.badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, visible=False)
-        header.pack_start(self.badges)
-        # The left side goes to this terminal's folder (maintainer, D70); it
-        # sits just left of the folder's name it acts on (maintainer).
-        self.goto = Gtk.Button(icon_name="folder-open-symbolic", visible=False,
+        # The header reads like the folder's row in the list: mark, name and
+        # badges side by side at the left (D53, D67), so the badges no longer
+        # squeeze the name to a few letters in a narrow panel (D79). The
+        # path is the name's tooltip.
+        header = Adw.HeaderBar(show_title=False)
+        # The left side goes to this terminal's folder (maintainer, D70),
+        # just left of what it acts on; the repos panel's "show in the tree"
+        # icon, as it does the same.
+        self.goto = Gtk.Button(icon_name="go-jump-symbolic", visible=False,
                                valign=Gtk.Align.CENTER, css_classes=["flat"],
                                tooltip_text=_("Show This Folder on the Left"))
         self.goto.connect("clicked", lambda *_a: self._go_to_folder())
-        title_box = Gtk.Box(spacing=6)
-        title_box.append(self.goto)
-        title_box.append(self.title)
-        header.set_title_widget(title_box)
+        header.pack_start(self.goto)
+        # What the shell sits in, at a glance (D53, coloured as in D61).
+        self.kind = Gtk.Image(visible=False)
+        self.title = Gtk.Label(label=_("Terminal"), css_classes=["heading"], xalign=0,
+                               ellipsize=Pango.EllipsizeMode.END, width_chars=4)
+        # The row's badges as the list shows them: branch, what waits, "Not
+        # downloaded", ... (D61, maintainer D67).
+        self.badges = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, visible=False)
+        title_box = Gtk.Box(spacing=8, margin_start=4)
+        for w in (self.kind, self.title, self.badges):
+            title_box.append(w)
+        header.pack_start(title_box)
         self.view.add_top_bar(header)
         # One tab per open terminal: moving between projects without walking
         # the folders (maintainer, D70).
@@ -200,14 +204,19 @@ class TerminalPanel:
         self._fill_tabs()
         self.goto.set_visible(path is not None)
         if path is None:
-            self.title.set_title(_("Terminal"))
-            self.title.set_subtitle("")
+            self.title.set_label(_("Terminal"))
+            self.title.set_width_chars(-1)
+            self.title.set_tooltip_text(None)
             self.kind.set_visible(False)
             self._fill_badges([])
             self.stack.set_visible_child_name("none")
             return
-        self.title.set_title(Path(path).name if path else Path(self.win.ws.cfg.root).name)
-        self.title.set_subtitle(self.win.display_path(path))
+        name = Path(path).name if path else Path(self.win.ws.cfg.root).name
+        self.title.set_label(name)
+        # The name stays readable beside the badges: up to 14 letters are
+        # never cut, so a narrow panel makes room by being a little wider.
+        self.title.set_width_chars(min(len(name), 14))
+        self.title.set_tooltip_text(self.win.display_path(path))
         self._mark(path)
         term = self.terms.get(path)
         if term is None:
