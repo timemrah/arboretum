@@ -18,6 +18,12 @@ from arboretum.gui.i18n import _  # noqa: E402
 
 APP_ID = "io.github.timemrah.Arboretum"
 
+# Only while the style is dark: GTK 4.18's CSS has no prefers-color-scheme,
+# so this provider is added and removed as libadwaita's dark flag changes.
+CSS_DARK = """
+list.boxed-list.fav-list { background-color: color-mix(in srgb, #2a3f6e 35%, var(--card-bg-color)); }
+"""
+
 CSS = """
 /* Colour has three jobs and no others (D79). The app's actions are green on
    every desktop: with a red system accent, Save looked like Remove From Tree.
@@ -52,17 +58,26 @@ image.repo-mark.dirty { color: var(--arb-changed); }
 image.repo-mark.ahead { color: var(--arb-blue); }
 image.repo-mark.absent, image.repo-mark.problem { color: var(--arb-absent); }
 .fav-star { color: var(--arb-star); }
+/* The favorites section's list tinted towards navy, so it reads apart from
+   the folder's own lists (maintainer, D83). Mixed into the card colour, so
+   light and dark both keep their contrast; deeper after the first try read
+   as too light. */
+list.boxed-list.fav-list { background-color: color-mix(in srgb, var(--blue-5) 32%, var(--card-bg-color)); }
 
 /* Address row: a location field, set apart by its shape, not by colour
-   (maintainer, D79): the view background in a thin frame. Taller than the
+   (maintainer, D79): the view background, no frame (the background alone
+   sets it apart, maintainer, D84). Taller than the
    folder bar's buttons: at their height it read as too thin (maintainer,
    2026-12-10). */
-.addressbar { background: var(--view-bg-color); border: 1px solid alpha(currentColor, 0.12);
+.addressbar { background: var(--view-bg-color);
               border-radius: 10px; padding: 3px; font-size: 1.05em; }
 .addressbar button { min-height: 36px; padding: 0 10px; font-weight: normal; }
 .addressbar button.image-button { min-width: 38px; padding: 0; }
 .addressbar .crumb-sep { opacity: 0.45; -gtk-icon-size: 12px; }
-.crumb-here { font-weight: 700; margin: 0 8px; }
+/* The open folder: plain text in the buttons' padding and weight, so a
+   name keeps its place when it turns into a button on going deeper
+   (maintainer, D84: bold made it shift). */
+.crumb-here { margin: 0 10px; }
 
 /* "Where you are" looks the same everywhere: a neutral fill and a heavier
    name (favorite row, terminal tab). */
@@ -113,12 +128,26 @@ class Application(Adw.Application):
         self.background = background
         self.tray = None
 
+    def _apply_dark_css(self) -> None:
+        display = Gdk.Display.get_default()
+        if Adw.StyleManager.get_default().get_dark():
+            # One above the app's own CSS, so the dark rule wins.
+            Gtk.StyleContext.add_provider_for_display(
+                display, self._dark_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        else:
+            Gtk.StyleContext.remove_provider_for_display(display, self._dark_css)
+
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self._dark_css = Gtk.CssProvider()
+        self._dark_css.load_from_string(CSS_DARK)
+        style = Adw.StyleManager.get_default()
+        style.connect("notify::dark", lambda *_a: self._apply_dark_css())
+        self._apply_dark_css()
         # Icons the app ships itself (the repo mark of the terminal panel).
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
             str(Path(__file__).resolve().parent / "icons"))

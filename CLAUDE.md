@@ -88,7 +88,9 @@ python3 tools/i18n.py extract     # after changing GUI strings; then translate p
 python3 tools/i18n.py check       # must pass before committing GUI strings
 python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkish from the repo
 tools/install-local.sh            # per-user launcher running a copy of the checkout (pre-.deb); --remove undoes
-                                  # re-run after each tested change: the maintainer's app runs that copy
+                                  # the maintainer's app runs that copy: re-run it only when they ask to
+                                  # try the changes, not after each one; they often ask for more first
+                                  # (maintainer, 2026-12-10)
 ```
 
 Looking at the GUI without touching the user's screen: start

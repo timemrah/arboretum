@@ -37,6 +37,11 @@ from arboretum.workspace import (  # noqa: E402
 CONFIRM_GET_ABOVE = 5
 
 
+# Between the list area's sections (Favorites, On This Computer, Not
+# Downloaded): 18 px read as too tight (maintainer, D85).
+SECTION_GAP = 30
+
+
 def _padded(widget: Gtk.Widget, top: int = 0, bottom: int = 0) -> Gtk.Widget:
     widget.set_margin_start(12)
     widget.set_margin_end(12)
@@ -307,8 +312,10 @@ class MainWindow(Adw.ApplicationWindow):
         settings.append(self.sync_here_btn)
         wrap.append(settings)
         self.bar.append(wrap)
-        # Stays put while the list scrolls, like the address row (D52).
-        view.add_top_bar(_padded(self.bar, top=12, bottom=6))
+        # Stays put while the list scrolls, like the address row (D52). Tight
+        # above and below: with its buttons at the right edge and the list's
+        # heading at the left, 12 px each way read as a gap (maintainer, D82).
+        view.add_top_bar(_padded(self.bar, top=6))
         # Inside a repo: what it has waiting, with the action that settles it (D60).
         self.banner = Adw.Banner(revealed=False, button_style=Adw.BannerButtonStyle.SUGGESTED)
         self.banner.connect("button-clicked", lambda *_a: self._banner_clicked())
@@ -321,7 +328,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.lists_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.START)
         for i, title in enumerate((_("On This Computer"), _("Not Downloaded and Folders"))):
             head = Gtk.Label(label=title, xalign=0, css_classes=["heading"], margin_bottom=6,
-                             margin_top=18 if i else 0)
+                             margin_top=SECTION_GAP if i else 0)
             lb = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.SINGLE,
                              activate_on_single_click=False, valign=Gtk.Align.START)
             lb.connect("row-activated", self.on_row_activated)
@@ -339,8 +346,8 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._build_fav_section())
         box.append(self.lists_box)
         box.append(self.empty)
-        # 12 px from the folder bar (or the banner), as between the other
-        # bars: the bar's own 6, libadwaita's 3 under the last top bar, and 3.
+        # 6 px from the folder bar (or the banner): libadwaita's 3 under the
+        # last top bar, and 3 (D82).
         view.set_content(Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
                                             hscrollbar_policy=Gtk.PolicyType.NEVER))
         return view
@@ -382,9 +389,10 @@ class MainWindow(Adw.ApplicationWindow):
         them, the same in every folder; it slides open and shut (maintainer,
         D81, replacing D78's chips above the address row). One click opens
         a favorite: being there in one click is what they are for."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_bottom=18)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_bottom=SECTION_GAP)
         box.append(Gtk.Label(label=_("Favorites"), xalign=0, css_classes=["heading"], margin_bottom=6))
-        self.fav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE,
+        self.fav_list = Gtk.ListBox(css_classes=["boxed-list", "fav-list"],
+                                    selection_mode=Gtk.SelectionMode.NONE,
                                     activate_on_single_click=True, valign=Gtk.Align.START)
         self.fav_list.connect("row-activated", lambda _l, row: self._favorite_clicked(row.fav))
         box.append(self.fav_list)
@@ -421,6 +429,11 @@ class MainWindow(Adw.ApplicationWindow):
         item = self._item_at(path) if fav.present else None
         if item is not None:
             row = self._row(item, in_favorites=True)
+            # Built again on each toggle: show the git status already read,
+            # or the repo loses its colour and badges until the next refresh.
+            if item.kind == Kind.REPO and path in self.statuses:
+                self._color_mark(row.mark, self.statuses, path)
+                self._fill_signals(row, labels.status_badges(self.statuses[path]))
         else:
             # A missing folder stays, dimmed, until the user unstars it: it
             # may be on another computer or come back (D77).
@@ -454,7 +467,7 @@ class MainWindow(Adw.ApplicationWindow):
         named = all(groups) or (self._favorites_shown() and any(groups))
         for i, head in enumerate(self.list_heads):
             head.set_visible(named and groups[i])
-            head.set_margin_top(18 if i and groups[0] else 0)
+            head.set_margin_top(SECTION_GAP if i and groups[0] else 0)
 
     def _favorite_clicked(self, fav) -> None:
         if not fav.present:

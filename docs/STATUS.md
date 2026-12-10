@@ -197,6 +197,17 @@ after the first release.
   Favorites section of list-style rows above the folder's lists, sliding
   open and shut with the header star (D81); broadway screenshots (shown,
   inside a favorite, hidden).
+  Folder bar 6 px from the address row and from the list (was 12, D82).
+  Fixed: opening the favorites with the star rebuilt their rows without the
+  git status already read (repos lost colour and badges until a refresh).
+  Favorites section's list tinted navy, then made deeper at the
+  maintainer's word, then a muted dark navy in the dark style (D83);
+  checked light and dark.
+  Address row without its frame, the background alone (D84).
+  Address row's open folder no longer bold, padded like the crumb buttons,
+  so names do not shift on going deeper (D84); measured in screenshots.
+  List sections 30 px apart, was 18 (D85). Not yet installed with
+  tools/install-local.sh: installs now wait for the maintainer to ask.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

@@ -826,3 +826,35 @@ the section shown, the folder's lists always carry their headings, so the
 favorites do not seem to run on into them. The section scrolls with the
 list (Claude's choice; a fixed one would eat the list's height with many
 favorites).
+
+## D82 — A tighter folder bar (maintainer, 2026-12-10, M3)
+With Auto Sync and Sync Now at the right edge (D80) and the list's heading
+at the left, the 12 px above and below the folder bar read as empty space
+to the maintainer. The bar now sits 6 px under the address row and 6 px
+above the list or the banner.
+
+## D83 — The favorites section tinted navy (maintainer, 2026-12-10, M3)
+The maintainer wanted the favorites to stand apart from the folder's own
+lists: the section's list background is tinted towards navy (libadwaita's
+blue 5 mixed 22 % into the card colour, so light and dark keep their
+contrast). The maintainer found that too light the same day: now 32 % in
+the light style and, in the dark style, a deep navy (#12306e) mixed 60 %.
+That read as garish ("cırtlak"); the maintainer asked for a pastel that
+stays dark, like the navy at low opacity: a greyer navy (#2a3f6e) mixed
+35 % into the card colour.
+GTK 4.18's CSS has no prefers-color-scheme, so the dark rule is a second
+CSS provider the app adds and removes as libadwaita's dark flag changes. A deliberate exception to D79's "colour only for states", at the
+maintainer's word; rows, marks and badges keep their usual colours.
+
+## D84 — The address row loses its frame (maintainer, 2026-12-10, M3)
+The maintainer: the address row's dark background is enough to set it
+apart; the thin frame (D79) goes. It keeps the view background and rounded
+corners; without the frame it is 42 px high.
+The open folder at the row's end is no longer bold (D79): going one level
+deeper turned it into a normal-weight button and its name jumped sideways,
+which the maintainer found distracting. It now has the buttons' weight and
+the same 10 px either side, so names keep their place.
+
+## D85 — More room between the list's sections (maintainer, 2026-12-10, M3)
+Favorites, On This Computer and Not Downloaded and Folders sat 18 px apart
+and ran together; they are now 30 px apart (`window.SECTION_GAP`).
