@@ -50,6 +50,14 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
+# What the .deb only recommends: the app runs without it, so a note, not a stop.
+# Without wl-clipboard, text copied in programs in the terminal panel never
+# reaches other apps (D91).
+command -v wl-copy >/dev/null 2>&1 || {
+    echo "Recommended package missing (copying out of the terminal panel, D91):" >&2
+    echo "  sudo apt install wl-clipboard" >&2
+}
+
 # Translations are built, not committed; without them the GUI is English only.
 python3 "$REPO/tools/i18n.py" compile >/dev/null
 

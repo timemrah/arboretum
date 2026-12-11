@@ -259,7 +259,9 @@ after the first release.
 - 2026-12-11: copying from Claude Code in the terminal panel reached no
   other app: VTE ignores OSC 52 and wl-clipboard was missing. Installed
   wl-clipboard on the work computer (maintainer confirmed it works); the
-  .deb recommends it (D91).
+  .deb recommends it (D91). Other machines: the .deb pulls it in; with the
+  local launcher, install it once if `wl-copy` is missing (install-local.sh
+  says so; ask the maintainer for the password, sudo in a separate window).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

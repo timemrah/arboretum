@@ -15,6 +15,7 @@ Gitignored. Facts about this machine only. Create by probing; keep current.
 - Python, PyGObject, GTK, libadwaita, libsecret typelib:
 - git, gh (logged in? account, protocol):
 - Test setup (.venv, pytest), lintian, dpkg-deb:
+- wl-clipboard (wl-copy; the .deb recommends it, D91; install it if missing):
 
 ## Auth / network
 - GitHub over https/ssh, known_hosts state:
