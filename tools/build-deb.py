@@ -35,7 +35,9 @@ DEPENDS = [
     "gir1.2-vte-3.91",
     "git",
 ]
-RECOMMENDS = ["gnome-shell-extension-appindicator"]
+# wl-clipboard: programs in the terminal panel (Claude Code, for one) copy
+# with wl-copy; VTE ignores the OSC 52 they fall back to (D91).
+RECOMMENDS = ["gnome-shell-extension-appindicator", "wl-clipboard"]
 
 DESCRIPTION = """\
 Carry a folder tree of git repositories between computers

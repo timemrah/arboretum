@@ -951,3 +951,19 @@ one raises TypeError, which stopped the row half built (at the root there
 is no root button, so only folders showed it). GTK string properties get
 str, always. Found by the smoke job, which now screenshots two folders on
 Windows, one with a path long enough to scroll.
+
+## D91 — The package recommends wl-clipboard (maintainer, 2026-12-11)
+Maintainer's report: text selected with the mouse in Claude Code inside the
+terminal panel said "copied", pasted inside the panel, but came out empty in
+a browser. Claude Code, as many terminal programs, selects text itself and
+writes the clipboard with `wl-copy` (or `xclip` / `xsel`) and, without
+those, with the OSC 52 escape sequence. VTE 0.80 ignores OSC 52 (checked:
+a fed sequence leaves the clipboard empty), and the machine had none of the
+tools, so the text never reached the system clipboard. Options put to the
+maintainer: OSC 52 in the panel (a filter between the shell's pty and VTE;
+works for every program, but a large change on the terminal's hot path) or
+the `wl-clipboard` package (small, helps programs that call wl-copy). The
+maintainer chose the surer and easier one; installed on the work computer,
+it fixed the case. The `.deb` now recommends `wl-clipboard`. Shift+drag
+still selects with VTE itself (copy with Ctrl+Shift+C) for programs that
+only know OSC 52.

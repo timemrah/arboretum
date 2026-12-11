@@ -379,7 +379,8 @@ normalized remote is a move.
   `~` version (`0.1.0.dev0` -> `0.1.0~dev0`, sorts before `0.1.0`).
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
   `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
-- Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50).
+- Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50),
+  `wl-clipboard` (copying from programs in the terminal panel, D91).
 - The package ships `arboretum/gui/icons/` (app-private icons in a hicolor layout, added to the
   icon theme search path at startup) with the code.
 - Installs: code under `/usr/lib/arboretum/` (byte-compiled by postinst,

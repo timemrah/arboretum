@@ -256,6 +256,10 @@ after the first release.
   machines rmdir the empty subfolders and get a placeholder. Checked with a
   test and a scan of a copy of the real tree in scratch. Installed for the
   maintainer (local launcher); not yet tried by them. F5 still says nothing about conflicts or duplicates.
+- 2026-12-11: copying from Claude Code in the terminal panel reached no
+  other app: VTE ignores OSC 52 and wl-clipboard was missing. Installed
+  wl-clipboard on the work computer (maintainer confirmed it works); the
+  .deb recommends it (D91).
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
@@ -273,6 +277,9 @@ after the first release.
   (the old one is closed by `prune`); no font size control.
 - The scanner does not look inside repos, so nested independent repos are
   not discovered (submodules are handled by git).
+- Terminal panel: OSC 52 (clipboard from programs) is ignored by VTE; a
+  program that has no wl-copy / xclip / xsel cannot copy to the system
+  clipboard (D91).
 
 - The repos list is cached (D57); M6 ("yeni" badge) can compare against it.
 
