@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from arboretum import config, gitops
+from arboretum import config, gitops, paths
 from arboretum.config import Config, State
 from arboretum.disk import DiskState
 from arboretum.syncrules import Mode
@@ -284,6 +284,40 @@ def test_empty_tree_folder_that_became_a_clone_is_adopted(tmp_path, make_remote,
     git("remote", "add", "origin", rems["site"].url + "-other", cwd=root / "WEB")
     adoption, _ = ws.scan()
     assert "WEB" not in ws.tree.entries and "WEB/site" in ws.tree.entries
+
+
+def test_tree_folder_with_subfolders_that_became_a_clone_is_adopted(
+        tmp_path, make_remote, monkeypatch, fake_trash):
+    # The user made SITE/Docs and SITE/Project in the app, filled them, then
+    # turned SITE into a repo and pushed it: SITE is that repo now.
+    root_a, root_b = tmp_path / "A-root", tmp_path / "B-root"
+    build_existing_tree(root_a, make_remote)
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    a.init(root_a, exclude=["PRIVATE"])
+    a.mkdir("WEB/SITE/Docs")
+    a.mkdir("WEB/SITE/Project")
+    a.save()
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(a.export(tmp_path / "t1.arboretum"), root=root_b)
+    assert (root_b / "WEB/SITE/Docs").is_dir()
+
+    a = machine(tmp_path, "A", monkeypatch, fake_trash)
+    site = root_a / "WEB/SITE"
+    (site / "Docs/readme.txt").write_text("x")
+    vault = make_remote("vault")
+    git("init", "-q", str(site))
+    git("remote", "add", "origin", vault.url, cwd=site)
+    adoption, _ = a.scan()
+    assert adoption.added == ["WEB/SITE"] and not adoption.conflicts
+    assert a.tree.entries["WEB/SITE"].remote == vault.url
+    assert not any(paths.is_within(f, "WEB/SITE") for f in a.tree.folders)
+
+    # The other machine's empty category folders give way to the placeholder.
+    f = a.export(tmp_path / "t2.arboretum")
+    b = machine(tmp_path, "B", monkeypatch, fake_trash)
+    b.import_(f)
+    assert b.status("WEB/SITE")[0].state == DiskState.PLACEHOLDER
+    assert not (root_b / "WEB/SITE/Docs").exists()
 
 
 def test_multi_repo_run_reports_how_many_are_finished(tmp_path, make_remote, monkeypatch, fake_trash):

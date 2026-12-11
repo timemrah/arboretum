@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-10.
+Last update: 2026-12-11.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
@@ -246,6 +246,16 @@ after the first release.
   page has been seen on Windows; the file manager, GitHub login, Get and
   sync have not run there outside the test suite. Not done: handing a tree
   file to the already running app; a console CLI on Windows.
+
+- 2026-12-11: a tree folder that holds only tree folders (no repos) and is
+  turned into a clone by hand is now adopted as that repo on rescan (F5);
+  the folders below it leave the tree, as they are the repo's own folders.
+  It used to be reported as a conflict, which the GUI's F5 shows nowhere, so
+  the folder never became a repo (maintainer's report: a site repo made with
+  the folder's Docs / Project subfolders already in the tree). Other
+  machines rmdir the empty subfolders and get a placeholder. Checked with a
+  test and a scan of a copy of the real tree in scratch. Installed for the
+  maintainer (local launcher); not yet tried by them. F5 still says nothing about conflicts or duplicates.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
