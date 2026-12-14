@@ -526,9 +526,6 @@ msgstr ""
 msgid "Save (Ctrl+S)"
 msgstr ""
 
-msgid "Show Terminal"
-msgstr ""
-
 msgid "Open Terminal"
 msgstr ""
 

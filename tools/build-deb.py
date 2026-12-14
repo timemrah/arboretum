@@ -31,6 +31,7 @@ DEPENDS = [
     "python3-gi",
     "gir1.2-gtk-4.0",
     "gir1.2-gtksource-5",
+    "gir1.2-webkit-6.0",
     "gir1.2-adw-1",
     "gir1.2-secret-1",
     "gir1.2-vte-3.91",
@@ -177,6 +178,8 @@ def stage(root: Path, version: str) -> None:
     for src in sorted((REPO / "arboretum").rglob("*")):
         if "__pycache__" in src.parts or src.suffix == ".pyc" or not src.is_file():
             continue
+        if src.name == "license" and src.parent.name == "github-markdown-css":
+            continue  # included in the package copyright below
         _copy(src, root / LIB / src.relative_to(REPO))
     _write(root / "usr/bin" / PKG, LAUNCHER, 0o755)
     _write(root / "usr/share/man/man1" / f"{PKG}.1.gz", manpage(version))
@@ -193,7 +196,11 @@ def stage(root: Path, version: str) -> None:
         _copy(mo, root / "usr/share/locale" / mo.relative_to(REPO / "build" / "locale"))
 
     doc = root / "usr/share/doc" / PKG
-    _write(doc / "copyright", COPYRIGHT)
+    license_text = (REPO / "arboretum/gui/github-markdown-css/license").read_text().splitlines()
+    css_notice = "\nFiles: arboretum/gui/github-markdown-css/*\n"
+    css_notice += license_text[2].replace("Copyright (c)", "Copyright:") + "\nLicense: Expat\n"
+    css_notice += "".join(" " + (line or ".") + "\n" for line in license_text[4:])
+    _write(doc / "copyright", COPYRIGHT + css_notice)
     _write(doc / "changelog.gz", changelog(version))
 
     for d in [p for p in root.rglob("*") if p.is_dir()] + [root]:

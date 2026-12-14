@@ -85,14 +85,12 @@ class Editor(FileTab):
         self.buffer.set_enable_undo(True)
         if Path(doc.path).suffix.lower() in {".md", ".markdown", ".mkd"}:
             self.page = MarkdownPage(self)
-        views = [self.view]
-        if isinstance(self.page, MarkdownPage):
-            views.append(self.page.reader)
-        for view in views:
-            keys = Gtk.ShortcutController()
-            keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
-                                          action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
-            view.add_controller(keys)
+        # Capture before WebKit handles the key, including when it is created lazily.
+        keys = Gtk.ShortcutController()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
+                                      action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
+        self.page.add_controller(keys)
 
         self.buffer.connect("modified-changed", self._modified)
 

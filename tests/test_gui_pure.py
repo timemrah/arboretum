@@ -283,3 +283,31 @@ def test_media_reopens_existing_tab_without_reading_it_as_text(tmp_path, monkeyp
     assert panel.files == [tab]
     assert panel.show_file.call_count == 2
     assert not panel.confirm_quit(Mock())
+
+
+@pytest.mark.parametrize(("cwd", "folder", "reveal"), [
+    ("work/app", "work/app", False),
+    ("work/app/src/views", "work/app", False),
+    ("work/app-old/src", "work/app", True),
+    ("work/other", "work/app", True),
+    ("work", "work/app", True),
+    ("work/app/src", "", False),
+])
+def test_terminal_tab_keeps_browsing_position_inside_folder(cwd, folder, reveal):
+    from unittest.mock import Mock
+
+    from arboretum.gui.terminal import Session, TerminalPanel
+
+    panel = TerminalPanel.__new__(TerminalPanel)
+    panel.win = Mock(cwd=cwd)
+    panel._show = Mock()
+    session = Session(folder, 1)
+    panel.terms = {session: object()}
+    panel.recent = [session]
+    panel._switch(session)
+    if reveal:
+        panel.win.reveal.assert_called_once_with(folder)
+    else:
+        panel.win.reveal.assert_not_called()
+    assert panel.target == folder
+    panel._show.assert_called_once_with(folder, focus=True)

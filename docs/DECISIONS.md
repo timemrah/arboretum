@@ -1073,3 +1073,24 @@ A failed prerequisite check left an older copy installed and the failure
 was easy to miss. Report the failed stage on stderr, preserve the original
 exit code and show a localized desktop alert through Zenity or notify-send
 when available. Missing recommendations remain nonfatal terminal notices.
+
+## D103 — Render Markdown with WebKitGTK (maintainer, 2026-12-15)
+
+D100's text tags lost links and table layout. Keep MD4C's GitHub dialect
+and use the GTK4 WebKit API (Debian gir1.2-webkit-6.0), loaded only on
+Preview. Bundle github-markdown-css 5.8.1 from the npm release (MIT, license
+beside the stylesheet). Reuse GtkSourceView for labeled fenced code.
+The pencil and eye controls sit in the panel header with localized tooltips.
+
+Drafts can come from untrusted repositories. Use an ephemeral network
+session, disable JavaScript and raw HTML, restrict resources with CSP and
+embed only checked local images. Allow in-page fragments, open supported
+relative file links in the panel, and hand user-clicked HTTP(S) links to
+the default browser. No automatic downloads of remote images.
+
+## D104 — Keep the browsing position inside a terminal's folder (maintainer, 2026-12-15)
+
+Selecting a terminal tab while browsing its folder or a descendant keeps
+the directory, selection and scroll position. Outside that subtree D86
+still reveals the terminal's folder. File tabs already keep open terminals
+in the tab row, so remove the redundant Show Terminal header button.

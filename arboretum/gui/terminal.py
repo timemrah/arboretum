@@ -15,11 +15,12 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
-from arboretum import browse, disk
+from arboretum import browse, disk, paths
 from arboretum.gui import dialogs, labels
 from arboretum.gui.editor import Editor, FileTab, apply_scheme
 from arboretum.gui.i18n import _
 from arboretum.gui.media import MediaTab
+from arboretum.gui.preview import MarkdownPage
 
 try:
     import gi
@@ -136,10 +137,8 @@ class TerminalPanel:
         self.save_btn.connect("clicked",
                               lambda *_a: isinstance(self.active_file, Editor) and self.active_file.save())
         header.pack_end(self.save_btn)
-        self.back_btn = Gtk.Button(icon_name="utilities-terminal-symbolic", visible=False,
-                                    tooltip_text=_("Show Terminal"))
-        self.back_btn.connect("clicked", lambda *_a: self._show(self.target, focus=True))
-        header.pack_end(self.back_btn)
+        self.mode_switch = Gtk.StackSwitcher(visible=False, valign=Gtk.Align.CENTER)
+        header.pack_end(self.mode_switch)
         self.view.add_top_bar(header)
         # One tab per open terminal: moving between projects without walking
         # the folders (maintainer, D70).
@@ -189,6 +188,8 @@ class TerminalPanel:
         for tab in self.files:
             if isinstance(tab, Editor):
                 apply_scheme(tab.buffer, style.get_dark())
+                if isinstance(tab.page, MarkdownPage):
+                    tab.page.refresh()
 
     # ---- what the window calls -------------------------------------------
 
@@ -339,14 +340,14 @@ class TerminalPanel:
         self._fill_tabs()
 
     def _switch(self, session: Session) -> None:
-        """A tab: show its terminal and select its folder on the left
-        (maintainer, D86; D70 left the left side alone)."""
+        """Reveal the terminal folder only when browsing outside it (D104)."""
         if session not in self.terms:
             return
         self.recent.remove(session)
         self.recent.append(session)
         path = session.path
-        self.win.reveal(path)
+        if not paths.is_within(self.win.cwd, path):
+            self.win.reveal(path)
         # Selecting the row makes the panel follow it already; set it again
         # in case the row is not in the list (the panel must not move).
         self.target = path
@@ -359,8 +360,11 @@ class TerminalPanel:
         active = self._selected(self.current)
         self.new_btn.set_visible(active is not None)
         paths = [s.path for s in self.terms]
+        page = self.active_file.page if self.active_file else None
+        modes = page.stack if isinstance(page, MarkdownPage) else None
+        self.mode_switch.set_stack(modes)
+        self.mode_switch.set_visible(modes is not None)
         self.save_btn.set_visible(isinstance(self.active_file, Editor))
-        self.back_btn.set_visible(self.active_file is not None)
         shown = bool(self.files) or tabs_wanted(paths, self.current)
         self.tab_row.set_visible(shown)
         if not shown:

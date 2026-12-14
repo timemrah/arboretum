@@ -36,8 +36,12 @@ No online account, no server of ours, no mirror of anyone's remote.
   see files, open a file, create, rename, move, delete. Double-clicking a
   text or source file opens an editable tab beside the terminals (D98).
   Recognized languages, including Markdown, get syntax highlighting that
-  follows the light or dark theme (D101). Save with Ctrl+S or Save. Markdown tabs switch between Edit and Preview
-  without saving or losing edits (D100). Images and videos open in read-only tabs (D99).
+  follows the light or dark theme (D101). Save with Ctrl+S or Save.
+  Markdown tabs use the pencil and eye in the panel header to switch
+  between Edit and Preview without saving or losing edits (D100). Preview
+  shows tables, local images, task lists and highlighted code. Links jump
+  to headings, open supported files in tabs or open web pages in the
+  browser (D103). Images and videos open in read-only tabs (D99).
   Switching away pauses playback. Other files open in the default application.
   The user organizes the root their own way (WEB, DESKTOP, PYTHON ...).
 - A side panel lists the user's GitHub repos. Select some, say "these belong
@@ -69,8 +73,9 @@ No online account, no server of ours, no mirror of anyone's remote.
   badges as the folder's row in the list (D67). Files dragged onto it are
   typed in as their paths, as in GNOME Terminal (D68). With more than one
   terminal open, a row of tabs moves between them without walking the
-  folders, and the left side follows: the tab's folder is selected in its
-  parent folder (D86); a tab's × closes its terminal, asking first when a
+  folders. Selecting a terminal keeps the current list and selection inside
+  its folder or a subfolder. Elsewhere it selects the terminal's folder in
+  its parent (D86, D104). A tab's × closes its terminal, asking first when a
   program still runs in it (D70).
 - Favorites: any folder or repo can be starred from its menu; they sit
   in a Favorites section above the folder's lists, looking like the list's

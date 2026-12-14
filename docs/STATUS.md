@@ -3,6 +3,15 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: D104 removed Show Terminal from file headers. Verified in
+  GTK that picking a terminal while browsing its subtree skips reveal
+  and that switching from another folder still calls reveal.
+- 2026-12-15: D103 WebKitGTK Markdown preview. Verified both themes,
+  embedded SVG, Ctrl+S, heading navigation, local tab opening and external
+  URL dispatch in Xvfb. Local setup stages matching Debian typelibs for
+  WebKit and JavaScriptCore if only the libraries are installed.
+- 2026-12-15: Markdown Edit and Preview use icon buttons in the panel header.
+  Verified Turkish tooltips, switching and restoring Preview across tabs.
 - 2026-12-15: Local setup reports fatal failures by stage in stderr and
   via a localized desktop alert when available. Verified dependency and
   translation failures plus successful scratch install and removal.

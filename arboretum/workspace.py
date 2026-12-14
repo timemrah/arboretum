@@ -4,6 +4,7 @@ the CLI and the GUI share. The GUI must not need logic that lives elsewhere.
 
 from __future__ import annotations
 
+import base64
 import os
 import re
 import threading
@@ -214,6 +215,26 @@ class Workspace:
             return None
         target = self._file_path(path)
         return (target, kind) if target.is_file() else None
+
+    def preview_image(self, doc: textfile.Document, path: str, limit: int) -> str | None:
+        """Embed only bounded, local image data, never a file system URL."""
+        if not self.cfg.root or doc.root != self.root or limit <= 0:
+            return None
+        mime = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif",
+                ".webp": "webp", ".svg": "svg+xml", ".avif": "avif"}.get(Path(path).suffix.lower())
+        if not mime:
+            return None
+        try:
+            target = self._file_path(path)
+            if not target.is_file() or target.stat().st_size > limit:
+                return None
+            with target.open("rb") as stream:
+                data = stream.read(limit + 1)
+        except (OpError, OSError):
+            return None
+        if len(data) > limit:
+            return None
+        return f"data:image/{mime};base64," + base64.b64encode(data).decode("ascii")
 
     def open_document(self, path: str) -> textfile.Document | None:
         data = textfile.read_bytes(self._file_path(path))

@@ -1,15 +1,15 @@
-"""Render Markdown to plain text and styling ranges, without a web engine."""
+"""Render drafts with MD4C, then add anchors and restrict resource URLs."""
 
 import ctypes as c
-from html.parser import HTMLParser
+import re
+from html import unescape
+from urllib.parse import unquote, urlsplit
 
 # md4c.h: GitHub dialect, with raw HTML disabled so only parser-generated
 # elements can reach the formatter.
 GITHUB = 0x0004 | 0x0008 | 0x0400 | 0x0100 | 0x0200 | 0x0800
 NO_HTML = 0x0020 | 0x0040
 OUTPUT = c.CFUNCTYPE(None, c.c_void_p, c.c_uint, c.c_void_p)
-HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
-STYLES = (*HEADINGS, "strong", "em", "del", "code", "pre", "a", "blockquote", "th")
 
 
 def _html(source: str) -> str:
@@ -28,79 +28,80 @@ def _html(source: str) -> str:
     return output.decode()
 
 
-class _Preview(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.parts = []
-        self.length = 0
-        self.ranges = []
-        self.styles = []
-        self.lists = []
-        self.pending = 0
-        self.pre = False
-        self.cells = 0
-
-    def write(self, text):
-        if self.pending and self.parts:
-            text = "\n" * self.pending + text
-        self.pending = 0
-        self.parts.append(text)
-        self.length += len(text)
-
-    def handle_data(self, data):
-        if self.pre:
-            self.write(data)
-        elif data.strip() or " " in data:
-            self.write(data.replace("\n", " "))
-
-    def handle_starttag(self, tag, attrs):
-        attr = dict(attrs)
-        if tag in (*HEADINGS, "p", "pre", "blockquote", "table", "hr") and not self.lists:
-            self.pending = 2
-        if tag in STYLES:
-            self.styles.append((tag, self.length + (self.pending if self.parts else 0)))
-        if tag == "pre":
-            self.pre = True
-        elif tag in ("ol", "ul"):
-            self.lists.append(int(attr.get("start", 1)) if tag == "ol" else None)
-        elif tag == "li":
-            self.pending = max(self.pending, 1)
-            number = self.lists[-1]
-            marker = "• " if number is None else f"{number}. "
-            if number is not None:
-                self.lists[-1] += 1
-            self.write("    " * (len(self.lists) - 1) + marker)
-        elif tag == "input":
-            self.write("☑ " if "checked" in attr else "☐ ")
-        elif tag == "img":
-            self.write(attr.get("alt") or "▧")
-        elif tag == "br":
-            self.pending = 1
-        elif tag == "hr":
-            self.write("────────────")
-        elif tag == "tr":
-            self.pending = max(1, self.pending)
-            self.cells = 0
-        elif tag in ("td", "th"):
-            if self.cells:
-                self.write("  │  ")
-            self.cells += 1
-
-    def handle_endtag(self, tag):
-        if tag in STYLES:
-            style, start = self.styles.pop()
-            if start < self.length:
-                self.ranges.append((style, start, self.length))
-        if tag in ("ul", "ol"):
-            self.lists.pop()
-        if tag == "pre":
-            self.pre = False
-        if not self.lists and tag in (*HEADINGS, "p", "pre", "ul", "ol", "table", "blockquote"):
-            self.pending = 2
+def local_path(document: str, url: str) -> str | None:
+    """Resolve relative links, allowing parent references only inside the tree."""
+    if not url or url.startswith(("/", "#")):
+        return None
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    path = unquote(parts.path)
+    if parts.scheme or parts.netloc or not path or path.startswith("/") or "\\" in path or "\0" in path:
+        return None
+    result = document.split("/")[:-1]
+    for part in path.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not result:
+                return None
+            result.pop()
+        elif part.startswith("."):
+            return None
+        else:
+            result.append(part)
+    return "/".join(result) or None
 
 
-def preview(source: str) -> tuple[str, list[tuple[str, int, int]]]:
-    parser = _Preview()
-    parser.feed(_html(source))
-    parser.close()
-    return "".join(parser.parts), parser.ranges
+def web_link(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
+def render(source, document, image, highlight):
+    """Transform only MD4C's fixed output syntax. Raw HTML stays escaped."""
+    links = {}
+    ids = {}
+
+    def heading(match):
+        tag, body = match.groups()
+        title = unescape(re.sub(r"<[^>]*>", "", body)).lower()
+        base = re.sub(r"[^\w -]", "", title).replace(" ", "-")
+        slug = base
+        i = ids.get(base, 0)
+        while slug in ids:
+            i += 1
+            slug = f"{base}-{i}"
+        ids[base] = i
+        ids[slug] = 0
+        return f'<{tag} id="{slug}">{body}</{tag}>'
+
+    def link(match):
+        url = unescape(match[1])
+        if url.startswith("#") or web_link(url):
+            return match[0]
+        path = local_path(document, url)
+        if not path:
+            return "<a"
+        key = f"arboretum-link:{len(links)}"
+        links[key] = path
+        return f'<a href="{key}"'
+
+    def picture(match):
+        path = local_path(document, unescape(match[1]))
+        data = image(path) if path else None
+        return f'<img src="{data}"' if data else "<img"
+
+    def code(match):
+        return "<pre><code>" + highlight(match[1], unescape(match[2])) + "</code></pre>"
+
+    body = _html(source)
+    body = re.sub(r"<(h[1-6])>(.*?)</\1>", heading, body, flags=re.S)
+    body = re.sub(r'<a href="([^"]*)"', link, body)
+    body = re.sub(r'<img src="([^"]*)"', picture, body)
+    body = re.sub(r'<pre><code class="language-([^"]+)">(.*?)</code></pre>', code, body, flags=re.S)
+    return body, links

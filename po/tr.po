@@ -1029,9 +1029,6 @@ msgstr "Değişiklikleri Sil"
 msgid "Save (Ctrl+S)"
 msgstr "Kaydet (Ctrl+S)"
 
-msgid "Show Terminal"
-msgstr "Terminali Göster"
-
 msgid "Open in Default App"
 msgstr "Varsayılan Uygulamada Aç"
 

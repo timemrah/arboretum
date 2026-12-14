@@ -63,26 +63,40 @@ python3 "$REPO/tools/i18n.py" compile >/dev/null
 stage=dependencies
 # Runtime needs only Debian packages (D17); say which ones are missing
 # instead of failing later with a Python traceback.
-# A desktop may already have GtkSourceView but lack its Python typelib.
-# Keep this launcher unprivileged by using the matching Debian package
-# locally. Only the typelib is copied, never package scripts or libraries.
-source_typelib=""
-if ! python3 -c 'import gi; gi.require_version("GtkSource", "5")' 2>/dev/null; then
-    version=$(dpkg-query -W -f='${Version}' libgtksourceview-5-0 2>/dev/null || true)
-    if [ -n "$version" ] && [ -f "$APPDIR/typelib/GtkSource-5.typelib" ] &&
-        [ "$(cat "$APPDIR/typelib/version" 2>/dev/null || true)" = "$version" ]; then
-        source_typelib="$APPDIR/typelib/GtkSource-5.typelib"
+# Desktop libraries may be present without their introspection data.
+# Use only matching Debian typelibs, never package scripts or native code.
+scratch=$(mktemp -d)
+mkdir "$scratch/typelib"
+prepare_typelib() {
+    namespace=$1
+    api=$2
+    library=$3
+    package=$4
+    check="import gi; gi.require_version('$namespace', '$api'); from gi.repository import $namespace"
+    if python3 -c "$check" 2>/dev/null; then return 0; fi
+    version=$(dpkg-query -W -f='${Version}' "$library" 2>/dev/null || true)
+    file="$namespace-$api.typelib"
+    cache="$APPDIR/typelib"
+    if [ -n "$version" ] && [ -f "$cache/$file" ] &&
+        [ "$(cat "$cache/$file.version" 2>/dev/null || true)" = "$version" ]; then
+        cp "$cache/$file" "$scratch/typelib/"
     elif [ -n "$version" ]; then
-        scratch=$(mktemp -d)
-        if (cd "$scratch" && apt-get download "gir1.2-gtksource-5=$version" &&
+        mkdir "$scratch/$namespace"
+        if (cd "$scratch/$namespace" && apt-get download "$package=$version" &&
             dpkg-deb -x ./*.deb unpacked); then
-            source_typelib=$(find "$scratch/unpacked/usr/lib" -name GtkSource-5.typelib -type f -print -quit)
+            find "$scratch/$namespace/unpacked/usr/lib" -name "$file" -type f \
+                -exec cp '{}' "$scratch/typelib/" \;
         fi
     fi
-    if [ -z "$source_typelib" ]; then
-        missing="$missing gir1.2-gtksource-5"
+    if GI_TYPELIB_PATH="$scratch/typelib" python3 -c "$check" 2>/dev/null; then
+        echo "$version" > "$scratch/typelib/$file.version"
+    else
+        missing="$missing $package"
     fi
-fi
+}
+prepare_typelib GtkSource 5 libgtksourceview-5-0 gir1.2-gtksource-5
+prepare_typelib JavaScriptCore 6.0 libjavascriptcoregtk-6.0-1 gir1.2-javascriptcoregtk-6.0
+prepare_typelib WebKit 6.0 libwebkitgtk-6.0-4 gir1.2-webkit-6.0
 python3 -c 'import ctypes; ctypes.CDLL("libmd4c-html.so.0")' 2>/dev/null || missing="$missing libmd4c-html0"
 command -v git >/dev/null 2>&1 || missing="$missing git"
 python3 - <<'EOF' || missing="$missing python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1"
@@ -114,11 +128,7 @@ stage=copy
 # the app finds its translations the same way. Swapped in whole.
 rm -rf "$APPDIR.new"
 mkdir -p "$APPDIR.new/build"
-if [ -n "$source_typelib" ]; then
-    install -Dm644 "$source_typelib" "$APPDIR.new/typelib/GtkSource-5.typelib"
-    echo "$version" > "$APPDIR.new/typelib/version"
-    GI_TYPELIB_PATH="$APPDIR.new/typelib" python3 -c 'import gi; gi.require_version("GtkSource", "5"); from gi.repository import GtkSource'
-fi
+cp -r "$scratch/typelib" "$APPDIR.new/"
 cp -r "$REPO/arboretum" "$APPDIR.new/"
 cp -r "$REPO/build/locale" "$APPDIR.new/build/"
 find "$APPDIR.new" -name __pycache__ -prune -exec rm -rf {} +
