@@ -1,0 +1,82 @@
+"""One text buffer and its tab in the terminal panel."""
+
+from pathlib import Path
+
+from gi.repository import Gtk, Pango
+
+from arboretum.gui import dialogs
+from arboretum.gui.i18n import _
+from arboretum.textfile import Document, FileChanged
+from arboretum.workspace import OpError
+
+
+class Editor:
+    def __init__(self, panel, doc: Document):
+        self.panel = panel
+        self.win = panel.win
+        self.doc = doc
+        self.view = Gtk.TextView(monospace=True, left_margin=12, right_margin=12,
+                                 top_margin=10, bottom_margin=10, wrap_mode=Gtk.WrapMode.NONE)
+        self.page = Gtk.ScrolledWindow(child=self.view)
+        self.buffer = self.view.get_buffer()
+        self.buffer.set_text(doc.text)
+        self.buffer.place_cursor(self.buffer.get_start_iter())
+        self.buffer.set_modified(False)
+        self.buffer.set_enable_undo(True)
+        keys = Gtk.ShortcutController()
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
+                                      action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
+        self.view.add_controller(keys)
+
+        self.tab = Gtk.Box(css_classes=["termtab"])
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name="text-x-generic-symbolic"))
+        content.append(Gtk.Label(label=Path(doc.path).name, ellipsize=Pango.EllipsizeMode.MIDDLE,
+                                 max_width_chars=22))
+        self.dot = Gtk.Label(label="●", visible=False, tooltip_text=_("Unsaved changes"))
+        content.append(self.dot)
+        select = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(doc.path))
+        select.connect("clicked", lambda *_a: panel.show_editor(self))
+        close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                           css_classes=["flat", "circular", "termtab-close"], tooltip_text=_("Close File"))
+        close.connect("clicked", lambda *_a: self.before_close(lambda: panel.close_editor(self)))
+        self.tab.append(select)
+        self.tab.append(close)
+        self.buffer.connect("modified-changed", self._modified)
+
+    def _modified(self, buffer):
+        self.dot.set_visible(buffer.get_modified())
+        if self.panel.editor is self:
+            self.panel.save_btn.set_sensitive(buffer.get_modified())
+
+    def save(self) -> bool:
+        if not self.buffer.get_modified():
+            return True
+        text = self.buffer.get_text(*self.buffer.get_bounds(), True)
+        try:
+            self.doc = self.win.ws.save_document(self.doc, text)
+        except (FileChanged, FileNotFoundError):
+            self.win.alert(_("File changed on disk"),
+                           _("The file changed or moved. Your edits are still in this tab. "
+                             "Copy them before closing it."))
+            return False
+        except (OSError, OpError) as exc:
+            self.win.show_error(exc)
+            return False
+        self.buffer.set_modified(False)
+        self.win.toast(_("Saved {name}").format(name=Path(self.doc.path).name))
+        return True
+
+    def before_close(self, proceed):
+        if not self.buffer.get_modified():
+            proceed()
+            return
+
+        def respond(choice):
+            if choice == "discard" or self.save():
+                proceed()
+
+        dialogs.confirm(self.win, _("Save changes to {name}?").format(name=Path(self.doc.path).name),
+                        self.win.display_path(self.doc.path),
+                        [("discard", _("Discard Changes"), "destructive"),
+                         ("save", _("Save"), "suggested")], respond)

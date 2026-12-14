@@ -25,6 +25,7 @@ from arboretum import (
     remotes,
     scanner,
     system,
+    textfile,
     trash,
 )
 from arboretum.auth import Auth
@@ -193,6 +194,25 @@ class Workspace:
             return disk.safe_path(self.root, path, allow_final_symlink)
         except disk.UnsafePath as exc:
             raise OpError(str(exc)) from exc
+
+    def _editor_path(self, path: str) -> Path:
+        try:
+            paths.check(path)
+        except paths.PathError as exc:
+            raise OpError(str(exc)) from exc
+        self._check_allowed(path)
+        return self._abs(path)
+
+    def open_document(self, path: str) -> textfile.Document | None:
+        data = textfile.read_bytes(self._editor_path(path))
+        return textfile.Document(self.root, path, data) if data is not None else None
+
+    def save_document(self, doc: textfile.Document, text: str) -> textfile.Document:
+        if self.root != doc.root:
+            raise textfile.FileChanged
+        data = doc.encode(text)
+        textfile.replace(self._editor_path(doc.path), doc.original, data)
+        return textfile.Document(doc.root, doc.path, data)
 
     def effective(self, path: str) -> Effective:
         return levels.resolve(self.cfg.levels, path)

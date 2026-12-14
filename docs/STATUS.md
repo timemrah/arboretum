@@ -3,6 +3,9 @@
 Last update: 2026-12-14.
 
 ## Done
+- 2026-12-14: D98 text editor tabs in the terminal panel. Verified in a
+  scratch GTK session with a live terminal, two files, save, external
+  modification conflict and quit confirmation.
 - 2026-12-14: Multiple terminal tabs per folder (D97). Verified two VTE
   shells in a scratch root, switching, shell exit and independent close.
 - 2026-12-14: Unified project instructions in `AGENTS.md` and set up a shared

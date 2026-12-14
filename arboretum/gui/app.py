@@ -151,7 +151,7 @@ class Application(Adw.Application):
         # Icons the app ships itself (the repo mark of the terminal panel).
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(
             str(Path(__file__).resolve().parent / "icons"))
-        for name, fn, accels in (("quit", lambda *a: self.quit(), ["<primary>q"]),
+        for name, fn, accels in (("quit", lambda *a: self.request_quit(), ["<primary>q"]),
                                  ("about", self._about, [])):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", fn)
@@ -179,13 +179,20 @@ class Application(Adw.Application):
                 *(tray.MenuItem(labels.mode_name(m), lambda m=m: self._tray_sync(m))
                   for m in labels.MODES),
                 tray.SEPARATOR,
-                tray.MenuItem(_("Quit"), self.quit),
+                tray.MenuItem(_("Quit"), self.request_quit),
             ])
         except GLib.Error as exc:
             print(f"no top bar icon: {exc.message}", file=sys.stderr)
             return
         # The window may be hidden with nothing on screen: keep running.
         self.hold()
+
+    def request_quit(self) -> None:
+        for win in self.get_windows():
+            panel = getattr(win, "term", None)
+            if panel is not None and panel.confirm_quit(self.quit):
+                return
+        self.quit()
 
     def do_shutdown(self) -> None:
         # Network git runs in its own process group and would outlive the app;

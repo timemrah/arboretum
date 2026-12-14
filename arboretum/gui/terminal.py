@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from arboretum import browse, disk
 from arboretum.gui import dialogs, labels
+from arboretum.gui.editor import Editor
 from arboretum.gui.i18n import _
 
 try:
@@ -107,6 +108,8 @@ class TerminalPanel:
         self.followed: str | None = None
         self.current: str | None = None     # repo the panel shows
         self.shown = False
+        self.editors: list[Editor] = []
+        self.editor: Editor | None = None
 
         # The header reads like the folder's row in the list: mark, name and
         # badges side by side at the left (D53, D67), so the badges no longer
@@ -128,6 +131,13 @@ class TerminalPanel:
                                   tooltip_text=_("New Terminal in This Folder"))
         self.new_btn.connect("clicked", lambda *_a: self._open(self.current))
         header.pack_end(self.new_btn)
+        self.save_btn = Gtk.Button(label=_("Save"), visible=False, tooltip_text=_("Save (Ctrl+S)"))
+        self.save_btn.connect("clicked", lambda *_a: self.editor and self.editor.save())
+        header.pack_end(self.save_btn)
+        self.back_btn = Gtk.Button(icon_name="utilities-terminal-symbolic", visible=False,
+                                    tooltip_text=_("Show Terminal"))
+        self.back_btn.connect("clicked", lambda *_a: self._show(self.target, focus=True))
+        header.pack_end(self.back_btn)
         self.view.add_top_bar(header)
         # One tab per open terminal: moving between projects without walking
         # the folders (maintainer, D70).
@@ -185,7 +195,69 @@ class TerminalPanel:
     def set_shown(self, shown: bool, focus: bool = False) -> None:
         self.shown = shown
         if shown:
-            self._show(self.target, focus=focus)
+            if self.editor:
+                self.show_editor(self.editor)
+            else:
+                self._show(self.target, focus=focus)
+
+    def open_editor(self, path: str) -> bool:
+        ws = self.win.ws
+        for editor in self.editors:
+            if editor.doc.path == path and editor.doc.root == ws.root:
+                self.show_editor(editor)
+                return True
+        doc = ws.open_document(path)
+        if doc is None:
+            return False
+        editor = Editor(self, doc)
+        self.editors.append(editor)
+        self.stack.add_child(editor.page)
+        self.show_editor(editor)
+        return True
+
+    def show_editor(self, editor: Editor) -> None:
+        self.editor = editor
+        self.current = None
+        self.kind.set_from_icon_name("text-x-generic-symbolic")
+        self.kind.set_css_classes([])
+        self.kind.set_tooltip_text(None)
+        self.kind.set_visible(True)
+        self.title.set_label(Path(editor.doc.path).name)
+        self.title.set_width_chars(6)
+        self.title.set_tooltip_text(self.win.display_path(editor.doc.path))
+        self._fill_badges([])
+        self.save_btn.set_sensitive(editor.buffer.get_modified())
+        self._fill_tabs()
+        self.stack.set_visible_child(editor.page)
+        editor.view.grab_focus()
+
+    def close_editor(self, editor: Editor) -> None:
+        self.editors.remove(editor)
+        self.stack.remove(editor.page)
+        if self.editor is not editor:
+            self._fill_tabs()
+        elif self.editors:
+            self.show_editor(self.editors[-1])
+        else:
+            self._show(self.target, focus=True)
+
+    def confirm_quit(self, quit_app) -> bool:
+        pending = [e for e in self.editors if e.buffer.get_modified()]
+        if not pending:
+            return False
+        self.win.present()
+        self.win.term_btn.set_active(True)
+
+        def advance():
+            if pending:
+                editor = pending.pop(0)
+                self.show_editor(editor)
+                editor.before_close(advance)
+            else:
+                quit_app()
+
+        advance()
+        return True
 
     def prune(self) -> None:
         """Close the shells of repos whose folder is gone (removed from the
@@ -199,7 +271,7 @@ class TerminalPanel:
             self.followed = None
         if self.target is not None and (root is None or not (root / self.target).is_dir()):
             self.target = None
-            if self.shown:
+            if self.shown and self.editor is None:
                 self._show(None)
 
     # ---- inside --------------------------------------------------------
@@ -208,6 +280,7 @@ class TerminalPanel:
         return next((s for s in reversed(self.recent) if s.path == path), None)
 
     def _show(self, path: str | None, focus: bool = False) -> None:
+        self.editor = None
         self.current = path
         self._fill_tabs()
         if path is None:
@@ -273,7 +346,9 @@ class TerminalPanel:
         active = self._selected(self.current)
         self.new_btn.set_visible(active is not None)
         paths = [s.path for s in self.terms]
-        shown = tabs_wanted(paths, self.current)
+        self.save_btn.set_visible(self.editor is not None)
+        self.back_btn.set_visible(self.editor is not None)
+        shown = bool(self.editors) or tabs_wanted(paths, self.current)
         self.tab_row.set_visible(shown)
         if not shown:
             return
@@ -297,6 +372,12 @@ class TerminalPanel:
             tab.append(btn)
             tab.append(close)
             box.append(tab)
+        for editor in self.editors:
+            if editor is self.editor:
+                editor.tab.add_css_class("current")
+            else:
+                editor.tab.remove_css_class("current")
+            box.append(editor.tab)
 
     def _busy(self, session: Session) -> bool:
         """A program other than the shell runs in the foreground."""

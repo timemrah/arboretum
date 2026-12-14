@@ -1030,3 +1030,13 @@ One shell per folder prevented running independent tasks side by side.
 The panel's + starts another shell in the original folder even if the
 current shell has changed directory. Number sibling tabs and remember
 the most recently used surviving session when returning or closing a tab.
+
+## D98 — Edit text beside terminals (maintainer, 2026-12-14)
+
+Double-click a readable file to view, edit and save it without leaving the
+project. Use the existing terminal panel and GTK text editing. Detect UTF-8
+text by content so extensionless scripts work too. Limit synchronous loading
+to 2 MiB to bound layout and read costs. Other files, links and installations
+without the panel keep the external opener. Reopening a path selects its
+existing tab so there is only one draft. Refuse to overwrite changed files
+and prompt before discarding unsaved edits.

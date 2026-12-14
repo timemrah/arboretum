@@ -1004,3 +1004,30 @@ msgstr "Seçili klasörde terminal aç"
 
 msgid "Select a folder that is on this computer"
 msgstr "Bu bilgisayarda bulunan bir klasör seçin"
+
+msgid "Unsaved changes"
+msgstr "Kaydedilmemiş değişiklikler"
+
+msgid "Close File"
+msgstr "Dosyayı Kapat"
+
+msgid "File changed on disk"
+msgstr "Dosya diskte değişti"
+
+msgid "The file changed or moved. Your edits are still in this tab. Copy them before closing it."
+msgstr "Dosya değişti veya taşındı. Düzenlemelerin hâlâ bu sekmede. Sekmeyi kapatmadan önce onları kopyala."
+
+msgid "Saved {name}"
+msgstr "{name} kaydedildi"
+
+msgid "Save changes to {name}?"
+msgstr "{name} dosyasındaki değişiklikler kaydedilsin mi?"
+
+msgid "Discard Changes"
+msgstr "Değişiklikleri Sil"
+
+msgid "Save (Ctrl+S)"
+msgstr "Kaydet (Ctrl+S)"
+
+msgid "Show Terminal"
+msgstr "Terminali Göster"

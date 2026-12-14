@@ -231,3 +231,30 @@ def test_same_folder_sessions_survive_switch_close_and_late_exit():
     panel._exited(None, 0, panel._selected(""))
     assert panel._visible() is panel.terms[first]
     assert panel._selected("other") is None
+
+
+def test_editor_close_needs_successful_save_or_explicit_discard(monkeypatch):
+    from unittest.mock import Mock
+
+    from arboretum.gui import editor
+
+    tab = editor.Editor.__new__(editor.Editor)
+    tab.win = Mock()
+    tab.doc = Mock(path="notes.md")
+    tab.buffer = Mock()
+    tab.buffer.get_modified.return_value = True
+    tab.save = Mock(return_value=False)
+    dialog = Mock()
+    monkeypatch.setattr(editor.dialogs, "confirm", dialog)
+    close = Mock()
+    tab.before_close(close)
+    respond = dialog.call_args.args[-1]
+    close.assert_not_called()
+    respond("save")
+    close.assert_not_called()
+    respond("discard")
+    close.assert_called_once()
+    tab.save.assert_called_once()
+    tab.save.return_value = True
+    respond("save")
+    assert close.call_count == 2

@@ -82,6 +82,27 @@ msgstr ""
 msgid "Login failed: {reason}"
 msgstr ""
 
+msgid "Unsaved changes"
+msgstr ""
+
+msgid "Close File"
+msgstr ""
+
+msgid "File changed on disk"
+msgstr ""
+
+msgid "The file changed or moved. Your edits are still in this tab. Copy them before closing it."
+msgstr ""
+
+msgid "Saved {name}"
+msgstr ""
+
+msgid "Save changes to {name}?"
+msgstr ""
+
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
 msgstr ""
 
@@ -464,6 +485,12 @@ msgid "Terminal"
 msgstr ""
 
 msgid "New Terminal in This Folder"
+msgstr ""
+
+msgid "Save (Ctrl+S)"
+msgstr ""
+
+msgid "Show Terminal"
 msgstr ""
 
 msgid "Open Terminal"

@@ -663,7 +663,7 @@ class MainWindow(Adw.ApplicationWindow):
         (D50); Quit in the menus ends it. Before a projects folder exists
         there is nothing to do in the background, so the app ends."""
         if not self.ws.cfg.root or self.get_application().tray is None:
-            return False
+            return self.term is not None and self.term.confirm_quit(self.get_application().quit)
         self.set_visible(False)
         if not self._told_background:
             self._told_background = True
@@ -1303,6 +1303,14 @@ class MainWindow(Adw.ApplicationWindow):
         if item.enterable:
             self.navigate(item.path)
         elif item.kind in (Kind.FILE, Kind.LINK):
+            if item.kind == Kind.FILE and self.term is not None:
+                try:
+                    if self.term.open_editor(item.path):
+                        self.term_btn.set_active(True)
+                        return
+                except (OpError, OSError) as exc:
+                    self.show_error(exc)
+                    return
             self.on_open(item.path)
 
     def place_target(self) -> str:
