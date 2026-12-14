@@ -3,6 +3,10 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: Addressed seven Windows CI test failures from build 49399150817.
+  Use distinct fixture names on case-insensitive volumes, check the actual
+  pre-save mode and compare directory entry names across MSYS2 separators.
+  All seven pass on Debian. Confirm on Windows after the next push.
 - 2026-12-15: D105 moved pending repo actions into the folder bar. Verified
   Turkish labels at 800 and 360 px in light and dark GTK themes.
 - 2026-12-15: D104 removed Show Terminal from file headers. Verified in

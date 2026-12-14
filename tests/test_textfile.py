@@ -1,4 +1,5 @@
 import codecs
+import os
 import stat
 
 import pytest
@@ -21,13 +22,15 @@ def test_open_and_save_text(ws, path):
     target = ws.root / path
     initial = "çığ\n" if path != "empty" else ""
     target.write_bytes(initial.encode())
+    # Windows only honors the read-only bit. Compare the mode the filesystem actually kept.
     target.chmod(0o755)
+    original_mode = stat.S_IMODE(target.stat().st_mode)
     doc = ws.open_document(path)
     assert doc.text == initial
     doc = ws.save_document(doc, initial + "one")
     ws.save_document(doc, doc.text + " two")
     assert target.read_bytes() == (initial + "one two").encode()
-    assert stat.S_IMODE(target.stat().st_mode) == 0o755
+    assert stat.S_IMODE(target.stat().st_mode) == original_mode
 
 
 def test_preserves_bom_and_crlf(ws):
@@ -96,7 +99,8 @@ def test_failed_replace_leaves_original(ws, monkeypatch):
     monkeypatch.setattr(textfile.os, "replace", fail)
     with pytest.raises(OSError):
         ws.save_document(doc, "two")
-    assert list(ws.root.iterdir()) == [target]
+    # Compare directory entries without mixing MSYS2 and native Windows separators.
+    assert os.listdir(ws.root) == ["note"]
     assert target.read_bytes() == b"one"
 
 
