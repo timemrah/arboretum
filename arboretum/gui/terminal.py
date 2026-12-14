@@ -17,7 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from arboretum import browse, disk
 from arboretum.gui import dialogs, labels
-from arboretum.gui.editor import Editor, FileTab
+from arboretum.gui.editor import Editor, FileTab, apply_scheme
 from arboretum.gui.i18n import _
 from arboretum.gui.media import MediaTab
 
@@ -181,7 +181,14 @@ class TerminalPanel:
         self.menu.append(_("Paste"), "term.paste")
 
         style = Adw.StyleManager.get_default()
-        style.connect("notify::dark", lambda *_a: [self._colour(t) for t in self.terms.values()])
+        style.connect("notify::dark", self._theme_changed)
+
+    def _theme_changed(self, style, _prop):
+        for term in self.terms.values():
+            self._colour(term)
+        for tab in self.files:
+            if isinstance(tab, Editor):
+                apply_scheme(tab.buffer, style.get_dark())
 
     # ---- what the window calls -------------------------------------------
 

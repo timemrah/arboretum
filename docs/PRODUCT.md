@@ -35,7 +35,8 @@ No online account, no server of ours, no mirror of anyone's remote.
 - Then a full file manager over the root, like the desktop's: enter folders,
   see files, open a file, create, rename, move, delete. Double-clicking a
   text or source file opens an editable tab beside the terminals (D98).
-  Save with Ctrl+S or Save. Markdown tabs switch between Edit and Preview
+  Recognized languages, including Markdown, get syntax highlighting that
+  follows the light or dark theme (D101). Save with Ctrl+S or Save. Markdown tabs switch between Edit and Preview
   without saving or losing edits (D100). Images and videos open in read-only tabs (D99).
   Switching away pauses playback. Other files open in the default application.
   The user organizes the root their own way (WEB, DESKTOP, PYTHON ...).

@@ -3,6 +3,8 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: D101 source highlighting. Verified Python and Markdown in both
+  Adwaita schemes, including theme changes while Preview was active.
 - 2026-12-15: D100 Markdown Edit/Preview tabs. Verified unsaved draft
   rendering, tab switching and saving Markdown source from Preview in GTK.
 - 2026-12-14: D99 image and video tabs. Verified PNG display, WebM playback,

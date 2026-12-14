@@ -2,13 +2,36 @@
 
 from pathlib import Path
 
-from gi.repository import Gtk, Pango
+import gi
+from gi.repository import Adw, Gio, Gtk, Pango
 
 from arboretum.gui import dialogs
 from arboretum.gui.i18n import _
 from arboretum.gui.preview import MarkdownPage
 from arboretum.textfile import Document, FileChanged
 from arboretum.workspace import OpError
+
+try:
+    gi.require_version("GtkSource", "5")
+    from gi.repository import GtkSource
+except (ImportError, ValueError):
+    # The Windows build and older local launchers may lack the typelib.
+    GtkSource = None
+
+
+def source_language(doc: Document):
+    if GtkSource is None:
+        return None
+    name = Path(doc.path).name
+    # Content also identifies extensionless scripts by their shebang.
+    mime, _uncertain = Gio.content_type_guess(name, doc.original[:4096])
+    return GtkSource.LanguageManager.get_default().guess_language(name, mime)
+
+
+def apply_scheme(buffer, dark: bool):
+    if GtkSource is not None and isinstance(buffer, GtkSource.Buffer):
+        name = "Adwaita-dark" if dark else "Adwaita"
+        buffer.set_style_scheme(GtkSource.StyleSchemeManager.get_default().get_scheme(name))
 
 
 class FileTab:
@@ -41,8 +64,19 @@ class Editor(FileTab):
     def __init__(self, panel, doc: Document):
         super().__init__(panel, doc.path, "text-x-generic-symbolic")
         self.doc = doc
-        self.view = Gtk.TextView(monospace=True, left_margin=12, right_margin=12,
-                                 top_margin=10, bottom_margin=10, wrap_mode=Gtk.WrapMode.NONE)
+        language = source_language(doc)
+        if language is None:
+            self.view = Gtk.TextView()
+        else:
+            buffer = GtkSource.Buffer.new_with_language(language)
+            apply_scheme(buffer, Adw.StyleManager.get_default().get_dark())
+            self.view = GtkSource.View.new_with_buffer(buffer)
+        self.view.set_monospace(True)
+        self.view.set_left_margin(12)
+        self.view.set_right_margin(12)
+        self.view.set_top_margin(10)
+        self.view.set_bottom_margin(10)
+        self.view.set_wrap_mode(Gtk.WrapMode.NONE)
         self.page = Gtk.ScrolledWindow(child=self.view)
         self.buffer = self.view.get_buffer()
         self.buffer.set_text(doc.text)

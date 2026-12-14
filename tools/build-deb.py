@@ -30,6 +30,7 @@ DEPENDS = [
     "python3 (>= 3.13)",
     "python3-gi",
     "gir1.2-gtk-4.0",
+    "gir1.2-gtksource-5",
     "gir1.2-adw-1",
     "gir1.2-secret-1",
     "gir1.2-vte-3.91",

@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1 gir1.2-vte-3.91 \
-    libmd4c-html0 git dbus python3-venv dpkg-dev lintian desktop-file-utils appstream \
+    gir1.2-gtksource-5 libmd4c-html0 git dbus python3-venv dpkg-dev lintian desktop-file-utils appstream \
     >/dev/null
 # The checkout belongs to another uid inside the container.
 git config --global --add safe.directory "$PWD"

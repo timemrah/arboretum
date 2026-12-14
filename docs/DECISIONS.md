@@ -1058,3 +1058,11 @@ Render the current buffer so drafts need no save. Use Debian's
 tables and strikethrough. Translate the parser output into GTK text tags.
 No browser, remote fetches or embedded HTML execution. Links show their
 labels and images their alt text. Saving always writes the source buffer.
+
+## D101 — Highlight source and Markdown while editing (maintainer, 2026-12-15)
+
+Use GtkSourceView 5 through Debian's gir1.2-gtksource-5 package. It integrates
+with GTK text buffers and provides language definitions and Adwaita schemes.
+Detect the language from filename and content type, including extensionless
+scripts. Keep plain text editing when detection fails or the binding is
+absent. Preview keeps its own formatting (D100).
