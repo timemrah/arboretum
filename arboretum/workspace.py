@@ -195,7 +195,7 @@ class Workspace:
         except disk.UnsafePath as exc:
             raise OpError(str(exc)) from exc
 
-    def _editor_path(self, path: str) -> Path:
+    def _file_path(self, path: str) -> Path:
         try:
             paths.check(path)
         except paths.PathError as exc:
@@ -203,15 +203,27 @@ class Workspace:
         self._check_allowed(path)
         return self._abs(path)
 
+    def open_media(self, path: str) -> tuple[Path, str] | None:
+        suffix = Path(path).suffix.lower()
+        if suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+                      ".svg", ".ico", ".avif", ".heic", ".heif"}:
+            kind = "image"
+        elif suffix in {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".ogv", ".mpg", ".mpeg"}:
+            kind = "video"
+        else:
+            return None
+        target = self._file_path(path)
+        return (target, kind) if target.is_file() else None
+
     def open_document(self, path: str) -> textfile.Document | None:
-        data = textfile.read_bytes(self._editor_path(path))
+        data = textfile.read_bytes(self._file_path(path))
         return textfile.Document(self.root, path, data) if data is not None else None
 
     def save_document(self, doc: textfile.Document, text: str) -> textfile.Document:
         if self.root != doc.root:
             raise textfile.FileChanged
         data = doc.encode(text)
-        textfile.replace(self._editor_path(doc.path), doc.original, data)
+        textfile.replace(self._file_path(doc.path), doc.original, data)
         return textfile.Document(doc.root, doc.path, data)
 
     def effective(self, path: str) -> Effective:

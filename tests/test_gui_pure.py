@@ -258,3 +258,28 @@ def test_editor_close_needs_successful_save_or_explicit_discard(monkeypatch):
     tab.save.return_value = True
     respond("save")
     assert close.call_count == 2
+
+
+def test_media_reopens_existing_tab_without_reading_it_as_text(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from arboretum.gui import terminal
+
+    panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
+    panel.files = []
+    panel.win = Mock()
+    panel.stack = Mock()
+    panel.show_file = Mock()
+    ws = panel.win.ws
+    ws.root = tmp_path
+    ws.open_media.return_value = (tmp_path / "clip.mp4", "video")
+    tab = Mock(path="clip.mp4", root=tmp_path)
+    create = Mock(return_value=tab)
+    monkeypatch.setattr(terminal, "MediaTab", create)
+    assert panel.open_file("clip.mp4")
+    assert panel.open_file("clip.mp4")
+    create.assert_called_once_with(panel, "clip.mp4", tmp_path / "clip.mp4", "video")
+    ws.open_document.assert_not_called()
+    assert panel.files == [tab]
+    assert panel.show_file.call_count == 2
+    assert not panel.confirm_quit(Mock())

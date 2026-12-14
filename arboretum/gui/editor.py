@@ -10,10 +10,35 @@ from arboretum.textfile import Document, FileChanged
 from arboretum.workspace import OpError
 
 
-class Editor:
-    def __init__(self, panel, doc: Document):
+class FileTab:
+    def __init__(self, panel, path: str, icon: str):
         self.panel = panel
         self.win = panel.win
+        self.root = self.win.ws.root
+        self.path = path
+        self.icon = icon
+        self.tab = Gtk.Box(css_classes=["termtab"])
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=icon))
+        content.append(Gtk.Label(label=Path(path).name, ellipsize=Pango.EllipsizeMode.MIDDLE,
+                                 max_width_chars=22))
+        self.dot = Gtk.Label(label="●", visible=False, tooltip_text=_("Unsaved changes"))
+        content.append(self.dot)
+        select = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(path))
+        select.connect("clicked", lambda *_a: panel.show_file(self))
+        close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                           css_classes=["flat", "circular", "termtab-close"], tooltip_text=_("Close File"))
+        close.connect("clicked", lambda *_a: self.before_close(lambda: panel.close_file(self)))
+        self.tab.append(select)
+        self.tab.append(close)
+
+    def before_close(self, proceed):
+        proceed()
+
+
+class Editor(FileTab):
+    def __init__(self, panel, doc: Document):
+        super().__init__(panel, doc.path, "text-x-generic-symbolic")
         self.doc = doc
         self.view = Gtk.TextView(monospace=True, left_margin=12, right_margin=12,
                                  top_margin=10, bottom_margin=10, wrap_mode=Gtk.WrapMode.NONE)
@@ -28,25 +53,11 @@ class Editor:
                                       action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
         self.view.add_controller(keys)
 
-        self.tab = Gtk.Box(css_classes=["termtab"])
-        content = Gtk.Box(spacing=6)
-        content.append(Gtk.Image(icon_name="text-x-generic-symbolic"))
-        content.append(Gtk.Label(label=Path(doc.path).name, ellipsize=Pango.EllipsizeMode.MIDDLE,
-                                 max_width_chars=22))
-        self.dot = Gtk.Label(label="●", visible=False, tooltip_text=_("Unsaved changes"))
-        content.append(self.dot)
-        select = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(doc.path))
-        select.connect("clicked", lambda *_a: panel.show_editor(self))
-        close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
-                           css_classes=["flat", "circular", "termtab-close"], tooltip_text=_("Close File"))
-        close.connect("clicked", lambda *_a: self.before_close(lambda: panel.close_editor(self)))
-        self.tab.append(select)
-        self.tab.append(close)
         self.buffer.connect("modified-changed", self._modified)
 
     def _modified(self, buffer):
         self.dot.set_visible(buffer.get_modified())
-        if self.panel.editor is self:
+        if self.panel.active_file is self:
             self.panel.save_btn.set_sensitive(buffer.get_modified())
 
     def save(self) -> bool:

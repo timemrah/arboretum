@@ -37,7 +37,10 @@ DEPENDS = [
 ]
 # wl-clipboard: programs in the terminal panel (Claude Code, for one) copy
 # with wl-copy; VTE ignores the OSC 52 they fall back to (D91).
-RECOMMENDS = ["gnome-shell-extension-appindicator", "wl-clipboard"]
+RECOMMENDS = [
+    "gnome-shell-extension-appindicator", "wl-clipboard",
+    "libgtk-4-media-gstreamer", "gstreamer1.0-plugins-good", "gstreamer1.0-libav", "webp-pixbuf-loader",
+]
 
 DESCRIPTION = """\
 Carry a folder tree of git repositories between computers

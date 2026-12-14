@@ -1305,10 +1305,10 @@ class MainWindow(Adw.ApplicationWindow):
         elif item.kind in (Kind.FILE, Kind.LINK):
             if item.kind == Kind.FILE and self.term is not None:
                 try:
-                    if self.term.open_editor(item.path):
+                    if self.term.open_file(item.path):
                         self.term_btn.set_active(True)
                         return
-                except (OpError, OSError) as exc:
+                except (OpError, OSError, GLib.Error) as exc:
                     self.show_error(exc)
                     return
             self.on_open(item.path)

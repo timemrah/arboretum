@@ -387,6 +387,12 @@ msgid_plural "{n} commits to pull"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Open in Default App"
+msgstr ""
+
+msgid "Preview unavailable"
+msgstr ""
+
 msgid "Show Forks"
 msgstr ""
 

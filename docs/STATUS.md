@@ -3,6 +3,8 @@
 Last update: 2026-12-14.
 
 ## Done
+- 2026-12-14: D99 image and video tabs. Verified PNG display, WebM playback,
+  pause on tab change, broken image fallback and D98 editor in scratch GTK.
 - 2026-12-14: D98 text editor tabs in the terminal panel. Verified in a
   scratch GTK session with a live terminal, two files, save, external
   modification conflict and quit confirmation.

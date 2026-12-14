@@ -17,8 +17,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from arboretum import browse, disk
 from arboretum.gui import dialogs, labels
-from arboretum.gui.editor import Editor
+from arboretum.gui.editor import Editor, FileTab
 from arboretum.gui.i18n import _
+from arboretum.gui.media import MediaTab
 
 try:
     import gi
@@ -108,8 +109,8 @@ class TerminalPanel:
         self.followed: str | None = None
         self.current: str | None = None     # repo the panel shows
         self.shown = False
-        self.editors: list[Editor] = []
-        self.editor: Editor | None = None
+        self.files: list[FileTab] = []
+        self.active_file: FileTab | None = None
 
         # The header reads like the folder's row in the list: mark, name and
         # badges side by side at the left (D53, D67), so the badges no longer
@@ -132,7 +133,8 @@ class TerminalPanel:
         self.new_btn.connect("clicked", lambda *_a: self._open(self.current))
         header.pack_end(self.new_btn)
         self.save_btn = Gtk.Button(label=_("Save"), visible=False, tooltip_text=_("Save (Ctrl+S)"))
-        self.save_btn.connect("clicked", lambda *_a: self.editor and self.editor.save())
+        self.save_btn.connect("clicked",
+                              lambda *_a: isinstance(self.active_file, Editor) and self.active_file.save())
         header.pack_end(self.save_btn)
         self.back_btn = Gtk.Button(icon_name="utilities-terminal-symbolic", visible=False,
                                     tooltip_text=_("Show Terminal"))
@@ -195,54 +197,58 @@ class TerminalPanel:
     def set_shown(self, shown: bool, focus: bool = False) -> None:
         self.shown = shown
         if shown:
-            if self.editor:
-                self.show_editor(self.editor)
+            if self.active_file:
+                self.show_file(self.active_file)
             else:
                 self._show(self.target, focus=focus)
 
-    def open_editor(self, path: str) -> bool:
+    def open_file(self, path: str) -> bool:
         ws = self.win.ws
-        for editor in self.editors:
-            if editor.doc.path == path and editor.doc.root == ws.root:
-                self.show_editor(editor)
+        for tab in self.files:
+            if tab.path == path and tab.root == ws.root:
+                self.show_file(tab)
                 return True
-        doc = ws.open_document(path)
-        if doc is None:
-            return False
-        editor = Editor(self, doc)
-        self.editors.append(editor)
-        self.stack.add_child(editor.page)
-        self.show_editor(editor)
+        media = ws.open_media(path)
+        if media:
+            tab = MediaTab(self, path, *media)
+        else:
+            doc = ws.open_document(path)
+            if doc is None:
+                return False
+            tab = Editor(self, doc)
+        self.files.append(tab)
+        self.stack.add_child(tab.page)
+        self.show_file(tab)
         return True
 
-    def show_editor(self, editor: Editor) -> None:
-        self.editor = editor
+    def show_file(self, tab: FileTab) -> None:
+        self.active_file = tab
         self.current = None
-        self.kind.set_from_icon_name("text-x-generic-symbolic")
+        self.kind.set_from_icon_name(tab.icon)
         self.kind.set_css_classes([])
         self.kind.set_tooltip_text(None)
         self.kind.set_visible(True)
-        self.title.set_label(Path(editor.doc.path).name)
+        self.title.set_label(Path(tab.path).name)
         self.title.set_width_chars(6)
-        self.title.set_tooltip_text(self.win.display_path(editor.doc.path))
+        self.title.set_tooltip_text(self.win.display_path(tab.path))
         self._fill_badges([])
-        self.save_btn.set_sensitive(editor.buffer.get_modified())
+        self.save_btn.set_sensitive(isinstance(tab, Editor) and tab.buffer.get_modified())
         self._fill_tabs()
-        self.stack.set_visible_child(editor.page)
-        editor.view.grab_focus()
+        self.stack.set_visible_child(tab.page)
+        tab.view.grab_focus()
 
-    def close_editor(self, editor: Editor) -> None:
-        self.editors.remove(editor)
-        self.stack.remove(editor.page)
-        if self.editor is not editor:
+    def close_file(self, tab: FileTab) -> None:
+        self.files.remove(tab)
+        self.stack.remove(tab.page)
+        if self.active_file is not tab:
             self._fill_tabs()
-        elif self.editors:
-            self.show_editor(self.editors[-1])
+        elif self.files:
+            self.show_file(self.files[-1])
         else:
             self._show(self.target, focus=True)
 
     def confirm_quit(self, quit_app) -> bool:
-        pending = [e for e in self.editors if e.buffer.get_modified()]
+        pending = [e for e in self.files if isinstance(e, Editor) and e.buffer.get_modified()]
         if not pending:
             return False
         self.win.present()
@@ -251,7 +257,7 @@ class TerminalPanel:
         def advance():
             if pending:
                 editor = pending.pop(0)
-                self.show_editor(editor)
+                self.show_file(editor)
                 editor.before_close(advance)
             else:
                 quit_app()
@@ -271,7 +277,7 @@ class TerminalPanel:
             self.followed = None
         if self.target is not None and (root is None or not (root / self.target).is_dir()):
             self.target = None
-            if self.shown and self.editor is None:
+            if self.shown and self.active_file is None:
                 self._show(None)
 
     # ---- inside --------------------------------------------------------
@@ -280,7 +286,7 @@ class TerminalPanel:
         return next((s for s in reversed(self.recent) if s.path == path), None)
 
     def _show(self, path: str | None, focus: bool = False) -> None:
-        self.editor = None
+        self.active_file = None
         self.current = path
         self._fill_tabs()
         if path is None:
@@ -346,9 +352,9 @@ class TerminalPanel:
         active = self._selected(self.current)
         self.new_btn.set_visible(active is not None)
         paths = [s.path for s in self.terms]
-        self.save_btn.set_visible(self.editor is not None)
-        self.back_btn.set_visible(self.editor is not None)
-        shown = bool(self.editors) or tabs_wanted(paths, self.current)
+        self.save_btn.set_visible(isinstance(self.active_file, Editor))
+        self.back_btn.set_visible(self.active_file is not None)
+        shown = bool(self.files) or tabs_wanted(paths, self.current)
         self.tab_row.set_visible(shown)
         if not shown:
             return
@@ -372,12 +378,12 @@ class TerminalPanel:
             tab.append(btn)
             tab.append(close)
             box.append(tab)
-        for editor in self.editors:
-            if editor is self.editor:
-                editor.tab.add_css_class("current")
+        for file in self.files:
+            if file is self.active_file:
+                file.tab.add_css_class("current")
             else:
-                editor.tab.remove_css_class("current")
-            box.append(editor.tab)
+                file.tab.remove_css_class("current")
+            box.append(file.tab)
 
     def _busy(self, session: Session) -> bool:
         """A program other than the shell runs in the foreground."""

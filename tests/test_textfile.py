@@ -98,3 +98,26 @@ def test_failed_replace_leaves_original(ws, monkeypatch):
         ws.save_document(doc, "two")
     assert list(ws.root.iterdir()) == [target]
     assert target.read_bytes() == b"one"
+
+
+@pytest.mark.parametrize(("name", "kind"), [
+    ("photo.JPG", "image"), ("icon.svg", "image"), ("photo.webp", "image"),
+    ("clip.MP4", "video"), ("clip.webm", "video"), ("clip.mkv", "video"),
+])
+def test_media_paths(ws, name, kind):
+    target = ws.root / name
+    target.touch()
+    assert ws.open_media(name) == (target, kind)
+    ws.cfg.exclude = [name]
+    with pytest.raises(OpError):
+        ws.open_media(name)
+
+
+def test_media_refuses_link_and_ignores_other_files(ws):
+    (ws.root / "folder.png").mkdir()
+    (ws.root / "photo.png").symlink_to("folder.png")
+    with pytest.raises(OpError):
+        ws.open_media("photo.png")
+    assert ws.open_media("folder.png") is None
+    assert ws.open_media("script.py") is None
+    assert ws.open_media("video.mp4.txt") is None

@@ -187,7 +187,7 @@ same GitHub repo).
 
 Over the root, like the desktop file manager: grid/list view, double-click a
 folder to enter it (repo folders too), double-click a file to edit text in the
-terminal panel (D98) or open other files with `Gtk.FileLauncher`. New folder, rename, move, copy,
+terminal panel (D98), preview images and videos (D99) or open other files with `Gtk.FileLauncher`. New folder, rename, move, copy,
 delete to trash (`Gio.File.trash`). `.git` folders hidden. Repo folders carry
 a state badge; placeholders look distinct.
 
@@ -303,6 +303,7 @@ normalized remote is a move.
 | `gui/app` | `Adw.Application` `io.github.timemrah.Arboretum`, CSS (see "Look" below), about |
 | `gui/window` | main window: welcome page, a star toggle right of the main menu sliding open or shut (`Gtk.Revealer`, ui.json `favorites_shown`) a Favorites section at the top of the list area, above the folder's own lists and the same in every folder, hidden when there are none: `Workspace.favorites` as rows built by the list's own `_row` (no star beside the name there), coloured and badged with the git status like the list's rows, a missing one a dimmed row saying so; one click goes there, the open folder's row has the neutral fill (`row.current`), rows reorder by drag through `Gtk.DragSource`/`Gtk.DropTarget` with the path as a string; refilled on each `refresh`; with the section open the folder's lists always get their headings; its list (`.fav-list`) tinted navy, the dark style's shade in `app.CSS_DARK`, a provider added only while libadwaita is dark (D77, D78, D81, D83), a star button in the address row for the open folder and a star beside starred rows' names and Add to / Remove From Favorites in their menus (not files), list over the current folder with a folder bar (shown only where the tree reaches, D76; its two buttons at the right edge, D80; the automatic sync drop-down that saves at once, asking first before a level that pushes, its button always "Auto Sync" and green (`auto-on`) while the effective level is on, its list with a check on the chosen setting, D75; beside it Sync Now (Turkish "Şimdi Eşitle", beside "Oto Eşitle", D96) with its own icon, a drop-down of `labels.MODES` PULL / PUSH / SYNC / COMMIT, D54, D71; Get All for the open folder is the main menu's first item, `win.get-folder`, disabled inside a repo or outside the tree, D80), rows built as mark + name + badges (D61, D62), Get and Remove From Computer… (D35 local free, to the trash) in the row menu (D62), row menus and right-click, address row (breadcrumbs in their own row under the header bar, scrolled to the end when deep; New Folder and Open in Files at its right end, D76), tasks, import/export, auto sync |
 | `gui/repos` | GitHub repos panel (`Workspace.cached_repos` at once, then `Workspace.repos` in the background, D57), placing into the folder selected in the list, else the open one (`browse.place_target`, D43), target shown above the button; placed repos tinted green, filter All / Not Placed / Placed; placing never downloads (D54) |
+| `gui/media` | D99. Workspace.open_media checks the suffix and safe regular file path before text loading. FileTab shares tab controls with Editor. MediaTab uses async GdkPixbuf decoding with orientation correction in Gtk.Picture or Gtk.Video backed by Gtk.MediaFile. Unmapping pauses playback. |
 | `gui/editor`, `textfile` | D98. TerminalPanel owns one GtkTextView per (root, path). Workspace checks exclusions and safe paths on open and save. Document holds the original bytes for conflict detection, BOM and CRLF handling. Save checks the file again before atomic replacement in the same directory. Dirty tabs survive panel switches and closing to the tray. Tab close and explicit quit prompt before discarding changes. |
 | `gui/terminal` | terminal panel (D49, D53): independent VTE shells keyed by Session identity, with selection history per tree path (D97) ("" is the root), started only by Open Terminal or the header + (D66; a folder without a shell shows the "offer" page) in `disk.safe_path(root, path)`, kept while hidden; follows `browse.terminal_target` (selected folder of any kind, else the entry containing the open folder, else that folder); header laid out like the folder's list row, at its left: mark from `labels.repo_mark`, the folder's name (path as tooltip, up to 14 letters never cut) and the row's badges from `MainWindow.badges_for` (the containing repo's status badges, else a folder's counts), the same as the list (D61, D67); a `Gtk.DropTarget` types dropped files as shell-quoted paths (`drop_text`) or dropped text, through `paste_text` (D68); a tab row (`tabs_wanted`: two or more shells, or one while another folder is shown) switches terminals and selects the tab's folder on the left (`MainWindow.reveal`: parent folder opened via `browse.reveal_target`, the inverse of `terminal_target`, row selected and scrolled into view; D86), each tab with a close button that asks first when a program other than the shell runs in the foreground (`tcgetpgrp` of the pty); `follow` acts only when the left side's target changes (`followed`), so a list refresh never undoes a picked tab (D72); closing a terminal hangs up its shell's and foreground process groups (`hang_up`), since dropping the widget left the shell running; `prune` closes shells whose folder is gone; optional import (`terminal.AVAILABLE`) |
 | `gui/watchdog` | stall log (D55): faulthandler re-armed every second from the main loop; a 6 s stall writes all stacks to `state_dir/hang.log` |
@@ -323,7 +324,7 @@ normalized remote is a move.
   (`selected_row`, `select_item`, `unselect_rows`). The folder bar and the
   address row are top bars of the `Adw.ToolbarView`, so they never scroll;
   the bar is an `Adw.WrapBox` (D52).
-- Double-click enters a folder or opens a file (D98); single
+- Double-click enters a folder or opens a file (D98, D99); single
   click selects. Rows of downloaded repos get their git status after the
   listing, off the UI thread.
 - While the app runs (window open or closed, D50) a one-minute tick runs
@@ -384,7 +385,9 @@ normalized remote is a move.
 - Depends: `python3 (>= 3.13)`, `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`,
   `gir1.2-secret-1`, `gir1.2-vte-3.91` (terminal panel, D49), `git`.
 - Recommends: `gnome-shell-extension-appindicator` (the top bar icon, D50),
-  `wl-clipboard` (copying from programs in the terminal panel, D91).
+  `wl-clipboard` (copying from programs in the terminal panel, D91),
+  `libgtk-4-media-gstreamer`, `gstreamer1.0-plugins-good`, `gstreamer1.0-libav`,
+  `webp-pixbuf-loader` (media previews, D99).
 - The package ships `arboretum/gui/icons/` (app-private icons in a hicolor layout, added to the
   icon theme search path at startup) with the code.
 - Installs: code under `/usr/lib/arboretum/` (byte-compiled by postinst,

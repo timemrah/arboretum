@@ -1040,3 +1040,12 @@ to 2 MiB to bound layout and read costs. Other files, links and installations
 without the panel keep the external opener. Reopening a path selects its
 existing tab so there is only one draft. Refuse to overwrite changed files
 and prompt before discarding unsaved edits.
+
+## D99 — Image and video tabs (maintainer, 2026-12-14)
+
+Double-click common image and video files to preview them alongside terminals
+and text drafts. Use read-only GTK widgets. Videos start paused and pause when
+hidden to avoid unexpected audio. Offer the default app if decoding fails.
+Recommend Debian's libgtk-4-media-gstreamer, gstreamer1.0-plugins-good and
+gstreamer1.0-libav for playback and webp-pixbuf-loader for WebP. The panel
+remains usable without optional codecs.
