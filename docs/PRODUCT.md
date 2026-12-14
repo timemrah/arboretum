@@ -56,8 +56,9 @@ No online account, no server of ours, no mirror of anyone's remote.
   changes not committed, commits not pushed, on the repo, on every folder
   above it and inside it with the action that settles it (D60).
 - A Terminal panel on the right (in the place of the repos panel) gives every
-  folder its own terminal: click a folder, or go into it, and its terminal
-  shows; the others keep running (D49, D53). A folder without one offers
+  folder its own terminals. Use + to add a numbered tab in the same folder
+  (D97). Returning to a folder shows its last selected terminal. The others
+  keep running (D49, D53). A folder without one offers
   Open Terminal instead of starting it, so passing through folders leaves
   no shells behind (D66). Under the terminal's title it shows the same
   badges as the folder's row in the list (D67). Files dragged onto it are

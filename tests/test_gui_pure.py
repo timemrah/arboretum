@@ -194,3 +194,40 @@ def test_terminal_tabs_show_when_there_is_somewhere_else_to_go():
     assert terminal.tabs_wanted(["WEB/a"], "WEB/b")        # a folder offering Open Terminal
     assert terminal.tabs_wanted(["WEB/a"], None)
     assert terminal.tabs_wanted(["WEB/a", ""], "WEB/a")
+
+
+def test_same_folder_sessions_survive_switch_close_and_late_exit():
+    from unittest.mock import Mock
+
+    from arboretum.gui.terminal import TerminalPanel
+
+    panel = TerminalPanel.__new__(TerminalPanel)
+    panel.win = Mock()
+    panel.stack = Mock()
+    panel.terms, panel.pids, panel.recent = {}, {}, []
+    panel.current = ""
+    panel._show = Mock()
+    panel._fill_tabs = Mock()
+
+    def start(session):
+        panel.terms[session] = object()
+        panel.recent.append(session)
+        return panel.terms[session]
+
+    panel._start = start
+    panel._open("")
+    panel._open("")
+    first, second = panel.terms
+    assert (first.number, second.number) == (1, 2)
+    assert panel._visible() is panel.terms[second]
+    panel._switch(first)
+    assert panel._visible() is panel.terms[first]
+    panel._end(second)
+    assert panel._visible() is panel.terms[first]
+    panel._open("")
+    replacement = panel._visible()
+    panel._exited(None, 0, second)
+    assert panel._visible() is replacement
+    panel._exited(None, 0, panel._selected(""))
+    assert panel._visible() is panel.terms[first]
+    assert panel._selected("other") is None

@@ -1,4 +1,4 @@
-"""The terminal side panel (D49): one shell per folder, started in the
+"""The terminal side panel (D49): independent shells per folder, started in the
 folder when the user asks for it (Open Terminal, D66) and kept running while
 the user looks at other folders, so coming back finds the shell as it was left.
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shlex
 import signal
+from dataclasses import dataclass
 from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
@@ -82,6 +83,13 @@ def tabs_wanted(open_paths: list[str], current: str | None) -> bool:
     return len(open_paths) > 1 or (len(open_paths) == 1 and current not in open_paths)
 
 
+@dataclass(eq=False)
+class Session:
+    # Identity survives late VTE callbacks even when a number is reused.
+    path: str
+    number: int
+
+
 class TerminalPanel:
     """Owns an Adw.ToolbarView (a final type, so not subclassed): `view`.
     The window says which repo to show (`follow`) and whether the panel is on
@@ -90,8 +98,9 @@ class TerminalPanel:
     def __init__(self, win):
         self.win = win
         self.view = Adw.ToolbarView()
-        self.terms: dict[str, Vte.Terminal] = {}
-        self.pids: dict[str, int] = {}      # the shell of each terminal
+        self.terms: dict[Session, Vte.Terminal] = {}
+        self.pids: dict[Session, int] = {}      # the shell of each terminal
+        self.recent: list[Session] = []  # most recently selected last
         self.target: str | None = None      # repo the panel should show
         # What the left side last pointed at: a refresh repeats it, and
         # repeating it must not undo a tab the user picked (D72).
@@ -115,6 +124,10 @@ class TerminalPanel:
         for w in (self.kind, self.title, self.badges):
             title_box.append(w)
         header.pack_start(title_box)
+        self.new_btn = Gtk.Button(icon_name="list-add-symbolic", visible=False,
+                                  tooltip_text=_("New Terminal in This Folder"))
+        self.new_btn.connect("clicked", lambda *_a: self._open(self.current))
+        header.pack_end(self.new_btn)
         self.view.add_top_bar(header)
         # One tab per open terminal: moving between projects without walking
         # the folders (maintainer, D70).
@@ -179,9 +192,9 @@ class TerminalPanel:
         computer, renamed, moved): a shell left in a trashed folder would let
         the user work in the trash without noticing."""
         root = self.win.ws.root if self.win.ws.cfg.root else None
-        for path in list(self.terms):
-            if root is None or not (root / path).is_dir():
-                self._close(path)
+        for session in list(self.terms):
+            if root is None or not (root / session.path).is_dir():
+                self._close(session)
         if self.followed is not None and (root is None or not (root / self.followed).is_dir()):
             self.followed = None
         if self.target is not None and (root is None or not (root / self.target).is_dir()):
@@ -190,6 +203,9 @@ class TerminalPanel:
                 self._show(None)
 
     # ---- inside --------------------------------------------------------
+
+    def _selected(self, path: str | None) -> Session | None:
+        return next((s for s in reversed(self.recent) if s.path == path), None)
 
     def _show(self, path: str | None, focus: bool = False) -> None:
         self.current = path
@@ -209,23 +225,24 @@ class TerminalPanel:
         self.title.set_width_chars(min(len(name), 14))
         self.title.set_tooltip_text(self.win.display_path(path))
         self._mark(path)
-        term = self.terms.get(path)
-        if term is None:
+        session = self._selected(path)
+        if session is None:
             self.offer.set_title(_("No terminal here yet"))
             self.offer.set_description(self.win.display_path(path))
             self.stack.set_visible_child_name("offer")
             if focus:
                 self.open_btn.grab_focus()      # Enter opens it
             return
-        self.stack.set_visible_child_name(self._page(path))
+        self.stack.set_visible_child_name(self._page(session))
         if focus:
-            term.grab_focus()
+            self.terms[session].grab_focus()
 
     def _open(self, path: str | None) -> None:
         """Open Terminal (D66): start the folder's shell and go to it."""
         if path is None or path != self.current:
             return
-        if path not in self.terms and self._start(path) is None:
+        number = 1 + max((s.number for s in self.terms if s.path == path), default=0)
+        if self._start(Session(path, number)) is None:
             return
         self._show(path, focus=True)
 
@@ -235,9 +252,14 @@ class TerminalPanel:
             self._mark(self.current)
         self._fill_tabs()
 
-    def _switch(self, path: str) -> None:
+    def _switch(self, session: Session) -> None:
         """A tab: show its terminal and select its folder on the left
         (maintainer, D86; D70 left the left side alone)."""
+        if session not in self.terms:
+            return
+        self.recent.remove(session)
+        self.recent.append(session)
+        path = session.path
         self.win.reveal(path)
         # Selecting the row makes the panel follow it already; set it again
         # in case the row is not in the list (the panel must not move).
@@ -248,31 +270,37 @@ class TerminalPanel:
         box = self.tabs
         while (child := box.get_first_child()) is not None:
             box.remove(child)
-        shown = tabs_wanted(list(self.terms), self.current)
+        active = self._selected(self.current)
+        self.new_btn.set_visible(active is not None)
+        paths = [s.path for s in self.terms]
+        shown = tabs_wanted(paths, self.current)
         self.tab_row.set_visible(shown)
         if not shown:
             return
         root_name = Path(self.win.ws.cfg.root).name if self.win.ws.cfg.root else ""
-        for path in self.terms:
+        for session in self.terms:
+            path = session.path
             icon, classes, _tip = self._mark_info(path)
             content = Gtk.Box(spacing=6)
             content.append(Gtk.Image(icon_name=icon, css_classes=[c for c in classes if c != "folder-mark"]))
             content.append(Gtk.Label(label=Path(path).name if path else root_name,
                                      ellipsize=Pango.EllipsizeMode.END, max_width_chars=20))
-            tab = Gtk.Box(css_classes=["termtab", "current"] if path == self.current else ["termtab"])
+            if paths.count(path) > 1:
+                content.append(Gtk.Label(label=str(session.number)))
+            tab = Gtk.Box(css_classes=["termtab", "current"] if session is active else ["termtab"])
             btn = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(path))
-            btn.connect("clicked", lambda *_a, p=path: self._switch(p))
+            btn.connect("clicked", lambda *_a, p=session: self._switch(p))
             close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
                                css_classes=["flat", "circular", "termtab-close"],
                                tooltip_text=_("Close Terminal"))
-            close.connect("clicked", lambda *_a, p=path: self._ask_close(p))
+            close.connect("clicked", lambda *_a, p=session: self._ask_close(p))
             tab.append(btn)
             tab.append(close)
             box.append(tab)
 
-    def _busy(self, path: str) -> bool:
+    def _busy(self, session: Session) -> bool:
         """A program other than the shell runs in the foreground."""
-        term, pid = self.terms.get(path), self.pids.get(path)
+        term, pid = self.terms.get(session), self.pids.get(session)
         pty = term.get_pty() if term is not None else None
         if pty is None or pid is None:
             return False
@@ -281,21 +309,20 @@ class TerminalPanel:
         except OSError:
             return False
 
-    def _ask_close(self, path: str) -> None:
-        if not self._busy(path):
-            self._end(path)
+    def _ask_close(self, session: Session) -> None:
+        if not self._busy(session):
+            self._end(session)
             return
         dialogs.confirm(self.win, _("Close this terminal?"),
                         _("A program is still running in it ({path}). Closing the terminal "
-                          "ends the program.").format(path=self.win.display_path(path)),
-                        [("close", _("Close"), "destructive")], lambda _r: self._end(path))
+                          "ends the program.").format(path=self.win.display_path(session.path)),
+                        [("close", _("Close"), "destructive")], lambda _r: self._end(session))
 
-    def _end(self, path: str) -> None:
-        self._close(path)
-        if self.current == path:
-            self._show(path)        # offers Open Terminal again
-        else:
-            self._fill_tabs()
+    def _end(self, session: Session) -> None:
+        active = self._selected(self.current) is session
+        self._close(session)
+        if active:
+            self._show(session.path, focus=True)
 
     def _mark(self, path: str) -> None:
         icon, classes, tip = self._mark_info(path)
@@ -332,12 +359,12 @@ class TerminalPanel:
         box.set_visible(bool(badges))
 
     @staticmethod
-    def _page(path: str) -> str:
-        return "t:" + path
+    def _page(session: Session) -> str:
+        return f"t:{session.number}:{session.path}"
 
-    def _start(self, path: str):
+    def _start(self, session: Session):
         try:
-            cwd = disk.safe_path(self.win.ws.root, path)
+            cwd = disk.safe_path(self.win.ws.root, session.path)
         except disk.UnsafePath as exc:
             self.win.show_error(exc)
             return None
@@ -358,14 +385,15 @@ class TerminalPanel:
         drop.set_gtypes([Gdk.FileList, GObject.TYPE_STRING])
         drop.connect("drop", self._dropped, term)
         term.add_controller(drop)
-        term.connect("child-exited", self._exited, path)
+        term.connect("child-exited", self._exited, session)
         box = Gtk.ScrolledWindow(child=term, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.stack.add_named(box, self._page(path))
-        self.terms[path] = term
+        self.stack.add_named(box, self._page(session))
+        self.terms[session] = term
+        self.recent.append(session)
         # The app's own environment, as any terminal: the git token the app
         # uses (D40) lives only in the env of git processes it starts itself.
         term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), [user_shell()], None,
-                         GLib.SpawnFlags.DEFAULT, None, None, -1, None, self._spawned, path)
+                         GLib.SpawnFlags.DEFAULT, None, None, -1, None, self._spawned, session)
         return term
 
     @staticmethod
@@ -383,41 +411,51 @@ class TerminalPanel:
         term.grab_focus()
         return True
 
-    def _spawned(self, _term, pid, error, path) -> None:
-        if error is None and path in self.terms:
-            self.pids[path] = pid
-        if error is not None:
-            self._close(path)
-            if self.current == path:
-                self.ended.set_title(_("The terminal could not start"))
-                self.ended.set_description(str(error))
-                self.stack.set_visible_child_name("ended")
+    def _spawned(self, _term, pid, error, session) -> None:
+        if session not in self.terms:
+            if error is None:
+                hang_up(pid, None)
+            return
+        if error is None:
+            self.pids[session] = pid
+        else:
+            self._finish(session, error)
 
-    def _exited(self, _term, _status, path) -> None:
-        self.pids.pop(path, None)       # gone already: nothing to hang up
-        self._close(path)
-        if self.current == path:
-            self.ended.set_title(_("Terminal closed"))
-            self.ended.set_description(self.win.display_path(path))
+    def _exited(self, _term, _status, session) -> None:
+        self.pids.pop(session, None)
+        self._finish(session)
+
+    def _finish(self, session: Session, error=None) -> None:
+        active = self._selected(self.current) is session
+        self._close(session)
+        if active and self._selected(self.current) is None:
+            self.ended.set_title(_("The terminal could not start") if error else _("Terminal closed"))
+            self.ended.set_description(str(error) if error else self.win.display_path(session.path))
             self.stack.set_visible_child_name("ended")
+        else:
+            if active:
+                self._show(session.path, focus=True)
+            if error:
+                self.win.show_error(error)
 
-    def _close(self, path: str) -> None:
+    def _close(self, session: Session) -> None:
         """Remove the terminal and end its shell. Dropping the widget alone
         left the shell running unseen (found with D70), so it is hung up as
         closing a terminal window does."""
-        term = self.terms.pop(path, None)
-        pid = self.pids.pop(path, None)
+        term = self.terms.pop(session, None)
+        pid = self.pids.pop(session, None)
         if term is None:
             return
+        self.recent.remove(session)
         if pid is not None:
             hang_up(pid, term.get_pty())
-        page = self.stack.get_child_by_name(self._page(path))
+        page = self.stack.get_child_by_name(self._page(session))
         if page is not None:
             self.stack.remove(page)
         self._fill_tabs()
 
     def _visible(self):
-        return self.terms.get(self.current) if self.current is not None else None
+        return self.terms.get(self._selected(self.current))
 
     def copy(self) -> None:
         if (t := self._visible()) is not None and t.get_has_selection():

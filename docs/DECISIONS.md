@@ -1023,3 +1023,10 @@ Senk.", "Oto Senk.", D75 and D80). Sentences inflect the same word (Claude):
 "Otomatik eşitleme", "eşitleniyor", "Hepsi eşitlenmiş". No new Turkish string
 uses "senkron". English strings are unchanged; older entries here keep the
 words of their day.
+
+## D97 — Multiple terminals per folder (maintainer, 2026-12-14)
+
+One shell per folder prevented running independent tasks side by side.
+The panel's + starts another shell in the original folder even if the
+current shell has changed directory. Number sibling tabs and remember
+the most recently used surviving session when returning or closing a tab.
