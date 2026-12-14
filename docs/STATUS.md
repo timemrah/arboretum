@@ -49,7 +49,7 @@ after the first release.
   auto sync while open). Turkish translation complete. Checked with
   screenshots under broadway and a scripted smoke run (init with exclusion,
   place, get, rename, refused remove with uncommitted work). Icon drawn
-  (D37). Until the .deb exists, `tools/install-local.sh` installs a per-user
+  (D37). Until the .deb exists, `setup.sh` installs a per-user
   launcher that runs the checkout (app menu + `arboretum` in the terminal);
   run it on each new machine, `--remove` once the package is installed.
   First hands-on feedback (2026-12-06): the path in the header read as a
@@ -81,7 +81,7 @@ after the first release.
   Not yet tried by the maintainer.
   Same day: the local launcher pointed at a checkout path that no longer
   existed on this machine, so the app did not open; re-running
-  `tools/install-local.sh` from the new checkout fixed it (do that whenever a
+  `setup.sh` from the new checkout fixed it (do that whenever a
   checkout moves). Closing the window now hides it and the app runs on with a
   top bar icon (D50); start at login is a main-menu setting, off by default
   (D51). Checked on a private session bus: tray registers and its menu works
@@ -213,7 +213,7 @@ after the first release.
   down a 30-folder list, a refresh after) and a test. The terminal header's
   "Bu klasörü solda göster" button removed (D86). The maintainer tried both
   on the work computer (2026-12-10): working. Not yet installed with
-  tools/install-local.sh: installs now wait for the maintainer to ask.
+  setup.sh: installs now wait for the maintainer to ask.
 
 - M4 started (2026-12-10). D87: Windows comes right after the first
   release, unsigned, and every release carries the `.deb` and the Windows
@@ -260,7 +260,7 @@ after the first release.
   other app: VTE ignores OSC 52 and wl-clipboard was missing. Installed
   wl-clipboard on the work computer (maintainer confirmed it works); the
   .deb recommends it (D91). Other machines: the .deb pulls it in; with the
-  local launcher, install it once if `wl-copy` is missing (install-local.sh
+  local launcher, install it once if `wl-copy` is missing (setup.sh
   says so; ask the maintainer for the password, sudo in a separate window).
 - 2026-12-14: header overview popover is one plain list (D92): Check Remotes
   first, an icon per action, no title or separators. Checked with a
@@ -301,7 +301,7 @@ after the first release.
    changes show at once; warning when the inotify limit runs out.
 3. M4 done: v0.1.0 published on GitHub Releases (2026-12-10, by Claude at
    the maintainer's word). Installing the `.deb` on a maintainer machine
-   (local launcher removed first with `tools/install-local.sh --remove`)
+   (local launcher removed first with `setup.sh --remove`)
    is still untried; offer it again when they have time.
 4. W (D87): first Windows report fixed in D90 (terminal button, crumbs).
    Hands-on on a Windows 11 VM on the work computer (local.md), 2026-12-10:

@@ -4,10 +4,10 @@
 # the launcher runs that copy: the checkout may be in the middle of an edit
 # (the maintainer once opened the app while Claude was changing it, and it
 # failed to start). Run this again after a pull or a finished change.
-#   tools/install-local.sh           install or refresh
-#   tools/install-local.sh --remove  take it away (do this once the .deb is in)
+#   ./setup.sh           install or refresh
+#   ./setup.sh --remove  take it away (do this once the .deb is in)
 set -e
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")" && pwd)"
 APP=io.github.timemrah.Arboretum
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN="$HOME/.local/bin/arboretum"
@@ -74,7 +74,7 @@ mv "$APPDIR.new" "$APPDIR"
 mkdir -p "$(dirname "$BIN")" "$(dirname "$DESKTOP")"
 cat > "$BIN" <<EOF
 #!/bin/sh
-# arboretum local launcher (tools/install-local.sh); runs a copy of $REPO
+# arboretum local launcher (setup.sh); runs a copy of $REPO
 export PYTHONPATH="$APPDIR\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m arboretum "\$@"
 EOF

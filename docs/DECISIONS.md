@@ -445,7 +445,7 @@ reproduced with local remotes (20 parallel clones kept the UI under 0.2 s).
   reports a freeze.
 - Minutes later the maintainer reopened the app while Claude was halfway
   through a change, and it failed to start (the launcher ran the checkout).
-  `tools/install-local.sh` now copies the package to
+  `setup.sh` now copies the package to
   `~/.local/share/arboretum/app` and the launcher runs that copy; Claude
   re-runs it after each tested change.
 
@@ -982,3 +982,8 @@ The maintainer asked for the header popover (D65) to read as one plain list:
 The state line, the time of the last check and the repos that wait stay
 above the actions. The folder bar's Sync Now list, the row menu and the top
 bar icon's menu are unchanged.
+
+## D93 — The local installer is `setup.sh` in the repo's root (maintainer, 2026-12-14)
+It was `tools/install-local.sh`, among the development tools. The maintainer
+runs it themself to try changes, so they asked for it where it is found at
+once. What it does is unchanged, `--remove` included.
