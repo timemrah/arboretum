@@ -3,6 +3,8 @@
 Last update: 2026-12-14.
 
 ## Done
+- 2026-12-14: Unified project instructions in `AGENTS.md` and set up a shared
+  skill directory for coding agents. No project skills yet.
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
   made public same day), docs, GPL-3.0 license, public README (D19). No code.
 

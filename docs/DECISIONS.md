@@ -37,7 +37,7 @@ reuses their credential helpers and ssh config.
 ## D10 — JSON for tree, config, state (Claude, 2026-12-05)
 Stdlib read and write; nobody edits these by hand.
 
-## D11 — Safety rules in CLAUDE.md "Non-negotiable" (Claude, 2026-12-05)
+## D11 — Safety rules in AGENTS.md "Non-negotiable" (Claude, 2026-12-05)
 Follow from "help keep repos current" without risking the user's work.
 
 ## D12 — Debian 13 only for now; macOS and Windows later (maintainer, 2026-12-05)
@@ -79,7 +79,7 @@ update it on its own.
 ## D20 — Full transparency (maintainer, 2026-12-05)
 The public may see everything about how Arboretum is made: README states that
 Claude writes the code under the maintainer's direction; Issues are open; the
-working docs (CLAUDE.md, docs/) stay in the public repo. Private facts about
+working docs (AGENTS.md, docs/) stay in the public repo. Private facts about
 the maintainer's machines still go only to local.md.
 
 ## D21 — Main window is a file browser over the root (maintainer, 2026-12-05, R1)

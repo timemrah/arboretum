@@ -6,11 +6,15 @@ work stopped). Then only the docs the task touches.
 If `local.md` is missing, this is a machine the project has not seen: create it
 from `docs/local.md.example` by probing the machine, before any other work.
 
+Use `AGENTS.md` as the only project instruction file. Do not create a
+`CLAUDE.md` in this repository. Keep shared skills in `.agents/skills/`.
+Claude Code reads the same files through the `.claude/skills` symlink.
+
 ## Who does what
 
-- Claude writes all code, tests, docs and commits. The maintainer never writes
+- The coding agent writes all code, tests, docs and commits. The maintainer never writes
   or reads code. They use the app and judge it by using it.
-- Every document in this repo exists for Claude, in any session on any machine.
+- Every document in this repo exists for coding agents, in any session on any machine.
   Nothing is written for human developers: no contributor guide. The only
   human-facing texts are for end users of the app: `README.md`, release notes,
   UI strings.
