@@ -174,17 +174,19 @@ def schedule_dialog(parent: Gtk.Widget, ws, on_save: Callable[[int, int], None])
     d.present(parent)
 
 
-def commit_message(parent: Gtk.Widget, heading: str, body: str, initial: str,
+def commit_message(parent: Gtk.Widget, heading: str, initial: str,
                    on_ok: Callable[[str], None]) -> None:
     """Commit and Sync (D54): the message the commits get, one for every repo."""
-    entry = Gtk.Entry(text=initial, activates_default=True)
-    d = Adw.AlertDialog(heading=heading, body=body)
+    entry = Adw.EntryRow(title=_("Commit message"), text=initial, activates_default=True)
+    fields = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+    fields.append(entry)
+    d = Adw.AlertDialog(heading=heading)
     d.add_response("cancel", _("Cancel"))
     d.add_response("ok", _("Commit and Sync"))
     d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
     d.set_default_response("ok")
     d.set_close_response("cancel")
-    d.set_extra_child(entry)
+    d.set_extra_child(fields)
     d.set_prefer_wide_layout(True)
     entry.connect("changed", lambda *_a: d.set_response_enabled("ok", bool(entry.get_text().strip())))
     d.connect("response", lambda _d, r: r == "ok" and on_ok(entry.get_text().strip()))

@@ -671,6 +671,9 @@ msgstr "Klasör seçilmedi"
 msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
 msgstr "Listede bir klasöre tıklayın ya da içine girin, sonra Terminal Aç'a basın. Her klasörün kendi terminali olur."
 
+msgid "Commit message"
+msgstr "Commit mesajı"
+
 msgid "Commit and Sync"
 msgstr "Commitle ve Eşitle"
 
@@ -719,7 +722,7 @@ msgid "Automatic sync saved"
 msgstr "Otomatik eşitleme ayarı kaydedildi"
 
 msgid "Commit and sync “{name}”"
-msgstr "“{name}” commitlenip eşitlensin"
+msgstr "{name} · Commitle ve Eşitle"
 
 msgid "Commit and sync {n} downloaded repo"
 msgid_plural "Commit and sync {n} downloaded repos"

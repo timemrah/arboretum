@@ -3,6 +3,8 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: Simplified Commit and Sync (D106). Verified the Turkish
+  dialog, default message, blank input rejection and Enter in Xvfb.
 - 2026-12-15: Addressed seven Windows CI test failures from build 49399150817.
   Use distinct fixture names on case-insensitive volumes, check the actual
   pre-save mode and compare directory entry names across MSYS2 separators.

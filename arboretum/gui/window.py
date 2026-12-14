@@ -1511,7 +1511,7 @@ class MainWindow(Adw.ApplicationWindow):
             heading = (_("Commit and sync “{name}”").format(name=name) if path in self.ws.tree.entries
                        else ngettext("Commit and sync {n} downloaded repo",
                                      "Commit and sync {n} downloaded repos", n).format(n=n))
-            dialogs.commit_message(self, heading, labels.mode_help(mode),
+            dialogs.commit_message(self, heading,
                                    _("Changes from {machine}").format(machine=self.ws.cfg.machine_name),
                                    run)
             return

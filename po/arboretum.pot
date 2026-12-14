@@ -49,6 +49,9 @@ msgstr ""
 msgid "Remote check looks at every downloaded repo and changes nothing. Automatic sync runs for folders whose sync is On or On (commit). Both run when Arboretum starts and then every so many minutes, also with the window closed."
 msgstr ""
 
+msgid "Commit message"
+msgstr ""
+
 msgid "Which folders belong to the tree?"
 msgstr ""
 

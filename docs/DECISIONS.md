@@ -1102,3 +1102,9 @@ attached summary, opposite Auto Sync and Sync Now. Keep the full explanation
 in the tooltip. Wrap the two groups separately on narrow screens. In deeper
 folders the repo action remains available even when the folder has no sync
 controls. Refresh the action target on navigation before async status arrives.
+
+## D106 — Keep the commit prompt short (maintainer, 2026-12-15)
+
+Keep the target heading, labeled commit message and action buttons.
+The repeated sync explanation takes too much space in this frequent
+operation. Keep it in the sync mode help. Commit and sync behavior is unchanged.
