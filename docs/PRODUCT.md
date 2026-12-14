@@ -63,7 +63,9 @@ No online account, no server of ours, no mirror of anyone's remote.
 - Arboretum looks at the remotes of downloaded repos every 15 minutes and
   shows what is waiting where it is seen: new commits on the remote,
   changes not committed, commits not pushed, on the repo, on every folder
-  above it and inside it with the action that settles it (D60).
+  above it and inside it with the action that settles it (D60). Inside a
+  repo the action and a short summary sit on the left of the folder bar.
+  Auto Sync and Sync Now stay on the right where available (D105).
 - A Terminal panel on the right (in the place of the repos panel) gives every
   folder its own terminals. Use + to add a numbered tab in the same folder
   (D97). Returning to a folder shows its last selected terminal. The others

@@ -3,6 +3,8 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: D105 moved pending repo actions into the folder bar. Verified
+  Turkish labels at 800 and 360 px in light and dark GTK themes.
 - 2026-12-15: D104 removed Show Terminal from file headers. Verified in
   GTK that picking a terminal while browsing its subtree skips reveal
   and that switching from another folder still calls reveal.

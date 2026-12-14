@@ -311,3 +311,41 @@ def test_terminal_tab_keeps_browsing_position_inside_folder(cwd, folder, reveal)
         panel.win.reveal.assert_not_called()
     assert panel.target == folder
     panel._show.assert_called_once_with(folder, focus=True)
+
+
+def test_folder_bar_summary():
+    from arboretum.syncrules import Signals
+
+    assert labels.action_summary(Signals(changed=2)) == "2 changes"
+    assert labels.action_summary(Signals(outgoing=1)) == "1 commit not pushed"
+    assert labels.action_summary(Signals(incoming=2)) == "2 new commits on the remote"
+    assert labels.action_summary(Signals(changed=1, outgoing=2, incoming=3)) == "1 change  ↑2  ↓3"
+
+
+@pytest.mark.parametrize(("changed", "ahead", "behind", "mode"), [
+    (1, 0, 0, "COMMIT"), (0, 2, 0, "PUSH"), (0, 0, 3, "PULL"),
+    (0, 1, 2, "SYNC"), (1, 1, 2, "COMMIT"),
+])
+def test_folder_action_in_subfolder_and_after_leaving_repo(changed, ahead, behind, mode):
+    from unittest.mock import Mock
+
+    from arboretum.gui.window import MainWindow
+    from arboretum.syncrules import Mode
+
+    win = Mock()
+    win.sync_settings.get_visible.return_value = False
+    win.statuses = {"repo": RepoStatus(branch="main", upstream="origin/main", ahead=ahead, behind=behind,
+                                      changed=changed, untracked=0, conflicted=0, in_progress=None,
+                                      initial=False)}
+    MainWindow._update_banner(win, "repo")
+    win.bar.set_visible.assert_called_with(True)
+    MainWindow._banner_clicked(win)
+    win.on_sync.assert_called_once_with("repo", Mode[mode])
+    MainWindow._update_banner(win, None)
+    win.bar.set_visible.assert_called_with(False)
+    MainWindow._banner_clicked(win)
+    assert win.on_sync.call_count == 1
+    win.sync_settings.get_visible.return_value = True
+    MainWindow._update_banner(win, None)
+    win.bar.set_visible.assert_called_with(True)
+    win.banner.set_visible.assert_called_with(False)

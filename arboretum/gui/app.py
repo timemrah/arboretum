@@ -97,14 +97,15 @@ dropdown.auto-on > button:hover { background-image: image(alpha(currentColor, 0.
 .setting-item.chosen > label:first-child { font-weight: 700; }
 .setting-item.chosen > image { color: var(--accent-color); }
 
-/* Inside a repo: the banner in the colour of what waits (D69), inset and
-   rounded like the list under it. */
-banner > revealer > widget { margin: 6px 12px 0 12px; border-radius: 12px; }
-banner.changed { --banner-color: var(--warning-bg-color); }
-banner.incoming, banner.outgoing { --banner-color: var(--accent-blue); }
-banner.changed > revealer > widget > label { color: var(--arb-changed); font-weight: 700; }
-banner.incoming > revealer > widget > label, banner.outgoing > revealer > widget > label {
-    color: var(--arb-blue); font-weight: 700; }
+/* The action and its explanation share one outline in the folder bar. */
+.repo-action {
+    --state: var(--arb-blue);
+    background: color-mix(in srgb, var(--state) 13%, transparent);
+    border-radius: 9px;
+}
+.repo-action.changed { --state: var(--arb-changed); }
+.repo-action > button { border-radius: 9px 0 0 9px; }
+.repo-action > label { color: var(--state); font-weight: 600; padding: 0 10px; }
 
 /* The header's overview: a list that reads like a menu. */
 .overview-pop button { font-weight: normal; padding-left: 8px; padding-right: 8px; }

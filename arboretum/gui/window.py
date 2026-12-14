@@ -321,42 +321,7 @@ class MainWindow(Adw.ApplicationWindow):
         # Full width at any window size (maintainer, D52): no clamp.
         view.add_top_bar(_padded(frame, top=6))
 
-        # Folder bar: the folder's automatic sync setting and what can be done
-        # here. The setting sits in the bar itself (the maintainer found the
-        # settings dialog one click too far); Sync Now is not tied to it (D54).
-        # A wrap box, so a narrow window (a wide terminal beside it, D52) puts
-        # the buttons on a second line instead of refusing to get narrower.
-        self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # The setting and Sync Now at the right edge (maintainer, D80; they
-        # sat at the left while Get All held the right).
-        wrap = Adw.WrapBox(child_spacing=6, line_spacing=6, halign=Gtk.Align.END)
-        self._filling_bar = False
-        self._bar_choices = None
-        self.level_dd = self._dropdown()
-        settings = Gtk.Box(spacing=6)
-        settings.append(self.level_dd)
-        # A plain drop-down: every run is picked from the list (maintainer,
-        # D54; a split button with a default click came first). Beside the
-        # automatic setting, with an icon of its own (maintainer, D71).
-        modes = Gio.Menu()
-        for mode in labels.MODES:
-            modes.append(labels.mode_name(mode), f"win.{mode.value}-here")
-        self.sync_here_btn = Gtk.MenuButton(menu_model=modes, always_show_arrow=True,
-                                            valign=Gtk.Align.CENTER,
-                                            child=Adw.ButtonContent(icon_name=labels.SYNC_NOW_ICON,
-                                                                    label=_("Sync Now")))
-        settings.append(self.sync_here_btn)
-        wrap.append(settings)
-        self.bar.append(wrap)
-        # Stays put while the list scrolls, like the address row (D52). Tight
-        # above and below: with its buttons at the right edge and the list's
-        # heading at the left, 12 px each way read as a gap (maintainer, D82).
-        view.add_top_bar(_padded(self.bar, top=6))
-        # Inside a repo: what it has waiting, with the action that settles it (D60).
-        self.banner = Adw.Banner(revealed=False, button_style=Adw.BannerButtonStyle.SUGGESTED)
-        self.banner.connect("button-clicked", lambda *_a: self._banner_clicked())
-        self._banner_action = None
-        view.add_top_bar(self.banner)
+        view.add_top_bar(self._build_folder_bar())
 
         # Repos on this computer in a list of their own above the rest (D52).
         self.lists: list[Gtk.ListBox] = []
@@ -382,12 +347,45 @@ class MainWindow(Adw.ApplicationWindow):
         box.append(self._build_fav_section())
         box.append(self.lists_box)
         box.append(self.empty)
-        # 6 px from the folder bar (or the banner): libadwaita's 3 under the
+        # 6 px from the folder bar: libadwaita's 3 under the
         # last top bar, and 3 (D82).
         self.list_scroll = Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
                                               hscrollbar_policy=Gtk.PolicyType.NEVER)
         view.set_content(self.list_scroll)
         return view
+
+    def _build_folder_bar(self) -> Gtk.Widget:
+        # Wrap whole groups so the action stays next to its explanation.
+        self.bar = Adw.WrapBox(child_spacing=12, line_spacing=6, wrap_policy=Adw.WrapPolicy.NATURAL)
+        self.banner = Gtk.Box(visible=False, valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+        self.banner_btn = Gtk.Button(css_classes=["suggested-action"])
+        self.banner_btn.connect("clicked", lambda *_a: self._banner_clicked())
+        self.banner_text = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, xalign=0,
+                                     max_width_chars=28, css_classes=["caption"])
+        self.banner.append(self.banner_btn)
+        self.banner.append(self.banner_text)
+        self.bar.append(self.banner)
+        self._banner_action = None
+
+        self._filling_bar = False
+        self._bar_choices = None
+        self.level_dd = self._dropdown()
+        settings = self.sync_settings = Gtk.Box(spacing=6, hexpand=True, halign=Gtk.Align.END,
+                                                valign=Gtk.Align.CENTER)
+        settings.append(self.level_dd)
+        # A plain drop-down: every run is picked from the list (maintainer,
+        # D54; a split button with a default click came first). Beside the
+        # automatic setting, with an icon of its own (maintainer, D71).
+        modes = Gio.Menu()
+        for mode in labels.MODES:
+            modes.append(labels.mode_name(mode), f"win.{mode.value}-here")
+        self.sync_here_btn = Gtk.MenuButton(menu_model=modes, always_show_arrow=True,
+                                            valign=Gtk.Align.CENTER,
+                                            child=Adw.ButtonContent(icon_name=labels.SYNC_NOW_ICON,
+                                                                    label=_("Sync Now")))
+        settings.append(self.sync_here_btn)
+        self.bar.append(settings)
+        return _padded(self.bar, top=6)
 
     def _build_overview(self) -> Gtk.Widget:
         """Every downloaded repo at a glance, in the header so it shows in any
@@ -908,10 +906,10 @@ class MainWindow(Adw.ApplicationWindow):
         in_tree = cwd == "" or cwd in ws.tree.all_folders() or entry is not None
         # The sync controls only where the tree reaches; with nothing in it
         # the bar goes (New Folder lives in the address row, D76).
-        self.bar.set_visible(in_tree)
-        self.level_dd.set_visible(in_tree)
+        self.sync_settings.set_visible(in_tree)
+        # Switch the action target immediately, before async git status arrives.
+        self._update_banner(holder.path if holder is not None else None)
         self._enable("get-folder", entry is None and in_tree)
-        self.sync_here_btn.set_visible(in_tree)
         if in_tree:
             self._fill_levels()
         placeholder = state in (DiskState.PLACEHOLDER, DiskState.MISSING)
@@ -1250,7 +1248,8 @@ class MainWindow(Adw.ApplicationWindow):
         st = self.statuses.get(repo) if repo is not None else None
         sig = signals(st) if st is not None else None
         if sig is None or not sig.any:
-            self.banner.set_revealed(False)
+            self.banner.set_visible(False)
+            self.bar.set_visible(self.sync_settings.get_visible())
             self._banner_action = None
             return
         if sig.changed and sig.incoming and sig.outgoing:
@@ -1269,10 +1268,12 @@ class MainWindow(Adw.ApplicationWindow):
         # The colour of the row's badge for what matters most, as the mark
         # picks it (D61): changes first (maintainer, D69).
         kind = "changed" if sig.changed else "outgoing" if sig.outgoing else "incoming"
-        self.banner.set_css_classes([kind])
-        self.banner.set_title(labels.banner_text(sig))
-        self.banner.set_button_label(label)
-        self.banner.set_revealed(True)
+        self.banner.set_css_classes(["repo-action", kind])
+        self.banner_text.set_label(labels.action_summary(sig))
+        self.banner.set_tooltip_text(labels.banner_text(sig))
+        self.banner_btn.set_label(label)
+        self.banner.set_visible(True)
+        self.bar.set_visible(True)
 
     def _banner_clicked(self) -> None:
         if self._banner_action is not None:

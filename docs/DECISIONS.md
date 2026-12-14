@@ -1094,3 +1094,11 @@ Selecting a terminal tab while browsing its folder or a descendant keeps
 the directory, selection and scroll position. Outside that subtree D86
 still reveals the terminal's folder. File tabs already keep open terminals
 in the tab row, so remove the redundant Show Terminal header button.
+
+## D105 — Pending action at the left of the folder bar (maintainer, 2026-12-15)
+
+Save vertical space inside a repo by putting the D60 button first, with an
+attached summary, opposite Auto Sync and Sync Now. Keep the full explanation
+in the tooltip. Wrap the two groups separately on narrow screens. In deeper
+folders the repo action remains available even when the folder has no sync
+controls. Refresh the action target on navigation before async status arrives.

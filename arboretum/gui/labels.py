@@ -283,6 +283,20 @@ def folder_signal_texts(waiting: dict[str, list[str]]) -> list[tuple[str, str, s
     return out
 
 
+def action_summary(sig: Signals) -> str:
+    """Keep combined counts compact beside the action. The tooltip spells them out."""
+    parts = []
+    if sig.changed:
+        parts.append(ngettext("{n} change", "{n} changes", sig.changed).format(n=sig.changed))
+    elif not (sig.incoming and sig.outgoing):
+        return banner_text(sig)
+    if sig.outgoing:
+        parts.append(f"↑{sig.outgoing}")
+    if sig.incoming:
+        parts.append(f"↓{sig.incoming}")
+    return "  ".join(parts)
+
+
 def banner_text(sig: Signals) -> str:
     """Inside a repo: everything it has waiting, in one sentence."""
     parts = []

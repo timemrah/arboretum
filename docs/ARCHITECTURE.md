@@ -343,15 +343,15 @@ normalized remote is a move.
   runs Sync Now on the root (`win.pull-all` / `sync-all` / `commit-all`,
   D65); a sync that reached every downloaded repo also sets
   `state.last_check`; `syncrules.signals`/`tally`
-  turn them into row badges (`labels.status_badges`), mark colours (`labels.repo_mark`, D61), folder counts and the in-repo banner; with the window closed, new problems become one notification
+  turn them into row badges (`labels.status_badges`), mark colours (`labels.repo_mark`, D61), folder counts and the inline repo action (D105); with the window closed, new problems become one notification
   each (not every interval); the systemd timer for a closed app is M5.
 - Closing the window hides it once a root exists; the app stays (held by the
   tray) until Quit (D50). `arboretum --background` builds the window without
   showing it (autostart, D51); the next activation presents it.
 - Look (D79): one stylesheet in `gui/app.CSS`. The app sets its own accent
   (`--accent-bg-color: var(--accent-green)`) so suggested buttons, selection,
-  the automatic sync "on" button and the banner button (`button_style`
-  SUGGESTED) share one action colour on every desktop; destructive stays red.
+  the automatic sync "on" button and the inline repo action button
+  (`suggested-action`) share one action colour on every desktop; destructive stays red.
   Repo states use `--arb-clean` / `--arb-changed` / `--arb-blue` /
   `--arb-absent`, derived from libadwaita's variables so light and dark both
   read; badges are `.signal` pills (`neutral` plain, the others tinted with
@@ -362,7 +362,7 @@ normalized remote is a move.
   the crumb buttons' weight and padding, so a name does not shift when it
   becomes a button (D84). Spacing: 12 px inset on every side of the main side
   and the repos panel; 6 px between the header bar and the address row,
-  6 px between the address row, the folder bar, the banner and the list (12 px read as a gap once the bar's buttons sat at the right and the list's heading at the left, D82);
+  6 px between the address row, the folder bar and the list (12 px read as a gap once the bar's buttons sat at the right and the list's heading at the left, D82);
   the address row is 42 px high, the folder bar's buttons 34 px (at 34 px the
   address row read as too thin, maintainer 2026-12-10).
 - Translations: `po/tr.po`, compiled by `tools/i18n.py` (no gettext tools
