@@ -21,6 +21,14 @@ def test_repo_detail_words():
     assert labels.repo_detail(clean, counts=False) == "main · up to date"
 
 
+def test_every_sync_mode_has_an_icon():
+    from pathlib import Path
+    shipped = {p.stem for p in (Path(labels.__file__).parent / "icons").rglob("*.svg")}
+    icons = [labels.mode_icon(m) for m in labels.MODES]
+    assert len(set(icons)) == len(labels.MODES)
+    assert all(i in shipped for i in icons if i.startswith("arboretum-"))
+
+
 def test_valid_names():
     dialogs = pytest.importorskip("arboretum.gui.dialogs")
     assert dialogs.valid_name("WEB")

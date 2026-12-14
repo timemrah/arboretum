@@ -595,7 +595,7 @@ msgstr ""
 msgid "Remove From Favorites"
 msgstr ""
 
-msgid "Check Remotes Now"
+msgid "Check Remotes"
 msgstr ""
 
 msgid "Arboretum starts in the background when you log in"
@@ -755,9 +755,6 @@ msgid "Favorites"
 msgstr ""
 
 msgid "Not on this computer"
-msgstr ""
-
-msgid "Sync Now, all downloaded repos"
 msgstr ""
 
 msgid "{n} repo needs attention"

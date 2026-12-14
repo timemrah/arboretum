@@ -221,7 +221,7 @@ class MainWindow(Adw.ApplicationWindow):
         here = Gio.Menu()
         here.append(_("Get All Here"), "win.get-folder")
         menu.append_section(None, here)
-        # Refresh (F5), Check Remotes Now (header popover) and Open in Files
+        # Refresh (F5), Check Remotes (header popover) and Open in Files
         # (address row) left the menu at the maintainer's word (2026-12-10).
         tree = Gio.Menu()
         tree.append(_("Change Projects Folder…"), "win.change-root")
@@ -583,22 +583,20 @@ class MainWindow(Adw.ApplicationWindow):
                 more = len(repos) - self._OVERVIEW_ROWS
                 box.append(Gtk.Label(label=ngettext("and {n} more", "and {n} more", more).format(n=more),
                                      xalign=0, margin_start=inset, css_classes=["caption", "dim-label"]))
-        box.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        box.append(Gtk.Label(label=_("Sync Now, all downloaded repos"), xalign=0,
-                             css_classes=["heading"], margin_start=inset, margin_bottom=2))
-        # Flat, like the folder bar's Sync Now list: four choices, not four
-        # raised buttons next to a flat one.
-        for mode in labels.MODES:
-            btn = Gtk.Button(label=labels.mode_name(mode), action_name=f"win.{mode.value}-all",
-                             tooltip_text=labels.mode_help(mode), css_classes=["flat"])
-            btn.get_child().set_xalign(0)
+        # One plain list, no title and no lines (maintainer, D92): the check
+        # first, then Sync Now's modes, each behind its icon. Flat, like the
+        # folder bar's Sync Now list.
+        choices = [("win.check", labels.CHECK_ICON, _("Check Remotes"), None)]
+        choices += [(f"win.{mode.value}-all", labels.mode_icon(mode), labels.mode_name(mode),
+                     labels.mode_help(mode)) for mode in labels.MODES]
+        for i, (action, icon, name, tip) in enumerate(choices):
+            line = Gtk.Box(spacing=10)
+            line.append(Gtk.Image(icon_name=icon))
+            line.append(Gtk.Label(label=name, xalign=0))
+            btn = Gtk.Button(child=line, action_name=action, tooltip_text=tip,
+                             css_classes=["flat"], margin_top=0 if i else 6)
             btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
             box.append(btn)
-        box.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        check = Gtk.Button(label=_("Check Remotes Now"), action_name="win.check", css_classes=["flat"])
-        check.get_child().set_xalign(0)
-        check.connect("clicked", lambda *_a: self.overview_pop.popdown())
-        box.append(check)
 
     # ---- actions -------------------------------------------------------
 

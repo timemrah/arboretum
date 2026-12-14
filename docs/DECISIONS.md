@@ -967,3 +967,18 @@ maintainer chose the surer and easier one; installed on the work computer,
 it fixed the case. The `.deb` now recommends `wl-clipboard`. Shift+drag
 still selects with VTE itself (copy with Ctrl+Shift+C) for programs that
 only know OSC 52.
+
+## D92 — The header overview's list: check first, icons, no title or lines (maintainer, 2026-12-14)
+The maintainer asked for the header popover (D65) to read as one plain list:
+- The title "Sync Now, all downloaded repos" is gone, and so are the
+  separator lines.
+- The remote check moves from the bottom to the top of the actions and is
+  called "Uzak kontrol" (English source: Check Remotes; was Check Remotes
+  Now).
+- Every action has an icon on its left. Claude chose them: refresh for the
+  check; Pull and Push are the halves of the Sync Now icon, drawn for this;
+  Sync keeps the Sync Now icon; Commit and Sync has the pencil that marks
+  uncommitted changes.
+The state line, the time of the last check and the repos that wait stay
+above the actions. The folder bar's Sync Now list, the row menu and the top
+bar icon's menu are unchanged.

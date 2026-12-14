@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-11.
+Last update: 2026-12-14.
 
 ## Done
 - M0: public repo github.com/timemrah/arboretum (renamed from repo-agaci,
@@ -262,6 +262,9 @@ after the first release.
   .deb recommends it (D91). Other machines: the .deb pulls it in; with the
   local launcher, install it once if `wl-copy` is missing (install-local.sh
   says so; ask the maintainer for the password, sudo in a separate window).
+- 2026-12-14: header overview popover is one plain list (D92): Check Remotes
+  first, an icon per action, no title or separators. Checked with a
+  broadway screenshot; not yet tried by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;

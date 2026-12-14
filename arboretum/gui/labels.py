@@ -43,6 +43,14 @@ def mode_name(mode: Mode) -> str:
 
 
 SYNC_NOW_ICON = "arboretum-sync-symbolic"
+CHECK_ICON = "view-refresh-symbolic"
+
+
+def mode_icon(mode: Mode) -> str:
+    """Pull and Push are the halves of the Sync Now icon; the pencil is the
+    sign uncommitted changes carry in the badges (D92)."""
+    return {Mode.PULL: "arboretum-pull-symbolic", Mode.PUSH: "arboretum-push-symbolic",
+            Mode.SYNC: SYNC_NOW_ICON, Mode.COMMIT: "document-edit-symbolic"}[mode]
 
 
 def mode_help(mode: Mode) -> str:

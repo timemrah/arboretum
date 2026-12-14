@@ -771,8 +771,8 @@ msgstr "Gönderilmemiş commit'ler"
 msgid "Changes not committed"
 msgstr "Commit edilmemiş değişiklikler"
 
-msgid "Check Remotes Now"
-msgstr "Uzakları şimdi kontrol et"
+msgid "Check Remotes"
+msgstr "Uzak kontrol"
 
 msgid "Sync"
 msgstr "Eşitle"
@@ -904,9 +904,6 @@ msgstr "Son uzak kontrolü: {date}"
 
 msgid "All downloaded repos"
 msgstr "İndirilen tüm repolar"
-
-msgid "Sync Now, all downloaded repos"
-msgstr "Şimdi Senk., indirilen tüm repolar"
 
 msgid "Open this repo"
 msgstr "Bu repoya git"
