@@ -400,7 +400,7 @@ class MainWindow(Adw.ApplicationWindow):
         content.append(self.overview_badges)
         self.overview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                                     margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
-                                    width_request=320)
+                                    width_request=350)
         self.overview_pop = Gtk.Popover(child=self.overview_box, css_classes=["overview-pop"])
         self.overview_pop.connect("show", lambda *_a: self._fill_overview())
         self.overview_btn = Gtk.MenuButton(child=content, popover=self.overview_pop, visible=False,
@@ -551,8 +551,33 @@ class MainWindow(Adw.ApplicationWindow):
         if self.overview_pop.get_visible():
             self._fill_overview()
 
-    # Longer lists end in "and N more"; the folder rows lead to the rest.
-    _OVERVIEW_ROWS = 8
+    def _overview_row(self, path, badges):
+        parent, _sep, name = path.rpartition("/")
+        title = Gtk.Box(spacing=4)
+        if parent:
+            title.append(Gtk.Label(label=parent + " /", css_classes=["dim-label", "caption"],
+                                   ellipsize=Pango.EllipsizeMode.START, max_width_chars=22))
+        title.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"],
+                               ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=30))
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, spacing=5)
+        content.append(title)
+        pills = Adw.WrapBox(child_spacing=4, line_spacing=4, wrap_policy=Adw.WrapPolicy.NATURAL)
+        for kind, text, tip in badges:
+            pills.append(Gtk.Label(label=text, css_classes=["caption", "signal", kind],
+                                   tooltip_text=tip or None))
+        content.append(pills)
+        row = Gtk.Box(spacing=10)
+        problem = any(kind == "problem" for kind, _, _ in badges)
+        icon = "dialog-warning-symbolic" if problem else labels.REPO_ICON
+        style = "problem" if problem else labels.repo_mark(True, self.statuses[path])[0]
+        row.append(Gtk.Image(icon_name=icon, css_classes=["repo-mark", style], pixel_size=18))
+        row.append(content)
+        row.append(Gtk.Image(icon_name="go-next-symbolic", css_classes=["dim-label"], pixel_size=12))
+        btn = Gtk.Button(child=row, css_classes=["flat", "overview-repo"], action_name="win.go",
+                         action_target=GLib.Variant.new_string(path),
+                         tooltip_text=_("Open this repo") + "\n" + path)
+        btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
+        return btn
 
     def _fill_overview(self) -> None:
         box, ov = self.overview_box, self._overview
@@ -566,22 +591,13 @@ class MainWindow(Adw.ApplicationWindow):
                              css_classes=["heading"], margin_start=inset, margin_top=4))
         box.append(Gtk.Label(label=labels.checked_text(self.ws.state.last_check), xalign=0,
                              css_classes=["caption", "dim-label"], margin_start=inset))
-        for kind, title, repos in labels.overview_groups(ov):
-            box.append(Gtk.Label(label=title, xalign=0, halign=Gtk.Align.START, margin_top=8,
-                                 margin_start=inset - 2, css_classes=["caption", "signal", kind]))
-            for path in repos[:self._OVERVIEW_ROWS]:
-                # Into the repo: its banner says what waits and settles it (D60).
-                btn = Gtk.Button(child=Gtk.Label(label=path, xalign=0,
-                                                 ellipsize=Pango.EllipsizeMode.START),
-                                 css_classes=["flat"], action_name="win.go",
-                                 action_target=GLib.Variant.new_string(path),
-                                 tooltip_text=_("Open this repo"))
-                btn.connect("clicked", lambda *_a: self.overview_pop.popdown())
-                box.append(btn)
-            if len(repos) > self._OVERVIEW_ROWS:
-                more = len(repos) - self._OVERVIEW_ROWS
-                box.append(Gtk.Label(label=ngettext("and {n} more", "and {n} more", more).format(n=more),
-                                     xalign=0, margin_start=inset, css_classes=["caption", "dim-label"]))
+        if not ov.in_sync:
+            rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            for path, badges in labels.overview_rows(ov, self.statuses):
+                rows.append(self._overview_row(path, badges))
+            box.append(Gtk.ScrolledWindow(child=rows, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                          propagate_natural_height=True, max_content_height=300,
+                                          margin_top=4))
         # One plain list, no title and no lines (maintainer, D92): the check
         # first, then Sync Now's modes, each behind its icon. Flat, like the
         # folder bar's Sync Now list.
@@ -907,8 +923,6 @@ class MainWindow(Adw.ApplicationWindow):
         # The sync controls only where the tree reaches; with nothing in it
         # the bar goes (New Folder lives in the address row, D76).
         self.sync_settings.set_visible(in_tree)
-        # Switch the action target immediately, before async git status arrives.
-        self._update_banner(holder.path if holder is not None else None)
         self._enable("get-folder", entry is None and in_tree)
         if in_tree:
             self._fill_levels()
@@ -1157,7 +1171,6 @@ class MainWindow(Adw.ApplicationWindow):
         a repo the banner says it (D60). Every downloaded repo is read, not
         only those below: the header sums them all up in any folder (D65).
         Local only; the remotes are looked at by on_check and the timer."""
-        holder = self.ws.tree.entry_containing(self.cwd) if self.cwd else None
         last = {p: r for p, r in self.ws.state.last_sync.items() if isinstance(r, dict)}
 
         def work():
@@ -1196,7 +1209,7 @@ class MainWindow(Adw.ApplicationWindow):
                     self._fill_signals(row, labels.status_badges(statuses[path]))
             if self._crumb_repo is not None and self._crumb_repo[0] in statuses:
                 self._color_mark(self._crumb_repo[1], statuses, self._crumb_repo[0])
-            self._update_banner(holder.path if holder is not None else None)
+            self._refresh_banner()
             if self.term is not None:
                 self.term.refresh_mark()
             return GLib.SOURCE_REMOVE
@@ -1244,6 +1257,15 @@ class MainWindow(Adw.ApplicationWindow):
             box.append(Gtk.Label(label=text, css_classes=["caption", "signal", kind],
                                  tooltip_text=tip or None))
 
+    def _refresh_banner(self) -> None:
+        # Selection can change while the background git status read is running.
+        row = self.selected_row()
+        if row is not None and row.item.kind == Kind.REPO:
+            self._update_banner(row.item.path if row.item.state == DiskState.FETCHED else None)
+            return
+        holder = self.ws.tree.entry_containing(self.cwd) if self.cwd else None
+        self._update_banner(holder.path if holder is not None else None)
+
     def _update_banner(self, repo: str | None) -> None:
         st = self.statuses.get(repo) if repo is not None else None
         sig = signals(st) if st is not None else None
@@ -1270,7 +1292,7 @@ class MainWindow(Adw.ApplicationWindow):
         kind = "changed" if sig.changed else "outgoing" if sig.outgoing else "incoming"
         self.banner.set_css_classes(["repo-action", kind])
         self.banner_text.set_label(labels.action_summary(sig))
-        self.banner.set_tooltip_text(labels.banner_text(sig))
+        self.banner.set_tooltip_text(f"{repo}\n{labels.banner_text(sig)}")
         self.banner_btn.set_label(label)
         self.banner.set_visible(True)
         self.bar.set_visible(True)
@@ -1398,6 +1420,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.show_error(exc)
 
     def _selection_changed(self) -> None:
+        self._refresh_banner()
         self.repos.update_button()
         if self.term is not None:
             row = self.selected_row()

@@ -1108,3 +1108,17 @@ controls. Refresh the action target on navigation before async status arrives.
 Keep the target heading, labeled commit message and action buttons.
 The repeated sync explanation takes too much space in this frequent
 operation. Keep it in the sync mode help. Commit and sync behavior is unchanged.
+
+## D107 — Keep header alerts with their repo (maintainer, 2026-12-15)
+
+Grouping by alert type made ownership unclear and repeated paths. Give
+each waiting repo one clickable card with the parent path, bold repo name
+and its own badges. Keep problems first and make the complete list scroll
+independently of the actions that apply to all downloaded repos.
+
+## D108 — Act on a selected repo without entering it (maintainer, 2026-12-15)
+
+The left action in the folder bar targets the selected downloaded repo
+or, when browsing inside a repo, the containing repo. Resolve the target
+again when asynchronous statuses arrive so a previous selection cannot
+take over. The right-side folder controls retain their existing scope.

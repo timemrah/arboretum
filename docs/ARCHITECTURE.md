@@ -339,11 +339,12 @@ normalized remote is a move.
   on screen) off the UI thread; `syncrules.overview` sums them up for the
   header's title widget (a failed last sync counts only while
   `engine.still_failed`, D95; statuses are also read when the window becomes
-  active), a menu button whose popover lists what waits and
+  active), a menu button whose popover lists one clickable card per
+  waiting repo in a scrolled area (`labels.overview_rows`, D107) and
   runs Sync Now on the root (`win.pull-all` / `sync-all` / `commit-all`,
   D65); a sync that reached every downloaded repo also sets
   `state.last_check`; `syncrules.signals`/`tally`
-  turn them into row badges (`labels.status_badges`), mark colours (`labels.repo_mark`, D61), folder counts and the inline repo action (D105); with the window closed, new problems become one notification
+  turn them into row badges (`labels.status_badges`), mark colours (`labels.repo_mark`, D61), folder counts and the inline repo action (D105, D108, current selection rechecked when status arrives); with the window closed, new problems become one notification
   each (not every interval); the systemd timer for a closed app is M5.
 - Closing the window hides it once a root exists; the app stays (held by the
   tray) until Quit (D50). `arboretum --background` builds the window without

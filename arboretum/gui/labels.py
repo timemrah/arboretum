@@ -372,6 +372,17 @@ def overview_groups(ov: Overview) -> list[tuple[str, str, list[str]]]:
     return [g for g in groups if g[2]]
 
 
+def overview_rows(ov: Overview, statuses: dict[str, RepoStatus]):
+    """One row per path in order of urgency, including failed syncs with clean Git status."""
+    paths = dict.fromkeys(path for _, _, group in overview_groups(ov) for path in group)
+    problems = set(ov.problems)
+    for path in paths:
+        badges = [b for b in status_badges(statuses[path]) if b[0] not in ("neutral", "ok")]
+        if path in problems and not any(b[0] == "problem" for b in badges):
+            badges.insert(0, ("problem", _("Needs a look"), ""))
+        yield path, badges
+
+
 def checked_text(last_check: str | None, now: datetime | None = None) -> str:
     """When the remotes were last looked at: what "on the remote" is worth."""
     if not last_check:

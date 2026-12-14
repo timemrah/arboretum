@@ -57,15 +57,18 @@ No online account, no server of ours, no mirror of anyone's remote.
   setting and works on the downloaded repos of the folder on screen;
   nothing ever downloads except Get (D48, D54, D71).
 - In every folder the top of the window says whether all downloaded repos
-  are in sync, or how many have something waiting; a click lists them and
-  syncs all of them in the mode picked, as Sync Now at the root would. The
+  are in sync, or how many have something waiting. Click to see each
+  repo with all its status badges. Click a card to open that repo (D107).
+  The actions below apply to all downloaded repos as at the root. The
   top bar icon's menu offers the same three (D65).
 - Arboretum looks at the remotes of downloaded repos every 15 minutes and
   shows what is waiting where it is seen: new commits on the remote,
   changes not committed, commits not pushed, on the repo, on every folder
   above it and inside it with the action that settles it (D60). Inside a
   repo the action and a short summary sit on the left of the folder bar.
-  Auto Sync and Sync Now stay on the right where available (D105).
+  Selecting a downloaded repo also shows its pending action without opening
+  it (D108). Auto Sync and Sync Now on the right still apply to the open
+  folder where available (D105).
 - A Terminal panel on the right (in the place of the repos panel) gives every
   folder its own terminals. Use + to add a numbered tab in the same folder
   (D97). Returning to a folder shows its last selected terminal. The others

@@ -107,8 +107,16 @@ dropdown.auto-on > button:hover { background-image: image(alpha(currentColor, 0.
 .repo-action > button { border-radius: 9px 0 0 9px; }
 .repo-action > label { color: var(--state); font-weight: 600; padding: 0 10px; }
 
-/* The header's overview: a list that reads like a menu. */
+/* Keep each repo and its badges together, distinct from the global actions. */
 .overview-pop button { font-weight: normal; padding-left: 8px; padding-right: 8px; }
+
+.overview-pop button.overview-repo {
+    padding: 9px 10px;
+    border-radius: 11px;
+    background-color: alpha(currentColor, 0.055);
+}
+.overview-pop button.overview-repo:hover { background-color: alpha(currentColor, 0.10); }
+.overview-pop button.overview-repo:active { background-color: alpha(currentColor, 0.15); }
 
 row.placed { background-color: alpha(@success_color, 0.13); }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }

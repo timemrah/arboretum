@@ -1052,8 +1052,3 @@ msgid "New commits in {n} repo"
 msgid_plural "New commits in {n} repos"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "and {n} more"
-msgid_plural "and {n} more"
-msgstr[0] ""
-msgstr[1] ""

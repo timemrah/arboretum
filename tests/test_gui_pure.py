@@ -349,3 +349,78 @@ def test_folder_action_in_subfolder_and_after_leaving_repo(changed, ahead, behin
     MainWindow._update_banner(win, None)
     win.bar.set_visible.assert_called_with(True)
     win.banner.set_visible.assert_called_with(False)
+
+
+def test_overview_rows_keep_each_repos_alerts_together():
+    from arboretum.syncrules import overview
+
+    def status(**kw):
+        return RepoStatus(branch="main", upstream="origin/main", **kw)
+
+    statuses = {
+        "WEB/shop": status(changed=2, ahead=3, behind=1),
+        "TOOLS/shop": status(behind=2),
+        "other": status(conflicted=1),
+        "failed": status(),
+        "new": RepoStatus(branch="topic", upstream=None),
+        "clean": status(),
+    }
+    ov = overview(statuses, {"failed"})
+    rows = list(labels.overview_rows(ov, statuses))
+    assert [path for path, _ in rows] == ["failed", "other", "WEB/shop", "new", "TOOLS/shop"]
+    badges = {path: [text for _, text, _ in pills] for path, pills in rows}
+    assert badges["failed"] == ["Needs a look"]
+    assert badges["other"] == ["conflicts", "✎ 1 change"]
+    assert badges["WEB/shop"] == ["Remote +1", "↑ 3 not pushed", "✎ 2 changes"]
+    assert badges["TOOLS/shop"] == ["Remote +2"]
+    assert badges["new"] == ["not on GitHub yet"]
+    many = {f"repo-{n}": status(changed=1) for n in range(20)}
+    assert len(list(labels.overview_rows(overview(many), many))) == len(many)
+
+
+def test_selected_repo_action_tracks_selection_and_late_status_results():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from arboretum.browse import Item, Kind
+    from arboretum.disk import DiskState
+    from arboretum.gui.window import MainWindow
+    from arboretum.syncrules import Mode
+
+    win = Mock(cwd="WEB", term=None)
+    win.ws.tree.entry_containing.return_value = None
+    win._refresh_banner = lambda: MainWindow._refresh_banner(win)
+    win._update_banner = lambda repo: MainWindow._update_banner(win, repo)
+    win.statuses = {}
+
+    def select(name, state=DiskState.FETCHED):
+        win.selected_row.return_value = SimpleNamespace(item=Item(name, "WEB/" + name, Kind.REPO, state))
+        MainWindow._selection_changed(win)
+
+    select("first")
+    select("second")
+    assert win._banner_action is None
+    win.statuses = {
+        "WEB/first": RepoStatus(branch="main", upstream="origin/main", changed=1),
+        "WEB/second": RepoStatus(branch="main", upstream="origin/main", ahead=2),
+        "WEB/clean": RepoStatus(branch="main", upstream="origin/main"),
+    }
+    win._refresh_banner()
+    MainWindow._banner_clicked(win)
+    win.on_sync.assert_called_once_with("WEB/second", Mode.PUSH)
+    select("first")
+    MainWindow._banner_clicked(win)
+    win.on_sync.assert_called_with("WEB/first", Mode.COMMIT)
+    assert win.cwd == "WEB"
+    select("clean")
+    assert win._banner_action is None
+    select("first", DiskState.PLACEHOLDER)
+    assert win._banner_action is None
+    win.selected_row.return_value = None
+    MainWindow._selection_changed(win)
+    assert win._banner_action is None
+    win.cwd = "WEB/first/src"
+    win.ws.tree.entry_containing.return_value = SimpleNamespace(path="WEB/first")
+    win.selected_row.return_value = SimpleNamespace(item=Item("a", "WEB/first/src/a", Kind.FILE))
+    MainWindow._selection_changed(win)
+    assert win._banner_action == ("WEB/first", Mode.COMMIT)

@@ -925,11 +925,6 @@ msgstr "İndirilen tüm repolar"
 msgid "Open this repo"
 msgstr "Bu repoya git"
 
-msgid "and {n} more"
-msgid_plural "and {n} more"
-msgstr[0] "ve {n} tane daha"
-msgstr[1] "ve {n} tane daha"
-
 msgid "New Terminal in This Folder"
 msgstr "Bu Klasörde Yeni Terminal Aç"
 

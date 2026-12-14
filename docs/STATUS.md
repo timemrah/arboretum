@@ -3,6 +3,10 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: D108 selected repo actions. Verified switching between
+  commit and push targets and clearing the action from a GTK list.
+- 2026-12-15: D107 grouped the header overview by repo. Verified both
+  themes, long paths, scrolling and opening the final card in a 33-repo list.
 - 2026-12-15: Simplified Commit and Sync (D106). Verified the Turkish
   dialog, default message, blank input rejection and Enter in Xvfb.
 - 2026-12-15: Addressed seven Windows CI test failures from build 49399150817.
