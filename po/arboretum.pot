@@ -94,6 +94,9 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
+msgid "this branch is not on GitHub yet, so it was not synced"
+msgstr ""
+
 msgid "Remotes not checked yet"
 msgstr ""
 
@@ -151,6 +154,9 @@ msgstr ""
 msgid "Commits not pushed"
 msgstr ""
 
+msgid "Branch not on GitHub yet"
+msgstr ""
+
 msgid "Folder missing; it is created again on the next refresh"
 msgstr ""
 
@@ -169,7 +175,7 @@ msgstr ""
 msgid "conflicts"
 msgstr ""
 
-msgid "no upstream"
+msgid "not on GitHub yet"
 msgstr ""
 
 msgid "up to date"
@@ -240,6 +246,9 @@ msgid "the server is preparing"
 msgstr ""
 
 msgid "{done} of {total} finished"
+msgstr ""
+
+msgid "This branch is only on this computer. It can be synced once it is pushed to GitHub."
 msgstr ""
 
 msgid "Remote: {n} repo"
@@ -339,6 +348,11 @@ msgstr[1] ""
 
 msgid "⚠ {n} repo"
 msgid_plural "⚠ {n} repos"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "New branch: {n} repo"
+msgid_plural "New branch: {n} repos"
 msgstr[0] ""
 msgstr[1] ""
 

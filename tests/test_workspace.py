@@ -373,6 +373,13 @@ def test_check_fetches_downloaded_repos_and_statuses_tell_what_waits(tmp_path, m
     assert {r.path for r in ws.check()} == {"WEB/a", "WEB/b"}
     assert ws.repo_statuses("WEB")["WEB/b"].behind == 1
 
+    # D95: the remote answered, so an earlier "could not reach it" is over;
+    # other trouble is not the check's to settle.
+    ws.state.last_sync["WEB/a"] = {"outcome": "error", "message": "fetch failed: no network"}
+    ws.state.last_sync["WEB/b"] = {"outcome": "attention", "message": "unresolved conflicts"}
+    ws.check()
+    assert "WEB/a" not in ws.state.last_sync and "WEB/b" in ws.state.last_sync
+
     # D65: a sync that reached every downloaded repo counts as a check; one
     # that reached only some does not.
     ws.state.last_check = None

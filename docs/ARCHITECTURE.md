@@ -250,6 +250,7 @@ clone.
 2. `COMMIT` and local edits (changed or untracked): `git add -A` (respects
    .gitignore) and commit, once per run.
 3. In-progress rebase/merge, conflicts, detached HEAD, no upstream: report.
+   No upstream is an ordinary state, shown in blue and never warned about (D94).
 4. Behind, not ahead: `git merge --ff-only @{u}`, also with uncommitted
    edits; git refuses when the pull would touch an edited file, then the run
    reports and nothing has changed.
@@ -333,7 +334,9 @@ normalized remote is a move.
   (D72). Every listing reads
   `Workspace.repo_statuses("")` (every downloaded repo, whatever folder is
   on screen) off the UI thread; `syncrules.overview` sums them up for the
-  header's title widget, a menu button whose popover lists what waits and
+  header's title widget (a failed last sync counts only while
+  `engine.still_failed`, D95; statuses are also read when the window becomes
+  active), a menu button whose popover lists what waits and
   runs Sync Now on the root (`win.pull-all` / `sync-all` / `commit-all`,
   D65); a sync that reached every downloaded repo also sets
   `state.last_check`; `syncrules.signals`/`tally`

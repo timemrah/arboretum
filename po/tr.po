@@ -73,8 +73,22 @@ msgstr "dalda değil"
 msgid "conflicts"
 msgstr "çakışma var"
 
-msgid "no upstream"
-msgstr "uzak dal yok"
+msgid "not on GitHub yet"
+msgstr "henüz GitHub'da yok"
+
+msgid "Branch not on GitHub yet"
+msgstr "Dal henüz GitHub'da yok"
+
+msgid "This branch is only on this computer. It can be synced once it is pushed to GitHub."
+msgstr "Bu dal yalnızca bu bilgisayarda. GitHub'a gönderilince senkronlanabilir."
+
+msgid "this branch is not on GitHub yet, so it was not synced"
+msgstr "bu dal henüz GitHub'da yok, bu yüzden senkronlanmadı"
+
+msgid "New branch: {n} repo"
+msgid_plural "New branch: {n} repos"
+msgstr[0] "Yeni dal: {n} repo"
+msgstr[1] "Yeni dal: {n} repo"
 
 msgid "up to date"
 msgstr "güncel"

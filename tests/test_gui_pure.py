@@ -153,6 +153,29 @@ def test_overview_in_the_header():
     assert labels.checked_text(None) == labels.checked_text("garbage") == "Remotes not checked yet"
 
 
+def test_a_branch_not_pushed_yet_is_calm():
+    # D94: every new branch starts like this; blue, never the red of trouble.
+    from arboretum import engine
+    from arboretum.syncrules import NO_UPSTREAM, overview
+    st = RepoStatus(branch="idea", upstream=None)
+    assert [(k, t) for k, t, _tip in labels.status_badges(st)] == \
+        [("neutral", "idea"), ("outgoing", "not on GitHub yet")]
+    assert labels.repo_mark(True, st) == ("ahead", "Branch not on GitHub yet")
+    ov = overview({"a": st})
+    assert not ov.in_sync and ov.problems == []             # the work is only on this computer
+    assert labels.overview_mark(ov)[1] == ["repo-mark", "ahead"]
+    assert [(k, t) for k, t, _tip in labels.overview_badges(ov)] == [("outgoing", "New branch: 1 repo")]
+    assert labels.overview_groups(ov) == [("outgoing", "Branch not on GitHub yet", ["a"])]
+    assert not engine.needs_look(engine.ATTENTION, NO_UPSTREAM)
+    assert engine.needs_look(engine.ATTENTION, "unresolved conflicts")
+    assert engine.needs_look(engine.ERROR, "fetch: no network")
+    assert not engine.needs_look(engine.OK, "up to date")
+    assert "not on GitHub yet" in labels.result_text(NO_UPSTREAM)
+    assert labels.result_text("other") == "other"
+    detached = RepoStatus(branch=None, upstream=None)
+    assert [t for _k, t, _tip in labels.status_badges(detached)] == ["detached"]
+
+
 def test_dropped_files_are_typed_as_quoted_paths():
     # D68: as GNOME Terminal does, so a program in the shell sees the paths.
     terminal = pytest.importorskip("arboretum.gui.terminal")

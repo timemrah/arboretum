@@ -987,3 +987,31 @@ bar icon's menu are unchanged.
 It was `tools/install-local.sh`, among the development tools. The maintainer
 runs it themself to try changes, so they asked for it where it is found at
 once. What it does is unchanged, `--remove` included.
+
+## D94 — A branch not pushed yet is calm, not red (maintainer, 2026-12-14)
+Changes D65, where a branch with no upstream "needs a look". The maintainer
+met a red "uzak dal yok" on a repo where an agent had just opened a branch,
+and could not tell what it meant. Every new branch starts this way, so:
+- The badge says "henüz GitHub'da yok" (English source: not on GitHub yet)
+  in the blue of commits not pushed, with a tooltip that explains it. The
+  repo's mark is blue too, unless changes make it yellow; it was green with
+  "Everything committed and pushed", which was wrong.
+- The header counts it apart ("Yeni dal: 1 repo") instead of under ⚠, and
+  does not say "Hepsi senkron": the work is still only on this computer.
+- The automatic sync does not warn about it. A sync the user starts still
+  says the branch was not synced, in the same words.
+Rebase or merge in progress, conflicts and failed syncs stay red. The words
+name GitHub, as the maintainer approved, also for a remote elsewhere.
+
+## D95 — A warning ends when its cause does (maintainer's report, 2026-12-14)
+"Needs a look" in the header stayed after the repo had been fixed. It came
+from the saved result of the last sync, which only the next sync replaced.
+Now (Claude's design):
+- The saved result is compared with the repo's git status on every listing
+  (`engine.still_failed`): a conflict, a push or a commit that failed counts
+  only while the repo still shows it. The row's warning icon follows.
+- A remote that could not be reached leaves no trace in git status, so that
+  warning stays until a remote check or a sync gets through.
+- Git status is read again when the window becomes active, since repos are
+  often fixed in another window. Watching the repos (D64) remains the plan
+  for changes made while the window stays active (the terminal panel).

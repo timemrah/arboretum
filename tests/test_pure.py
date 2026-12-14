@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from arboretum import levels, paths, progress, remotes
+from arboretum import engine, levels, paths, progress, remotes
 from arboretum.levels import Level
 from arboretum.syncrules import Action, Mode, RepoStatus, mode_for, next_action, overview, signals, tally
 from arboretum.tree import Entry, Tree, TreeError, diff, merge3
@@ -279,11 +279,34 @@ def test_overview_of_every_downloaded_repo():
     assert ov.total == 6 and not ov.in_sync
     assert (ov.incoming, ov.outgoing) == (["WEB/a"], ["WEB/b"])
     assert ov.changed == ["DESK/d", "WEB/b"]
-    assert ov.problems == ["DESK/d", "DESK/e", "DESK/f"]     # a repo not on disk is not counted
+    assert ov.unpublished == ["DESK/e"]                      # waits, but is no problem (D94)
+    assert ov.problems == ["DESK/d", "DESK/f"]               # a repo not on disk is not counted
     assert "DESK/c" not in ov.waiting and len(ov.waiting) == 5
     clean = overview({"x": st(), "y": st()})
     assert clean.in_sync and clean.total == 2 and clean.waiting == []
     assert overview({}).in_sync and overview({}).total == 0
+
+
+@pytest.mark.parametrize("message, now, still", [
+    ("unresolved conflicts", st(conflicted=1), True),
+    ("unresolved conflicts", st(), False),                       # settled in a terminal
+    ("rebase in progress", st(ahead=1), False),                  # what is left, a sync pushes
+    ("conflicts with remote changes; rebase aborted, nothing changed", st(ahead=1, behind=1), True),
+    ("new commits change files you are editing; nothing changed", st(behind=1, changed=1), True),
+    ("new commits change files you are editing; nothing changed", st(changed=1), False),
+    ("push failed: hook declined", st(ahead=1), True),
+    ("push failed: hook declined", st(), False),
+    ("push: login to the remote failed", st(ahead=1), True),
+    ("commit failed: hook", st(changed=1), True),
+    ("commit failed: hook", st(), False),
+    ("fetch: login to the remote failed", st(), True),           # only the remote can tell
+    ("fetch failed: no network", st(), True),
+    ("branch has no upstream", st(upstream=None), False),        # never a warning (D94)
+])
+def test_a_warning_ends_when_its_cause_does(message, now, still):
+    # D95: the saved result of the last sync is checked against the repo as it is.
+    assert engine.still_failed(engine.ATTENTION, message, now) is still
+    assert not engine.still_failed(engine.OK, message, now)
 
 
 def test_check_and_sync_keep_their_own_schedules():

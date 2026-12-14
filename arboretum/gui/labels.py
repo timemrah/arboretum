@@ -9,7 +9,7 @@ from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
 from arboretum.levels import Level
-from arboretum.syncrules import Mode, Overview, RepoStatus, Signals
+from arboretum.syncrules import NO_UPSTREAM, Mode, Overview, RepoStatus, Signals, unpublished
 
 # The automatic setting shows the chasing arrows and Sync Now the up/down
 # arrows: swapped at the maintainer's word (2026-12-10, D74).
@@ -100,6 +100,8 @@ def repo_mark(downloaded: bool, st: RepoStatus | None) -> tuple[str, str]:
         return "dirty", _("Changes not committed")
     if st.ahead:
         return "ahead", _("Commits not pushed")
+    if unpublished(st):
+        return "ahead", _("Branch not on GitHub yet")
     return "clean", _("Everything committed and pushed")
 
 
@@ -151,8 +153,8 @@ def repo_detail(st: RepoStatus, counts: bool = True) -> str:
         bits.append(_("{what} in progress").format(what=st.in_progress))
     if st.conflicted:
         bits.append(_("conflicts"))
-    if st.upstream is None:
-        bits.append(_("no upstream"))
+    if unpublished(st):
+        bits.append(_("not on GitHub yet"))
     elif not counts:
         pass
     else:
@@ -241,8 +243,11 @@ def status_badges(st: RepoStatus) -> list[tuple[str, str, str]]:
         out.append(("problem", _("{what} in progress").format(what=st.in_progress), ""))
     if st.conflicted:
         out.append(("problem", _("conflicts"), ""))
-    if st.upstream is None and st.branch:
-        out.append(("problem", _("no upstream"), ""))
+    if unpublished(st):
+        # Blue like commits not pushed: every new branch starts here (D94).
+        out.append(("outgoing", _("not on GitHub yet"),
+                    _("This branch is only on this computer. It can be synced once it is pushed "
+                      "to GitHub.")))
     if st.behind:
         out.append(("incoming", _("Remote +{n}").format(n=st.behind),
                     ngettext("The remote has {n} commit this computer does not have yet",
@@ -293,6 +298,13 @@ def banner_text(sig: Signals) -> str:
     return " · ".join(parts)
 
 
+def result_text(message: str) -> str:
+    """A sync result's message as the user reads it."""
+    if message == NO_UPSTREAM:
+        return _("this branch is not on GitHub yet, so it was not synced")
+    return message
+
+
 def overview_mark(ov: Overview) -> tuple[str, list[str], str]:
     """Icon, its style and a tooltip for every downloaded repo at once (D65),
     in the colours of a single repo's mark (D61): a problem first, then
@@ -304,6 +316,8 @@ def overview_mark(ov: Overview) -> tuple[str, list[str], str]:
         return REPO_ICON, ["repo-mark", "dirty"], _("Changes not committed")
     if ov.outgoing:
         return REPO_ICON, ["repo-mark", "ahead"], _("Commits not pushed")
+    if ov.unpublished:
+        return REPO_ICON, ["repo-mark", "ahead"], _("Branch not on GitHub yet")
     return REPO_ICON, ["repo-mark", "clean"], _("Everything committed and pushed")
 
 
@@ -316,8 +330,13 @@ def overview_badges(ov: Overview) -> list[tuple[str, str, str]]:
     if ov.problems:
         out.append(("problem", ngettext("⚠ {n} repo", "⚠ {n} repos", len(ov.problems))
                     .format(n=len(ov.problems)), _("Needs a look") + ":\n" + "\n".join(ov.problems)))
-    return out + folder_signal_texts({"incoming": ov.incoming, "outgoing": ov.outgoing,
-                                      "changed": ov.changed})
+    out += folder_signal_texts({"incoming": ov.incoming, "outgoing": ov.outgoing,
+                                "changed": ov.changed})
+    if ov.unpublished:
+        n = len(ov.unpublished)
+        out.append(("outgoing", ngettext("New branch: {n} repo", "New branch: {n} repos", n).format(n=n),
+                    _("Branch not on GitHub yet") + ":\n" + "\n".join(ov.unpublished)))
+    return out
 
 
 def overview_heading(ov: Overview) -> str:
@@ -334,6 +353,7 @@ def overview_groups(ov: Overview) -> list[tuple[str, str, list[str]]]:
     groups = [("problem", _("Needs a look"), ov.problems),
               ("changed", _("Changes not committed"), ov.changed),
               ("outgoing", _("Commits not pushed"), ov.outgoing),
+              ("outgoing", _("Branch not on GitHub yet"), ov.unpublished),
               ("incoming", _("New commits on the remote"), ov.incoming)]
     return [g for g in groups if g[2]]
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from arboretum import gitops, progress, trash
 from arboretum.disk import DiskState, UnsafePath, probe, safe_path
-from arboretum.syncrules import Action, Mode, next_action
+from arboretum.syncrules import NO_UPSTREAM, Action, Mode, RepoStatus, next_action
 from arboretum.tree import Entry
 
 OK, ATTENTION, SKIPPED, ERROR = "ok", "attention", "skipped", "error"
@@ -24,6 +24,38 @@ class Result:
     message: str = ""
     actions: list[str] = field(default_factory=list)
     needs_user: bool = False    # deserves a notification (D33)
+
+
+def needs_look(outcome: str | None, message: str | None) -> bool:
+    """Whether a run's result is worth a warning. A branch not pushed yet is
+    not: its badge already says it, calmly (D94)."""
+    return outcome in (ATTENTION, ERROR) and message != NO_UPSTREAM
+
+
+GONE = "repository not on GitHub: deleted, or this login cannot see it"
+
+
+def unreachable(message: str | None) -> bool:
+    """The run did not get through to the remote; only reaching it again
+    shows that this is over, nothing on this computer does."""
+    return (message or "").startswith("fetch") or message == GONE
+
+
+def still_failed(outcome: str | None, message: str | None, st: RepoStatus) -> bool:
+    """Whether the last run's trouble is still there, given the repo as it is
+    now. The user often settles it outside the app (a terminal, an agent),
+    and a warning about something already fixed is a wrong one (D95)."""
+    if not needs_look(outcome, message):
+        return False
+    if unreachable(message):
+        return True
+    if (message or "").startswith("push"):
+        return bool(st.ahead)
+    if (message or "").startswith("commit"):
+        return st.has_local_edits
+    # The rest came from the repo's own state: over once a plain sync has
+    # nothing left to bring in or replay.
+    return next_action(Mode.SYNC, st).action not in (Action.DONE, Action.PUSH)
 
 
 def _git_reporter(report: progress.Reporter | None, path: str, step: str):

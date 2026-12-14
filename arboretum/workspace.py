@@ -773,6 +773,12 @@ class Workspace:
         results = self._run_entries(
             entries, lambda e, rep: engine.check_repo(self.root, e, envs[e.path], rep, cancel), report)
         self._explain_not_found(results)
+        for r in results:
+            # The remote answers again: an earlier run's "could not reach it"
+            # is over (D95).
+            last = self.state.last_sync.get(r.path)
+            if r.outcome == engine.OK and last and engine.unreachable(last.get("message")):
+                del self.state.last_sync[r.path]
         self.state.last_check = _now()
         self.state.save()
         return results
@@ -816,7 +822,7 @@ class Workspace:
             except github.GitHubError:
                 continue
             if found is None:
-                r.message = "repository not on GitHub: deleted, or this login cannot see it"
+                r.message = engine.GONE
                 r.needs_user = True
 
     # ---- GitHub (D32, D36) ---------------------------------------------

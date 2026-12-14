@@ -75,6 +75,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._incoming_seen: set[str] = set()
         self._notified: set[tuple[str, str]] = set()
         self.connect("close-request", self._on_close)
+        self.connect("notify::is-active", self._on_active)
         self._build()
         self._actions(app)
         if self.ws.cfg.root:
@@ -761,7 +762,7 @@ class MainWindow(Adw.ApplicationWindow):
                                 "Stopped: {done} finished, {left} repos left as they were",
                                 len(stopped)).format(done=len(good), left=len(stopped)))
         if bad:
-            body = "\n".join(f"{r.path}: {r.message}" for r in bad)
+            body = "\n".join(f"{r.path}: {labels.result_text(r.message)}" for r in bad)
             heading = ngettext("{n} repo needs attention", "{n} repos need attention",
                                len(bad)).format(n=len(bad))
             if any(r.message.endswith("login to the remote failed") for r in bad):
@@ -838,6 +839,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.term.prune()
         self._token += 1
         self._load_details(self._token, items)
+
+    def _on_active(self, *_a) -> None:
+        """Back from another window, where a repo may have changed: read git
+        status again, so no badge or warning is about the past (D95). The
+        rows stay; a running task refreshes by itself when it ends."""
+        if self.is_active() and self.ws.cfg.root and not self.busy:
+            self._token += 1
+            self._load_details(self._token, list(self.items.values()))
 
     def on_refresh(self) -> None:
         self.run_task(self.ws.scan, lambda res: res[0].added and self.toast(
@@ -1073,8 +1082,13 @@ class MainWindow(Adw.ApplicationWindow):
             badge.append(Gtk.Label(label=labels.level_name(eff.level)))
             row.add_suffix(badge)
         last = item.last
-        if last and last.get("outcome") in (engine.ATTENTION, engine.ERROR):
-            row.add_suffix(Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=last.get("message")))
+        row.warning = None
+        if last and engine.needs_look(last.get("outcome"), last.get("message")):
+            # A downloaded repo's waits for its git status, which tells
+            # whether the trouble is still there (D95).
+            row.warning = Gtk.Image(icon_name="dialog-warning-symbolic", tooltip_text=last.get("message"),
+                                    visible=item.state != DiskState.FETCHED)
+            row.add_suffix(row.warning)
         menu = self._menu(item)
         row.add_suffix(Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu,
                                       valign=Gtk.Align.CENTER, css_classes=["flat"],
@@ -1146,8 +1160,7 @@ class MainWindow(Adw.ApplicationWindow):
         only those below: the header sums them all up in any folder (D65).
         Local only; the remotes are looked at by on_check and the timer."""
         holder = self.ws.tree.entry_containing(self.cwd) if self.cwd else None
-        failed = {p for p, r in self.ws.state.last_sync.items()
-                  if isinstance(r, dict) and r.get("outcome") in (engine.ATTENTION, engine.ERROR)}
+        last = {p: r for p, r in self.ws.state.last_sync.items() if isinstance(r, dict)}
 
         def work():
             try:
@@ -1160,6 +1173,11 @@ class MainWindow(Adw.ApplicationWindow):
             if token != self._token:
                 return GLib.SOURCE_REMOVE
             self.statuses = statuses
+            failed = {p for p, st in statuses.items() if p in last
+                      and engine.still_failed(last[p].get("outcome"), last[p].get("message"), st)}
+            for row in (*self.rows.values(), *self.fav_rows.values()):
+                if getattr(row, "warning", None) is not None and row.item.state == DiskState.FETCHED:
+                    row.warning.set_visible(row.item.path in failed or row.item.path not in statuses)
             self._overview = overview(statuses, failed)
             self._update_overview()
             for item in items:
@@ -1839,7 +1857,7 @@ class MainWindow(Adw.ApplicationWindow):
             results, incoming = res
             fresh = [p for p in incoming if p not in self._incoming_seen]
             self._incoming_seen = set(incoming)
-            bad = [r for r in results if r.outcome in (engine.ATTENTION, engine.ERROR)]
+            bad = [r for r in results if engine.needs_look(r.outcome, r.message)]
             if not self.get_visible():
                 if fresh:
                     note = Gio.Notification.new(ngettext("New commits in {n} repo",

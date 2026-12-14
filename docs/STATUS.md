@@ -265,8 +265,18 @@ after the first release.
 - 2026-12-14: header overview popover is one plain list (D92): Check Remotes
   first, an icon per action, no title or separators. Checked with a
   broadway screenshot; not yet tried by the maintainer.
+- 2026-12-14: a branch not pushed yet shows a blue "henüz GitHub'da yok"
+  instead of the red "uzak dal yok", and no longer counts as a problem
+  (D94). Not yet tried by the maintainer.
+- 2026-12-14: "needs a look" goes away once the repo is fixed, also outside
+  the app; it used to wait for the next sync (D95). Not yet tried by the
+  maintainer.
 
 ## Known gaps (carry into later milestones)
+- A branch whose remote counterpart was deleted (merged and removed on
+  GitHub) reads as "up to date": git still names the upstream but gives no
+  ahead/behind counts, and `parse_status` takes that as 0/0, so commits
+  that are only here do not show.
 - A freeze during a 67-repo GitHub download (2026-12-08) is unexplained;
   hang.log (D55) should show it if it happens again.
 - GUI shows core messages (OpError, engine results, risk warnings) in

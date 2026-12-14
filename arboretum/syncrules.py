@@ -47,6 +47,11 @@ def mode_for(level: Level) -> Mode | None:
     return {Level.SYNC: Mode.SYNC, Level.AUTOCOMMIT: Mode.COMMIT}.get(level)
 
 
+# The report for a branch that was never pushed. Compared with to tell this
+# ordinary state from trouble (D94), also in state files written earlier.
+NO_UPSTREAM = "branch has no upstream"
+
+
 class Action(Enum):
     COMMIT = "commit"
     FAST_FORWARD = "fast-forward"
@@ -80,7 +85,7 @@ def next_action(mode: Mode, st: RepoStatus, committed: bool = False) -> Decision
     if mode == Mode.COMMIT and (st.changed or st.untracked) and not committed:
         return Decision(Action.COMMIT)
     if st.upstream is None:
-        return Decision(Action.REPORT, "branch has no upstream")
+        return Decision(Action.REPORT, NO_UPSTREAM)
     if mode == Mode.PUSH:
         # Only what is already committed goes out; the remote's commits are
         # never brought in, so history that diverged waits for a sync (D71).
@@ -141,7 +146,13 @@ def tally(statuses: dict[str, RepoStatus], base: str) -> dict[str, list[str]]:
 
 def problem(st: RepoStatus) -> bool:
     """A repo a plain sync cannot settle: the user has to look at it."""
-    return bool(st.in_progress or st.conflicted or (st.upstream is None and st.branch))
+    return bool(st.in_progress or st.conflicted)
+
+
+def unpublished(st: RepoStatus) -> bool:
+    """On a branch that is only on this computer. How every new branch
+    starts, so something that waits, not a problem (D94)."""
+    return st.upstream is None and st.branch is not None
 
 
 @dataclass(frozen=True)
@@ -153,10 +164,11 @@ class Overview:
     outgoing: list[str]
     changed: list[str]
     problems: list[str]
+    unpublished: list[str]      # on a branch the remote does not have (D94)
 
     @property
     def waiting(self) -> list[str]:
-        return sorted(set(self.incoming) | set(self.outgoing) | set(self.changed) | set(self.problems))
+        return sorted({*self.incoming, *self.outgoing, *self.changed, *self.problems, *self.unpublished})
 
     @property
     def in_sync(self) -> bool:
@@ -168,7 +180,8 @@ def overview(statuses: dict[str, RepoStatus], failed: set[str] | frozenset[str] 
     problems only while they are downloaded (in *statuses*)."""
     waiting = tally(statuses, "")
     problems = sorted(p for p, st in statuses.items() if problem(st) or p in failed)
-    return Overview(len(statuses), waiting["incoming"], waiting["outgoing"], waiting["changed"], problems)
+    return Overview(len(statuses), waiting["incoming"], waiting["outgoing"], waiting["changed"], problems,
+                    sorted(p for p, st in statuses.items() if unpublished(st)))
 
 
 def due(now: float, last_check: float | None, last_sync: float | None,
