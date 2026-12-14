@@ -271,6 +271,8 @@ after the first release.
 - 2026-12-14: "needs a look" goes away once the repo is fixed, also outside
   the app; it used to wait for the next sync (D95). Not yet tried by the
   maintainer.
+- 2026-12-14: the Turkish UI says "Eşitle" everywhere, no more "senkron" /
+  "Senk." (D96). Not yet seen by the maintainer.
 
 ## Known gaps (carry into later milestones)
 - A branch whose remote counterpart was deleted (merged and removed on

@@ -80,10 +80,10 @@ msgid "Branch not on GitHub yet"
 msgstr "Dal henüz GitHub'da yok"
 
 msgid "This branch is only on this computer. It can be synced once it is pushed to GitHub."
-msgstr "Bu dal yalnızca bu bilgisayarda. GitHub'a gönderilince senkronlanabilir."
+msgstr "Bu dal yalnızca bu bilgisayarda. GitHub'a gönderilince eşitlenebilir."
 
 msgid "this branch is not on GitHub yet, so it was not synced"
-msgstr "bu dal henüz GitHub'da yok, bu yüzden senkronlanmadı"
+msgstr "bu dal henüz GitHub'da yok, bu yüzden eşitlenmedi"
 
 msgid "New branch: {n} repo"
 msgid_plural "New branch: {n} repos"
@@ -293,7 +293,7 @@ msgid "Get All"
 msgstr "Hepsini indir"
 
 msgid "Sync Now"
-msgstr "Şimdi Senk."
+msgstr "Şimdi Eşitle"
 
 msgid "Get"
 msgstr "Getir"
@@ -373,8 +373,8 @@ msgstr[1] "{n} repo indirildi"
 
 msgid "{n} repo synced"
 msgid_plural "{n} repos synced"
-msgstr[0] "{n} repo senkronlandı"
-msgstr[1] "{n} repo senkronlandı"
+msgstr[0] "{n} repo eşitlendi"
+msgstr[1] "{n} repo eşitlendi"
 
 msgid "Nothing to do"
 msgstr "Yapılacak bir şey yok"
@@ -624,7 +624,7 @@ msgid "Downloading"
 msgstr "İndiriliyor"
 
 msgid "Syncing"
-msgstr "Senkronlanıyor"
+msgstr "Eşitleniyor"
 
 msgid "Changing the projects folder"
 msgstr "Projeler klasörü değiştiriliyor"
@@ -657,7 +657,7 @@ msgid "Arboretum is still running"
 msgstr "Arboretum çalışmaya devam ediyor"
 
 msgid "It keeps your repos in sync in the background. Open it again from its icon in the top bar or from the app list; Quit in the icon's menu ends it."
-msgstr "Repolarınızı arka planda senkronlamayı sürdürür. Üst çubuktaki simgesinden ya da uygulama listesinden yeniden açın; tamamen kapatmak için simgenin menüsünden Çık'ı seçin."
+msgstr "Repolarınızı arka planda eşitlemeyi sürdürür. Üst çubuktaki simgesinden ya da uygulama listesinden yeniden açın; tamamen kapatmak için simgenin menüsünden Çık'ı seçin."
 
 msgid "On This Computer"
 msgstr "İndirilenler"
@@ -678,16 +678,16 @@ msgid "Runs when Arboretum starts and every {n} minutes while it runs, also with
 msgstr "Arboretum açılınca ve çalıştığı sürece {n} dakikada bir çalışır; pencere kapalıyken de."
 
 msgid "Automatic sync"
-msgstr "Otomatik senkron"
+msgstr "Otomatik eşitleme"
 
 msgid "Automatic sync for “{name}”"
-msgstr "“{name}” için otomatik senkron"
+msgstr "“{name}” için otomatik eşitleme"
 
 msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
 msgstr "İndirilmemiş repolara dokunulmaz. Hiçbir zaman zorla push yapılmaz; çakışma olan yerde hiçbir şey değişmez ve size haber verilir."
 
 msgid "Nothing runs by itself here. Sync Now and Get work whenever you click them."
-msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi Senk. ve Getir, tıkladığınızda çalışır."
+msgstr "Burada kendiliğinden hiçbir şey çalışmaz. Şimdi Eşitle ve Getir, tıkladığınızda çalışır."
 
 msgid "Pulls new commits and pushes the ones you made, by itself. Changes you have not committed stay as they are. Repos that are not downloaded are left alone."
 msgstr "Yeni commit'leri kendiliğinden çeker, sizin commit'lerinizi gönderir. Commit etmediğiniz değişiklikler olduğu gibi kalır. İndirilmemiş repolara dokunulmaz."
@@ -710,13 +710,13 @@ msgstr[0] "İndirilmiş {n} repo şimdi çekilsin mi?"
 msgstr[1] "İndirilmiş {n} repo şimdi çekilsin mi?"
 
 msgid "Saving the automatic sync setting"
-msgstr "Otomatik senkron ayarı kaydediliyor"
+msgstr "Otomatik eşitleme ayarı kaydediliyor"
 
 msgid "Automatic Sync…"
-msgstr "Otomatik senkron…"
+msgstr "Otomatik eşitleme…"
 
 msgid "Automatic sync saved"
-msgstr "Otomatik senkron ayarı kaydedildi"
+msgstr "Otomatik eşitleme ayarı kaydedildi"
 
 msgid "Commit and sync “{name}”"
 msgstr "“{name}” commitlenip eşitlensin"
@@ -771,10 +771,10 @@ msgid "Like On, and first commits your changes, new files included, by itself."
 msgstr "Açık gibi; ayrıca önce değişikliklerinizi, yeni dosyalar dahil, kendiliğinden commit eder."
 
 msgid "Turn on automatic sync with commits?"
-msgstr "Commit'li otomatik senkron açılsın mı?"
+msgstr "Commit'li otomatik eşitleme açılsın mı?"
 
 msgid "Turn on automatic sync?"
-msgstr "Otomatik senkron açılsın mı?"
+msgstr "Otomatik eşitleme açılsın mı?"
 
 msgid "New commits on the remote"
 msgstr "Uzakta yeni commit'ler"
@@ -881,18 +881,18 @@ msgid "minutes"
 msgstr "dakika"
 
 msgid "Remote check looks at every downloaded repo and changes nothing. Automatic sync runs for folders whose sync is On or On (commit). Both run when Arboretum starts and then every so many minutes, also with the window closed."
-msgstr "Uzak kontrolü indirilmiş tüm repolara bakar, hiçbir şeyi değiştirmez. Otomatik senkron, senkronu Açık ya da Açık (commit) olan klasörlerde çalışır. İkisi de Arboretum açılınca çalışır, sonra belirtilen dakikada bir tekrarlar; pencere kapalıyken de."
+msgstr "Uzak kontrolü indirilmiş tüm repolara bakar, hiçbir şeyi değiştirmez. Otomatik eşitleme, eşitlemesi Açık ya da Açık (commit) olan klasörlerde çalışır. İkisi de Arboretum açılınca çalışır, sonra belirtilen dakikada bir tekrarlar; pencere kapalıyken de."
 
 msgid "A repo needs a look"
 msgstr "Bir repoya bakmak gerekiyor"
 
 msgid "All in sync"
-msgstr "Hepsi senkron"
+msgstr "Hepsi eşitlenmiş"
 
 msgid "{n} downloaded repo, in sync"
 msgid_plural "All {n} downloaded repos in sync"
-msgstr[0] "İndirilen {n} repo senkron"
-msgstr[1] "İndirilen {n} reponun hepsi senkron"
+msgstr[0] "İndirilen {n} repo eşitlenmiş"
+msgstr[1] "İndirilen {n} reponun hepsi eşitlenmiş"
 
 msgid "{w} of {n} downloaded repo waits"
 msgid_plural "{w} of {n} downloaded repos wait"
@@ -958,7 +958,7 @@ msgstr[0] "İndirilmiş {n} repo şimdi gönderilsin mi?"
 msgstr[1] "İndirilmiş {n} repo şimdi gönderilsin mi?"
 
 msgid "Auto Sync"
-msgstr "Oto Senk."
+msgstr "Oto Eşitle"
 
 
 msgid "Favorite"

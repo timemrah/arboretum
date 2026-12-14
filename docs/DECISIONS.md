@@ -1015,3 +1015,11 @@ Now (Claude's design):
 - Git status is read again when the window becomes active, since repos are
   often fixed in another window. Watching the repos (D64) remains the plan
   for changes made while the window stays active (the terminal panel).
+
+## D96 — One Turkish word for sync: "Eşitle" (maintainer, 2026-12-14)
+The Turkish UI mixed "senkron", "Senk." and "Eşitle". The maintainer wants
+only "Eşitle". Buttons read "Şimdi Eşitle" and "Oto Eşitle" (were "Şimdi
+Senk.", "Oto Senk.", D75 and D80). Sentences inflect the same word (Claude):
+"Otomatik eşitleme", "eşitleniyor", "Hepsi eşitlenmiş". No new Turkish string
+uses "senkron". English strings are unchanged; older entries here keep the
+words of their day.

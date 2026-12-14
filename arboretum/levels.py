@@ -14,8 +14,8 @@ from arboretum import paths
 
 class Level(IntEnum):
     FREE = 0        # Kapalı: nothing runs by itself
-    SYNC = 2        # Otomatik senkron: pull, push, rebase when diverged
-    AUTOCOMMIT = 3  # Otomatik commit ve senkron: commit changes first
+    SYNC = 2        # Otomatik eşitleme: pull, push, rebase when diverged
+    AUTOCOMMIT = 3  # Otomatik commit ve eşitleme: commit changes first
     # 1 was "İndir ve güncel tut" (pull, never push); retired by the maintainer
     # (D44). The numbers stay so L2/L3 in existing configs keep their meaning.
 
