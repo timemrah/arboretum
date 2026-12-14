@@ -487,6 +487,27 @@ msgid_plural "{n} repos placed in {folder}"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Arboretum installation failed."
+msgstr ""
+
+msgid "Installation stopped. Missing packages: {packages}"
+msgstr ""
+
+msgid "Installation stopped while checking required packages."
+msgstr ""
+
+msgid "Installation stopped while preparing translations."
+msgstr ""
+
+msgid "Installation stopped while copying the application files."
+msgstr ""
+
+msgid "Installation stopped while creating the application launcher."
+msgstr ""
+
+msgid "Arboretum could not be removed completely."
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 

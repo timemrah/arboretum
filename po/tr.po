@@ -1046,3 +1046,24 @@ msgstr "Önizleme"
 
 msgid "Could not render this Markdown file."
 msgstr "Bu Markdown dosyasının önizlemesi oluşturulamadı."
+
+msgid "Arboretum installation failed."
+msgstr "Arboretum kurulamadı."
+
+msgid "Installation stopped. Missing packages: {packages}"
+msgstr "Kurulum durdu. Eksik paketler: {packages}"
+
+msgid "Installation stopped while checking required packages."
+msgstr "Gerekli paketler kontrol edilirken kurulum durdu."
+
+msgid "Installation stopped while preparing translations."
+msgstr "Çeviriler hazırlanırken kurulum durdu."
+
+msgid "Installation stopped while copying the application files."
+msgstr "Uygulama dosyaları kopyalanırken kurulum durdu."
+
+msgid "Installation stopped while creating the application launcher."
+msgstr "Uygulama başlatıcısı oluşturulurken kurulum durdu."
+
+msgid "Arboretum could not be removed completely."
+msgstr "Arboretum tamamen kaldırılamadı."

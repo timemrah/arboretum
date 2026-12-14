@@ -3,6 +3,13 @@
 Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: Local setup reports fatal failures by stage in stderr and
+  via a localized desktop alert when available. Verified dependency and
+  translation failures plus successful scratch install and removal.
+- 2026-12-15: Local setup can extract the matching GtkSource 5 typelib
+  from Debian when only the shared library is installed. Reuses the local
+  copy on subsequent installs. Verified highlighting and Markdown preview
+  from the installed copy. Quit the running app to load a new installation.
 - 2026-12-15: D101 source highlighting. Verified Python and Markdown in both
   Adwaita schemes, including theme changes while Preview was active.
 - 2026-12-15: D100 Markdown Edit/Preview tabs. Verified unsaved draft

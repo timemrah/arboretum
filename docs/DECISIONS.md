@@ -1066,3 +1066,10 @@ with GTK text buffers and provides language definitions and Adwaita schemes.
 Detect the language from filename and content type, including extensionless
 scripts. Keep plain text editing when detection fails or the binding is
 absent. Preview keeps its own formatting (D100).
+
+## D102 — Make local setup failures visible (maintainer, 2026-12-15)
+
+A failed prerequisite check left an older copy installed and the failure
+was easy to miss. Report the failed stage on stderr, preserve the original
+exit code and show a localized desktop alert through Zenity or notify-send
+when available. Missing recommendations remain nonfatal terminal notices.
