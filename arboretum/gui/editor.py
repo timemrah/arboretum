@@ -6,6 +6,7 @@ from gi.repository import Gtk, Pango
 
 from arboretum.gui import dialogs
 from arboretum.gui.i18n import _
+from arboretum.gui.preview import MarkdownPage
 from arboretum.textfile import Document, FileChanged
 from arboretum.workspace import OpError
 
@@ -48,10 +49,16 @@ class Editor(FileTab):
         self.buffer.place_cursor(self.buffer.get_start_iter())
         self.buffer.set_modified(False)
         self.buffer.set_enable_undo(True)
-        keys = Gtk.ShortcutController()
-        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
-                                      action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
-        self.view.add_controller(keys)
+        if Path(doc.path).suffix.lower() in {".md", ".markdown", ".mkd"}:
+            self.page = MarkdownPage(self)
+        views = [self.view]
+        if isinstance(self.page, MarkdownPage):
+            views.append(self.page.reader)
+        for view in views:
+            keys = Gtk.ShortcutController()
+            keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
+                                          action=Gtk.CallbackAction.new(lambda *_a: self.save() or True)))
+            view.add_controller(keys)
 
         self.buffer.connect("modified-changed", self._modified)
 

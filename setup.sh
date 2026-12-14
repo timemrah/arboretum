@@ -33,6 +33,7 @@ fi
 # Runtime needs only Debian packages (D17); say which ones are missing
 # instead of failing later with a Python traceback.
 missing=""
+python3 -c 'import ctypes; ctypes.CDLL("libmd4c-html.so.0")' 2>/dev/null || missing="$missing libmd4c-html0"
 command -v git >/dev/null 2>&1 || missing="$missing git"
 python3 - <<'EOF' || missing="$missing python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1"
 import sys

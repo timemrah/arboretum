@@ -1049,3 +1049,12 @@ hidden to avoid unexpected audio. Offer the default app if decoding fails.
 Recommend Debian's libgtk-4-media-gstreamer, gstreamer1.0-plugins-good and
 gstreamer1.0-libav for playback and webp-pixbuf-loader for WebP. The panel
 remains usable without optional codecs.
+
+## D100 — Markdown reading mode (maintainer, 2026-12-15)
+
+Keep Edit as the initial mode and add Preview within each Markdown tab.
+Render the current buffer so drafts need no save. Use Debian's
+`libmd4c-html0` via ctypes for GitHub-style Markdown including task lists,
+tables and strikethrough. Translate the parser output into GTK text tags.
+No browser, remote fetches or embedded HTML execution. Links show their
+labels and images their alt text. Saving always writes the source buffer.

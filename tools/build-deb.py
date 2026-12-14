@@ -33,6 +33,7 @@ DEPENDS = [
     "gir1.2-adw-1",
     "gir1.2-secret-1",
     "gir1.2-vte-3.91",
+    "libmd4c-html0",
     "git",
 ]
 # wl-clipboard: programs in the terminal panel (Claude Code, for one) copy

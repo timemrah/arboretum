@@ -1037,3 +1037,12 @@ msgstr "Varsayılan Uygulamada Aç"
 
 msgid "Preview unavailable"
 msgstr "Önizleme yapılamıyor"
+
+msgid "Edit"
+msgstr "Düzenle"
+
+msgid "Preview"
+msgstr "Önizleme"
+
+msgid "Could not render this Markdown file."
+msgstr "Bu Markdown dosyasının önizlemesi oluşturulamadı."

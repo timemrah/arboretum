@@ -1,8 +1,10 @@
 # Status
 
-Last update: 2026-12-14.
+Last update: 2026-12-15.
 
 ## Done
+- 2026-12-15: D100 Markdown Edit/Preview tabs. Verified unsaved draft
+  rendering, tab switching and saving Markdown source from Preview in GTK.
 - 2026-12-14: D99 image and video tabs. Verified PNG display, WebM playback,
   pause on tab change, broken image fallback and D98 editor in scratch GTK.
 - 2026-12-14: D98 text editor tabs in the terminal panel. Verified in a

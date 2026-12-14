@@ -393,6 +393,15 @@ msgstr ""
 msgid "Preview unavailable"
 msgstr ""
 
+msgid "Edit"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Could not render this Markdown file."
+msgstr ""
+
 msgid "Show Forks"
 msgstr ""
 
