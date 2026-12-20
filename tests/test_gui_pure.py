@@ -224,12 +224,13 @@ def test_tabs_of_one_project_stay_together_and_move_by_drag():
     move = terminal.move_tab
     assert move(order, group, "a2", "a1", after=False) == ["a2", "a1", "b1", "b2", "f"]
     assert move(order, group, "a1", "a2", after=True) == ["a2", "a1", "b1", "b2", "f"]
-    # Across projects the whole group goes.
-    assert move(order, group, "a1", "f", after=True) == ["b1", "b2", "f", "a1", "a2"]
+    # A group's tab never leaves its group (maintainer).
+    assert move(order, group, "a1", "f", after=True) == ["a1", "a2", "b1", "b2", "f"]
+    assert move(order, group, "b2", "a1", after=False) == ["a1", "a2", "b1", "b2", "f"]
+    # A lone tab or a whole group moves among groups.
     assert move(order, group, "f", "a2", after=False) == ["f", "a1", "a2", "b1", "b2"]
     assert move(order, group, "b1", "a1", after=False, whole_src=True) == ["b1", "b2", "a1", "a2", "f"]
-    # Onto its own group's header: first or last; a header onto its own group: nothing.
-    assert move(order, group, "b2", "b1", after=False, whole_dst=True) == ["a1", "a2", "b2", "b1", "f"]
+    assert move(order, group, "a1", "f", after=True, whole_src=True) == ["b1", "b2", "f", "a1", "a2"]
     assert move(order, group, "a1", "a2", after=True, whole_src=True) == ["a1", "a2", "b1", "b2", "f"]
     assert move(order, group, "a1", "a1", after=True) == ["a1", "a2", "b1", "b2", "f"]
     assert move(order, group, "gone", "a1", after=True) == ["a1", "a2", "b1", "b2", "f"]

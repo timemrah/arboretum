@@ -13,7 +13,7 @@ import signal
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
 from arboretum import browse, disk, paths, system
 from arboretum.gui import dialogs, labels
@@ -136,12 +136,11 @@ def tab_units(order: list, group_of) -> list[list]:
     return units
 
 
-def move_tab(order: list, group_of, src, dst, after: bool,
-             whole_src: bool = False, whole_dst: bool = False) -> list:
-    """The tab order after dropping *src* before or *after* *dst*. Inside
-    a project a tab moves alone; across projects, or from a group's header,
-    the whole group moves, since a project's tabs always stay together.
-    Dropping a tab on its own group's header puts it first or last."""
+def move_tab(order: list, group_of, src, dst, after: bool, whole_src: bool = False) -> list:
+    """The tab order after dropping *src* before or *after* *dst*. A tab
+    of a group moves only inside its group; a whole group (*whole_src*, or
+    a tab alone) moves only among groups and lone tabs, landing before or
+    after *dst*'s group (maintainer, D109). Any other drop changes nothing."""
     units = tab_units(order, group_of)
 
     def flat():
@@ -151,17 +150,14 @@ def move_tab(order: list, group_of, src, dst, after: bool,
         return flat()
     su = next(u for u in units if src in u)
     du = next(u for u in units if dst in u)
-    if su is du:
-        if whole_src:
-            return flat()
-        su.remove(src)
-        if whole_dst:
-            su.insert(len(su) if after else 0, src)
-        else:
-            su.insert(su.index(dst) + (1 if after else 0), src)
+    if whole_src or len(su) == 1:
+        if su is not du:
+            units.remove(su)
+            units.insert(units.index(du) + (1 if after else 0), su)
         return flat()
-    units.remove(su)
-    units.insert(units.index(du) + (1 if after else 0), su)
+    if su is du:
+        su.remove(src)
+        su.insert(su.index(dst) + (1 if after else 0), src)
     return flat()
 
 
@@ -216,6 +212,12 @@ class TerminalPanel:
         self.agents: dict[Session, str | None] = {}     # coding agent in front
         self.dragging = False
         self._poll_id = None
+        self.drag_ref: TabRef | None = None
+        self._marked: Gtk.Widget | None = None
+        # Per drop target widget: (tab, its group's widget, a group member);
+        # and each tab's group as drawn. Both rebuilt with the row.
+        self._ctx: dict = {}
+        self._unit_of: dict = {}
         # Groups the user folded into one tab, by project (D109).
         self.collapsed: set[str] = set()
 
@@ -343,7 +345,8 @@ class TerminalPanel:
         self.files.append(tab)
         self.order.append(tab)
         if hasattr(tab.tab, "get_first_child"):
-            self._draggable(tab.tab.get_first_child(), tab.tab, tab)
+            self._drag_source(tab.tab.get_first_child(), tab)
+            self._drop_target(tab.tab)
         self.stack.add_child(tab.page)
         self.show_file(tab)
         return True
@@ -495,19 +498,32 @@ class TerminalPanel:
         keys = {item: self._group(item) for item in self.order}
         units = tab_units(self.order, keys.get)
         self.collapsed &= {keys[u[0]] for u in units if len(u) > 1}
+        self._ctx, self._unit_of = {}, {}
         for unit in units:
+            for item in unit:
+                self._unit_of[item] = unit
             if len(unit) == 1:
-                box.append(self._tab(unit[0], current, None, open_paths))
+                tab = self._tab(unit[0], current, None, open_paths)
+                self._ctx[tab] = (unit[0], tab, False)
+                box.append(tab)
                 continue
             key = keys[unit[0]]
             if key in self.collapsed:
-                box.append(self._folded(key, unit, current, open_paths))
+                tab = self._folded(key, unit, current, open_paths)
+                self._ctx[tab] = (unit[0], tab, False)
+                box.append(tab)
                 continue
             classes = ["termgroup", "current"] if current in unit else ["termgroup"]
             group = Gtk.Box(spacing=2, css_classes=classes)
-            group.append(self._group_head(key, unit))
+            self._drop_target(group)
+            self._ctx[group] = (unit[0], group, False)
+            head = self._group_head(key, unit)
+            self._ctx[head] = (unit[0], group, False)
+            group.append(head)
             for item in unit:
-                group.append(self._tab(item, current, key, open_paths))
+                tab = self._tab(item, current, key, open_paths)
+                self._ctx[tab] = (item, group, True)
+                group.append(tab)
             self._menu_on(group, key, unit, open_paths)
             box.append(group)
 
@@ -535,7 +551,8 @@ class TerminalPanel:
         head = Gtk.Button(child=content, css_classes=["flat", "termgroup-head"],
                           tooltip_text=self.win.display_path(key))
         head.connect("clicked", lambda *_a: self._pick(max(unit, key=self._last_used)))
-        self._draggable(head, head, unit[0], whole=True)
+        self._drag_source(head, unit[0], whole=True)
+        self._drop_target(head)
         return head
 
     def _tab(self, item, current, key: str | None, open_paths: list[str]) -> Gtk.Widget:
@@ -564,7 +581,8 @@ class TerminalPanel:
         close.connect("clicked", lambda *_a: self._ask_close(session))
         tab.append(btn)
         tab.append(close)
-        self._draggable(btn, tab, session)
+        self._drag_source(btn, session)
+        self._drop_target(tab)
         return tab
 
     def _look(self, item, key: str | None, open_paths: list[str]) -> tuple[str, list[str], str]:
@@ -616,7 +634,8 @@ class TerminalPanel:
                          tooltip_text=self._tip(shown) + "\n" + _("Right-click to pick a tab or unfold"))
         btn.connect("clicked", lambda *_a: self._pick(shown))
         tab.append(btn)
-        self._draggable(btn, tab, unit[0], whole=True)
+        self._drag_source(btn, unit[0], whole=True)
+        self._drop_target(tab)
         self._menu_on(tab, key, unit, open_paths, shown)
         return tab
 
@@ -691,46 +710,90 @@ class TerminalPanel:
 
     # ---- dragging tabs (D109) -------------------------------------------
 
-    def _draggable(self, handle: Gtk.Widget, area: Gtk.Widget, item, whole: bool = False) -> None:
-        """*handle* starts a drag of *item* (or its whole group); a drop on
-        *area* puts the dragged tab before or after it."""
+    def _drag_source(self, handle: Gtk.Widget, item, whole: bool = False) -> None:
+        """*handle* drags *item*, or with *whole* its group."""
         source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
-        source.connect("prepare", lambda *_a: Gdk.ContentProvider.new_for_value(TabRef(item, whole)))
-        source.connect("drag-begin", self._drag_begin, area)
+        source.connect("prepare", self._drag_prepare, item, whole)
+        source.connect("drag-begin", self._drag_begin)
         source.connect("drag-end", self._drag_end)
         handle.add_controller(source)
+
+    def _drop_target(self, area: Gtk.Widget) -> None:
+        """A drop on *area*; what it means is looked up in `_ctx` at the
+        time, as file tabs keep their widget while their group changes."""
         target = Gtk.DropTarget.new(TabRef, Gdk.DragAction.MOVE)
         target.connect("motion", self._drag_motion, area)
-        target.connect("leave", lambda *_a: self._drop_mark(area, None))
-        target.connect("drop", self._dropped_tab, area, item, whole)
+        target.connect("leave", lambda *_a: self._drop_mark(None, None))
+        target.connect("drop", self._dropped_tab, area)
         area.add_controller(target)
 
-    def _drag_begin(self, source, _drag, area) -> None:
+    def _drag_prepare(self, _source, _x, _y, item, whole):
+        self.drag_ref = TabRef(item, whole)
+        return Gdk.ContentProvider.new_for_value(self.drag_ref)
+
+    def _drag_begin(self, source, _drag) -> None:
         self.dragging = True
-        source.set_icon(Gtk.WidgetPaintable.new(area), 0, 0)
+        ref, widget = self.drag_ref, source.get_widget()
+        # The picture under the pointer is what moves: the group or the tab.
+        shown = widget.get_parent() or widget
+        if ref is not None and ref.whole:
+            shown = next((w for w, c in self._ctx.items() if c[0] is ref.item and c[1] is w), shown)
+        source.set_icon(Gtk.WidgetPaintable.new(shown), 0, 0)
 
     def _drag_end(self, *_a) -> None:
         self.dragging = False
+        self.drag_ref = None
+        self._drop_mark(None, None)
         GLib.idle_add(lambda: self._fill_tabs() and False)
 
-    def _drag_motion(self, _target, x, _y, area):
-        self._drop_mark(area, x > area.get_width() / 2)
+    def _drop_plan(self, area: Gtk.Widget, x: float, y: float):
+        """Where the dragged tab would land over *area*: (widget to mark,
+        tab to drop on, after it, whole group), or None where it cannot go.
+        A group's tab stays in its group and marks only its siblings; a
+        group or a lone tab marks only groups and lone tabs (maintainer)."""
+        ref, ctx = self.drag_ref, self._ctx.get(area)
+        if ref is None or ctx is None:
+            return None
+        item, unit_area, member = ctx
+        src_unit = self._unit_of.get(ref.item, [ref.item])
+        if ref.whole or len(src_unit) == 1:
+            if item in src_unit:
+                return None
+            if unit_area is not area:
+                ok, point = area.compute_point(unit_area, Graphene.Point().init(x, y))
+                if not ok:
+                    return None
+                x = point.x
+            return unit_area, item, x > unit_area.get_width() / 2, True
+        if not member or item is ref.item or item not in src_unit:
+            return None
+        return area, item, x > area.get_width() / 2, False
+
+    def _drag_motion(self, _target, x, y, area):
+        plan = self._drop_plan(area, x, y)
+        if plan is None:
+            self._drop_mark(None, None)
+            return 0
+        self._drop_mark(plan[0], plan[2])
         return Gdk.DragAction.MOVE
 
-    @staticmethod
-    def _drop_mark(area: Gtk.Widget, after: bool | None) -> None:
-        area.remove_css_class("drop-before")
-        area.remove_css_class("drop-after")
-        if after is not None:
-            area.add_css_class("drop-after" if after else "drop-before")
+    def _drop_mark(self, widget: Gtk.Widget | None, after: bool | None) -> None:
+        """One mark at a time: the edge where the tab would land."""
+        if self._marked is not None:
+            self._marked.remove_css_class("drop-before")
+            self._marked.remove_css_class("drop-after")
+        self._marked = widget
+        if widget is not None:
+            widget.add_css_class("drop-after" if after else "drop-before")
 
-    def _dropped_tab(self, _target, ref, x, _y, area, dst, whole_dst) -> bool:
-        self._drop_mark(area, None)
-        if not isinstance(ref, TabRef):
+    def _dropped_tab(self, _target, ref, x, y, area) -> bool:
+        plan = self._drop_plan(area, x, y)
+        self._drop_mark(None, None)
+        if not isinstance(ref, TabRef) or plan is None:
             return False
+        _widget, dst, after, whole = plan
         keys = {item: self._group(item) for item in self.order}
-        self.order = move_tab(self.order, keys.get, ref.item, dst, x > area.get_width() / 2,
-                              whole_src=ref.whole, whole_dst=whole_dst)
+        self.order = move_tab(self.order, keys.get, ref.item, dst, after, whole_src=whole)
         # Rebuilt once the drag has ended: its source widget is in the row.
         return True
 

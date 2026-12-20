@@ -9,7 +9,9 @@ Last update: 2026-12-21.
   root: two root shells, a subfolder shell and a README in one repo group,
   a plain folder alone; fake `claude` and `opencode` processes detected;
   folded tab, its menu and picking a member; drag value and drop order.
-  A real mouse drag is not tried yet: the maintainer's check.
+  Then (maintainer): a group's tab no longer leaves its group and marks
+  only its siblings; a dragged group or lone tab marks only whole groups
+  and lone tabs. Checked by `_drop_plan` over every tab widget in GTK.
 - 2026-12-15: D108 selected repo actions. Verified switching between
   commit and push targets and clearing the action from a GTK list.
 - 2026-12-15: D107 grouped the header overview by repo. Verified both

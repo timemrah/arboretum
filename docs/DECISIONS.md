@@ -1130,8 +1130,11 @@ All tabs of a project, terminals and files alike, sit together in one
 outline headed by the project's mark and name, at the place of its first
 tab. The project is the tree repo containing the tab, else its git work
 tree, else the terminal's folder or the file's parent. Tabs are dragged to
-reorder: inside a project one tab moves, across projects (or by the
-group's header) the whole group moves, so a project never splits.
+reorder. A group's tab moves only inside its group, and only its siblings
+show where it would land. A group (dragged by its header or folded tab) or
+a lone tab moves among groups and lone tabs, and the landing mark is on
+the whole group's edge, never between its inner tabs (maintainer,
+2026-12-21).
 Right-click folds a group into one tab showing the tab on screen, or the
 last used; right-click on the folded tab picks which one it shows, or
 unfolds it. A terminal running Claude Code, Codex or OpenCode in its
