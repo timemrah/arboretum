@@ -1135,9 +1135,10 @@ show where it would land. A group (dragged by its header or folded tab) or
 a lone tab moves among groups and lone tabs, and the landing mark is on
 the whole group's edge, never between its inner tabs (maintainer,
 2026-12-21).
-Right-click folds a group into one tab showing the tab on screen, or the
-last used; right-click on the folded tab picks which one it shows, or
-unfolds it. A terminal running Claude Code, Codex or OpenCode in its
+A double-click on a group's header folds it into one tab showing the tab
+on screen, or the last used, with a drop-down arrow listing its tabs to
+pick the one shown; a double-click on the folded tab unfolds it. No
+right-click menu (maintainer, 2026-12-21). A terminal running Claude Code, Codex or OpenCode in its
 foreground shows that program's icon (Claude's own drawings, not the
 vendors' logos); VTE reports nothing when a program starts, so the
 foreground process group is read from /proc every 1.5 s. Order and folding

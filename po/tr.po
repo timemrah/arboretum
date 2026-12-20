@@ -1063,17 +1063,17 @@ msgstr "Uygulama başlatıcısı oluşturulurken kurulum durdu."
 msgid "Arboretum could not be removed completely."
 msgstr "Arboretum tamamen kaldırılamadı."
 
-msgid "Unfold Group"
-msgstr "Grubu Aç"
-
-msgid "Fold Group Into One Tab"
-msgstr "Grubu Tek Sekmeye Topla"
-
 msgid "Tabs in this group"
 msgstr "Bu gruptaki sekmeler"
 
-msgid "Right-click to pick a tab or unfold"
-msgstr "Sekme seçmek ya da grubu açmak için sağ tıklayın"
-
 msgid "{program} is running"
 msgstr "{program} çalışıyor"
+
+msgid "Double-click to fold the group"
+msgstr "Grubu tek sekmeye toplamak için çift tıklayın"
+
+msgid "Double-click to unfold the group"
+msgstr "Grubu açmak için çift tıklayın"
+
+msgid "Show a tab of this group"
+msgstr "Bu gruptan bir sekme göster"

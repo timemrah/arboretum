@@ -517,6 +517,9 @@ msgstr ""
 msgid "Paste"
 msgstr ""
 
+msgid "Double-click to fold the group"
+msgstr ""
+
 msgid "Close this terminal?"
 msgstr ""
 
@@ -544,10 +547,7 @@ msgstr ""
 msgid "Close Terminal"
 msgstr ""
 
-msgid "Unfold Group"
-msgstr ""
-
-msgid "Fold Group Into One Tab"
+msgid "Show a tab of this group"
 msgstr ""
 
 msgid "No folder selected"
@@ -559,7 +559,7 @@ msgstr ""
 msgid "Tabs in this group"
 msgstr ""
 
-msgid "Right-click to pick a tab or unfold"
+msgid "Double-click to unfold the group"
 msgstr ""
 
 msgid "A program is still running in it ({path}). Closing the terminal ends the program."

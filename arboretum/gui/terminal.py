@@ -283,12 +283,8 @@ class TerminalPanel:
             a.connect("activate", lambda *_a, fn=fn: fn())
             group.add_action(a)
         self.view.insert_action_group("term", group)
-        # The tab row's right-click menu.
+        # A folded group's drop-down: the tab it shows.
         tabs = Gio.SimpleActionGroup()
-        for name, fn in (("collapse", self._collapse), ("expand", self._expand)):
-            a = Gio.SimpleAction.new(name, GLib.VariantType("s"))
-            a.connect("activate", lambda _a, v, fn=fn: fn(v.get_string()))
-            tabs.add_action(a)
         self.show_action = Gio.SimpleAction.new_stateful("show", GLib.VariantType("i"), GLib.Variant("i", -1))
         self.show_action.connect("change-state", self._show_member)
         tabs.add_action(self.show_action)
@@ -524,7 +520,6 @@ class TerminalPanel:
                 tab = self._tab(item, current, key, open_paths)
                 self._ctx[tab] = (item, group, True)
                 group.append(tab)
-            self._menu_on(group, key, unit, open_paths)
             box.append(group)
 
     def _root_name(self) -> str:
@@ -548,9 +543,10 @@ class TerminalPanel:
         content = Gtk.Box(spacing=6)
         content.append(Gtk.Image(icon_name=icon, css_classes=[c for c in classes if c != "folder-mark"]))
         content.append(tab_label(Path(key).name if key else self._root_name(), 20))
-        head = Gtk.Button(child=content, css_classes=["flat", "termgroup-head"],
-                          tooltip_text=self.win.display_path(key))
+        tip = self.win.display_path(key) + "\n" + _("Double-click to fold the group")
+        head = Gtk.Button(child=content, css_classes=["flat", "termgroup-head"], tooltip_text=tip)
         head.connect("clicked", lambda *_a: self._pick(max(unit, key=self._last_used)))
+        self._on_double_click(head, lambda: self._collapse(key))
         self._drag_source(head, unit[0], whole=True)
         self._drop_target(head)
         return head
@@ -614,9 +610,10 @@ class TerminalPanel:
     # ---- folded groups (D109) -------------------------------------------
 
     def _folded(self, key: str, unit: list, current, open_paths: list[str]) -> Gtk.Widget:
-        """A group folded into one tab: the project, then the member shown
-        on clicking, which is the one on screen or else the last used. The
-        right-click menu picks another member."""
+        """A group folded into one tab (maintainer): the project, then the
+        member shown on clicking, which is the one on screen or else the
+        last used; the arrow beside it lists the members to pick another.
+        A double-click unfolds it."""
         shown = current if current in unit else max(unit, key=self._last_used)
         mark, mark_classes, _tip = self._mark_info(key)
         icon, classes, label = self._look(shown, key, open_paths)
@@ -631,49 +628,42 @@ class TerminalPanel:
         classes = ["termtab", "termgroup", "folded"] + (["current"] if current in unit else [])
         tab = Gtk.Box(css_classes=classes)
         btn = Gtk.Button(child=content, css_classes=["flat"],
-                         tooltip_text=self._tip(shown) + "\n" + _("Right-click to pick a tab or unfold"))
+                         tooltip_text=self._tip(shown) + "\n" + _("Double-click to unfold the group"))
         btn.connect("clicked", lambda *_a: self._pick(shown))
+        self._on_double_click(btn, lambda: self._expand(key))
         tab.append(btn)
+        tab.append(self._members_button(key, unit, shown, open_paths))
         self._drag_source(btn, unit[0], whole=True)
         self._drop_target(tab)
-        self._menu_on(tab, key, unit, open_paths, shown)
         return tab
 
-    def _menu_on(self, widget: Gtk.Widget, key: str, unit: list, open_paths: list[str], shown=None) -> None:
-        """Right-click on a group: fold it; on a folded group: pick the tab
-        it shows, or unfold it."""
-        click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
-        click.connect("pressed", self._open_menu, widget, key, unit, open_paths, shown)
-        widget.add_controller(click)
-
-    def _open_menu(self, gesture, _n, x, y, widget, key, unit, open_paths, shown) -> None:
-        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+    def _members_button(self, key: str, unit: list, shown, open_paths: list[str]) -> Gtk.Widget:
         menu = Gio.Menu()
-        if key in self.collapsed:
-            members = Gio.Menu()
-            for item in unit:
-                icon, _classes, label = self._look(item, key, open_paths)
-                if isinstance(item, Session):
-                    agent = self.agents.get(item)
-                    label = f"{AGENT_NAMES[agent] if agent else _('Terminal')} {label}"
-                entry = Gio.MenuItem.new(label, None)
-                entry.set_action_and_target_value("tabs.show", GLib.Variant("i", self.order.index(item)))
-                entry.set_icon(Gio.ThemedIcon.new(icon))
-                members.append_item(entry)
-            menu.append_section(None, members)
-            index = self.order.index(shown) if shown in self.order else -1
-            self.show_action.set_state(GLib.Variant("i", index))
-            menu.append(_("Unfold Group"), f"tabs.expand::{key}")
-        else:
-            menu.append(_("Fold Group Into One Tab"), f"tabs.collapse::{key}")
-        popover = Gtk.PopoverMenu.new_from_model(menu)
-        popover.set_has_arrow(False)
-        popover.set_parent(widget)
-        rect = Gdk.Rectangle()
-        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
-        popover.set_pointing_to(rect)
-        popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
-        popover.popup()
+        for item in unit:
+            icon, _classes, label = self._look(item, key, open_paths)
+            if isinstance(item, Session):
+                agent = self.agents.get(item)
+                label = f"{AGENT_NAMES[agent] if agent else _('Terminal')} {label}"
+            entry = Gio.MenuItem.new(label, None)
+            entry.set_action_and_target_value("tabs.show", GLib.Variant("i", self.order.index(item)))
+            entry.set_icon(Gio.ThemedIcon.new(icon))
+            menu.append_item(entry)
+        arrow = Gtk.MenuButton(icon_name="pan-down-symbolic", menu_model=menu, valign=Gtk.Align.CENTER,
+                               css_classes=["flat", "circular", "termtab-close"],
+                               tooltip_text=_("Show a tab of this group"))
+        # The radio mark belongs to this group's shown tab; the action is
+        # shared by every folded group, so it is set as the list opens.
+        index = self.order.index(shown) if shown in self.order else -1
+        arrow.get_popover().connect("show", lambda *_a: self.show_action.set_state(GLib.Variant("i", index)))
+        return arrow
+
+    @staticmethod
+    def _on_double_click(widget: Gtk.Widget, fn) -> None:
+        """*fn* on a double-click, after the click itself has been handled:
+        it rebuilds the tab row, the clicked widget included."""
+        click = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        click.connect("pressed", lambda _g, n, _x, _y: n == 2 and GLib.idle_add(lambda: fn() and False))
+        widget.add_controller(click)
 
     def _collapse(self, key: str) -> None:
         self.collapsed.add(key)
