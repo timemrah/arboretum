@@ -94,6 +94,15 @@ AGENT_PACKAGES = {"claude-code": "claude"}
 AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
 AGENT_ICONS = {a: f"arboretum-{a}" for a in AGENT_NAMES}
 INTERPRETERS = {"node", "nodejs", "bun", "deno"}
+# What the offer page's agent buttons type into a new shell (maintainer,
+# D110): each agent with its own "ask nothing" switch, as the maintainer
+# runs them. Typed rather than spawned, so quitting the agent leaves the
+# shell open in the folder.
+AGENT_COMMANDS = {
+    "claude": "claude --dangerously-skip-permissions",
+    "codex": "codex --yolo",
+    "opencode": "opencode --yolo",
+}
 
 
 def _stem(arg: str) -> str:
@@ -184,6 +193,7 @@ class Session:
     # Identity survives late VTE callbacks even when a number is reused.
     path: str
     number: int
+    command: str | None = None      # typed in once the shell has started (D110)
 
 
 class TerminalPanel:
@@ -264,10 +274,23 @@ class TerminalPanel:
             css_classes=["compact"]), "none")
         # A folder without a shell offers one; clicking through folders on the
         # way somewhere must not leave a shell in each (maintainer, D66).
-        self.open_btn = Gtk.Button(label=_("Open Terminal"), halign=Gtk.Align.CENTER,
+        self.open_btn = Gtk.Button(label=_("Open Terminal"),
                                    css_classes=["pill", "suggested-action"])
         self.open_btn.connect("clicked", lambda *_a: self._open(self.current))
-        self.offer = Adw.StatusPage(icon_name="utilities-terminal-symbolic", child=self.open_btn,
+        # Starting a coding agent in the folder is one click (D110).
+        # A column of equal buttons: fits the narrowest panel unchanged.
+        agents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, homogeneous=True)
+        for agent, command in AGENT_COMMANDS.items():
+            content = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+            content.append(Gtk.Image(icon_name=AGENT_ICONS[agent]))
+            content.append(Gtk.Label(label=AGENT_NAMES[agent]))
+            btn = Gtk.Button(child=content, tooltip_text=command, css_classes=["pill"])
+            btn.connect("clicked", lambda *_a, c=command: self._open(self.current, c))
+            agents.append(btn)
+        offer_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER)
+        offer_box.append(self.open_btn)
+        offer_box.append(agents)
+        self.offer = Adw.StatusPage(icon_name="utilities-terminal-symbolic", child=offer_box,
                                     css_classes=["compact"])
         self.stack.add_named(self.offer, "offer")
         again = Gtk.Button(label=_("Open Again"), halign=Gtk.Align.CENTER, css_classes=["pill"])
@@ -444,12 +467,13 @@ class TerminalPanel:
         if focus:
             self.terms[session].grab_focus()
 
-    def _open(self, path: str | None) -> None:
-        """Open Terminal (D66): start the folder's shell and go to it."""
+    def _open(self, path: str | None, command: str | None = None) -> None:
+        """Open Terminal (D66): start the folder's shell and go to it, with
+        *command* typed in once it runs (D110)."""
         if path is None or path != self.current:
             return
         number = 1 + max((s.number for s in self.terms if s.path == path), default=0)
-        if self._start(Session(path, number)) is None:
+        if self._start(Session(path, number, command)) is None:
             return
         self._show(path, focus=True)
 
@@ -944,8 +968,20 @@ class TerminalPanel:
             return
         if error is None:
             self.pids[session] = pid
+            if session.command:
+                self._type_when_ready(self.terms[session], session.command)
         else:
             self._finish(session, error)
+
+    @staticmethod
+    def _type_when_ready(term, command: str) -> None:
+        """Type *command* once the shell shows something (its prompt): typed
+        earlier, the tty echoes it before the prompt and the line shows
+        twice."""
+        def ready(*_a):
+            term.disconnect(handler)
+            term.feed_child((command + "\n").encode())
+        handler = term.connect("contents-changed", ready)
 
     def _exited(self, _term, _status, session) -> None:
         self.pids.pop(session, None)

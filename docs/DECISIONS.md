@@ -1143,3 +1143,16 @@ foreground shows that program's icon (Claude's own drawings, not the
 vendors' logos); VTE reports nothing when a program starts, so the
 foreground process group is read from /proc every 1.5 s. Order and folding
 live only as long as the shells do.
+
+## D110 — Start a coding agent from the terminal offer (maintainer, 2026-12-21)
+
+Below Open Terminal, the offer page has Claude Code, Codex and OpenCode
+buttons. Each opens a new shell in the folder and types the agent's
+command as the maintainer runs it: `claude --dangerously-skip-permissions`,
+`codex --yolo`, `opencode --yolo`. The command is typed into the shell,
+not spawned instead of it, so quitting the agent leaves a shell in the
+folder; it is typed once the shell first draws (its prompt), since typing
+earlier made the tty echo the line twice. The buttons are always shown:
+the app's PATH can lack the user's (node version managers), so a missing
+agent is reported by the shell. The commands are fixed in
+`terminal.AGENT_COMMANDS`; making them a setting waits until asked.

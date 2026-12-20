@@ -3,6 +3,10 @@
 Last update: 2026-12-21.
 
 ## Done
+- 2026-12-21: D110 Claude Code, Codex and OpenCode buttons under Open
+  Terminal. Verified in broadway: the shell starts in the folder, the
+  command is typed once after the prompt, the tab takes the agent's icon;
+  buttons in one column at 360 px.
 - 2026-12-21: D109 panel tabs grouped by project, dragged to reorder,
   folded into one tab, and Claude Code / Codex / OpenCode
   icons on terminals running them. Verified in broadway with a scratch

@@ -236,6 +236,41 @@ def test_tabs_of_one_project_stay_together_and_move_by_drag():
     assert move(order, group, "gone", "a1", after=True) == ["a1", "a2", "b1", "b2", "f"]
 
 
+def test_agent_button_types_its_command_once_the_shell_runs():
+    # D110: the shell starts in the folder, then the agent's command is typed.
+    from unittest.mock import Mock
+
+    from arboretum.gui import terminal
+
+    panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
+    panel.current = "WEB/app"
+    panel.terms, panel.pids = {}, {}
+    panel._show = Mock()
+    started = []
+
+    def start(session):
+        started.append(session)
+        panel.terms[session] = Mock()
+        return panel.terms[session]
+
+    panel._start = start
+    panel._open("WEB/app", terminal.AGENT_COMMANDS["claude"])
+    panel._open("WEB/app")
+    agent, plain = started
+    assert agent.command == "claude --dangerously-skip-permissions" and plain.command is None
+    panel._spawned(None, 4242, None, agent)
+    panel._spawned(None, 4243, None, plain)
+    term = panel.terms[agent]
+    term.feed_child.assert_not_called()             # not before the prompt
+    _signal, ready = term.connect.call_args.args
+    ready(term)
+    term.feed_child.assert_called_once_with(b"claude --dangerously-skip-permissions\n")
+    term.disconnect.assert_called_once()
+    panel.terms[plain].connect.assert_not_called()
+    assert terminal.AGENT_COMMANDS["codex"] == "codex --yolo"
+    assert terminal.AGENT_COMMANDS["opencode"] == "opencode --yolo"
+
+
 def test_same_folder_sessions_survive_switch_close_and_late_exit():
     from unittest.mock import Mock
 
