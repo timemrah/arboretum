@@ -121,3 +121,5 @@ def test_git_folder_tells_repos_from_plain_folders(tmp_path, make_remote):
     for rel in ("WEB/site", "WEB/project", "WEB", ""):       # not downloaded, plain, root
         assert not browse.git_folder(root, rel)
     assert not browse.git_folder(root, "WEB/link")           # symlink: refused
+    assert browse.git_top(root, "WEB/lib/src") == "WEB/lib"
+    assert browse.git_top(root, "WEB/lib") == "WEB/lib"

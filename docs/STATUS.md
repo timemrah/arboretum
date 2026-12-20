@@ -1,8 +1,15 @@
 # Status
 
-Last update: 2026-12-15.
+Last update: 2026-12-21.
 
 ## Done
+- 2026-12-21: D109 panel tabs grouped by project, dragged to reorder,
+  folded into one tab by right-click, and Claude Code / Codex / OpenCode
+  icons on terminals running them. Verified in broadway with a scratch
+  root: two root shells, a subfolder shell and a README in one repo group,
+  a plain folder alone; fake `claude` and `opencode` processes detected;
+  folded tab, its menu and picking a member; drag value and drop order.
+  A real mouse drag is not tried yet: the maintainer's check.
 - 2026-12-15: D108 selected repo actions. Verified switching between
   commit and push targets and clearing the action from a GTK list.
 - 2026-12-15: D107 grouped the header overview by repo. Verified both

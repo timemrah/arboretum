@@ -1122,3 +1122,20 @@ The left action in the folder bar targets the selected downloaded repo
 or, when browsing inside a repo, the containing repo. Resolve the target
 again when asynchronous statuses arrive so a previous selection cannot
 take over. The right-side folder controls retain their existing scope.
+
+## D109 — Group, fold and reorder panel tabs by project (maintainer, 2026-12-21)
+
+Several terminals and files of one repo were scattered along the tab row.
+All tabs of a project, terminals and files alike, sit together in one
+outline headed by the project's mark and name, at the place of its first
+tab. The project is the tree repo containing the tab, else its git work
+tree, else the terminal's folder or the file's parent. Tabs are dragged to
+reorder: inside a project one tab moves, across projects (or by the
+group's header) the whole group moves, so a project never splits.
+Right-click folds a group into one tab showing the tab on screen, or the
+last used; right-click on the folded tab picks which one it shows, or
+unfolds it. A terminal running Claude Code, Codex or OpenCode in its
+foreground shows that program's icon (Claude's own drawings, not the
+vendors' logos); VTE reports nothing when a program starts, so the
+foreground process group is read from /proc every 1.5 s. Order and folding
+live only as long as the shells do.

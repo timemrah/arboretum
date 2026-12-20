@@ -148,6 +148,22 @@ def open_terminal(path: str) -> None:
                      close_fds=True)
 
 
+def process_command(pid: int) -> tuple[str, list[str]] | None:
+    """The short name and argv of process *pid*, or None where it cannot be
+    read: names the program running in a terminal tab (D109). Linux reads
+    /proc; the VTE panel exists nowhere else."""
+    if IS_WINDOWS or IS_MACOS:
+        return None
+    try:
+        with open(f"/proc/{pid}/comm", "rb") as f:
+            comm = f.read().decode(errors="replace").strip()
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+    except OSError:
+        return None
+    return comm, argv
+
+
 # --- paths -----------------------------------------------------------------
 
 def is_link(p: Path) -> bool:

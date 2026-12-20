@@ -11,11 +11,11 @@ import os
 import shlex
 import signal
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
-from arboretum import browse, disk, paths
+from arboretum import browse, disk, paths, system
 from arboretum.gui import dialogs, labels
 from arboretum.gui.editor import Editor, FileTab, apply_scheme
 from arboretum.gui.i18n import _
@@ -86,6 +86,103 @@ def tabs_wanted(open_paths: list[str], current: str | None) -> bool:
     return len(open_paths) > 1 or (len(open_paths) == 1 and current not in open_paths)
 
 
+# Programs whose own icon a terminal tab shows while they run (D109), by the
+# names their processes go by: the command itself, or the script a node or
+# bun launcher runs (codex.js; claude-code/cli.js in older installs).
+AGENTS = {"claude": "claude", "codex": "codex", "opencode": "opencode"}
+AGENT_PACKAGES = {"claude-code": "claude"}
+AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
+AGENT_ICONS = {a: f"arboretum-{a}" for a in AGENT_NAMES}
+INTERPRETERS = {"node", "nodejs", "bun", "deno"}
+
+
+def _stem(arg: str) -> str:
+    name = PurePosixPath(arg).name
+    for ext in (".js", ".mjs", ".cjs", ".exe"):
+        name = name.removesuffix(ext)
+    return name
+
+
+def agent_of(comm: str, argv: list[str]) -> str | None:
+    """Which coding agent a process is, from its short name and argv. A
+    script's name counts only under an interpreter, so `vim codex.md` stays
+    a vim."""
+    words = [comm]
+    if argv:
+        words.append(_stem(argv[0]))
+        if comm in INTERPRETERS or _stem(argv[0]) in INTERPRETERS:
+            script = next((a for a in argv[1:] if not a.startswith("-")), None)
+            if script:
+                words.append(_stem(script))
+                words += [AGENT_PACKAGES[p] for p in PurePosixPath(script).parts if p in AGENT_PACKAGES]
+    for word in words:
+        if word in AGENTS:
+            return AGENTS[word]
+    return None
+
+
+def tab_units(order: list, group_of) -> list[list]:
+    """The tab row as drawn (D109): every tab of one project together, at
+    the place of the project's first tab, in the order the user left them."""
+    units: list[list] = []
+    at: dict = {}
+    for item in order:
+        key = group_of(item)
+        if key in at:
+            units[at[key]].append(item)
+        else:
+            at[key] = len(units)
+            units.append([item])
+    return units
+
+
+def move_tab(order: list, group_of, src, dst, after: bool,
+             whole_src: bool = False, whole_dst: bool = False) -> list:
+    """The tab order after dropping *src* before or *after* *dst*. Inside
+    a project a tab moves alone; across projects, or from a group's header,
+    the whole group moves, since a project's tabs always stay together.
+    Dropping a tab on its own group's header puts it first or last."""
+    units = tab_units(order, group_of)
+
+    def flat():
+        return [x for u in units for x in u]
+
+    if src is dst or not any(src in u for u in units) or not any(dst in u for u in units):
+        return flat()
+    su = next(u for u in units if src in u)
+    du = next(u for u in units if dst in u)
+    if su is du:
+        if whole_src:
+            return flat()
+        su.remove(src)
+        if whole_dst:
+            su.insert(len(su) if after else 0, src)
+        else:
+            su.insert(su.index(dst) + (1 if after else 0), src)
+        return flat()
+    units.remove(su)
+    units.insert(units.index(du) + (1 if after else 0), su)
+    return flat()
+
+
+class TabRef(GObject.Object):
+    """What a dragged tab carries: a type of its own, so neither the shell
+    nor a text editor takes the drop as text."""
+
+    def __init__(self, item, whole: bool):
+        super().__init__()
+        self.item = item
+        self.whole = whole
+
+
+def tab_label(text: str, most: int):
+    """A tab's name: cut only past 12 letters, so a crowded tab row
+    scrolls rather than turn short names into dots."""
+    if len(text) <= 12:
+        return Gtk.Label(label=text)
+    return Gtk.Label(label=text, ellipsize=Pango.EllipsizeMode.END, width_chars=12, max_width_chars=most)
+
+
 @dataclass(eq=False)
 class Session:
     # Identity survives late VTE callbacks even when a number is reused.
@@ -112,6 +209,15 @@ class TerminalPanel:
         self.shown = False
         self.files: list[FileTab] = []
         self.active_file: FileTab | None = None
+        # Every tab, terminals and files, in the order the user arranged
+        # them by dragging (D109); `used` is the same tabs, last used last.
+        self.order: list = []
+        self.used: list = []
+        self.agents: dict[Session, str | None] = {}     # coding agent in front
+        self.dragging = False
+        self._poll_id = None
+        # Groups the user folded into one tab, by project (D109).
+        self.collapsed: set[str] = set()
 
         # The header reads like the folder's row in the list: mark, name and
         # badges side by side at the left (D53, D67), so the badges no longer
@@ -175,6 +281,16 @@ class TerminalPanel:
             a.connect("activate", lambda *_a, fn=fn: fn())
             group.add_action(a)
         self.view.insert_action_group("term", group)
+        # The tab row's right-click menu.
+        tabs = Gio.SimpleActionGroup()
+        for name, fn in (("collapse", self._collapse), ("expand", self._expand)):
+            a = Gio.SimpleAction.new(name, GLib.VariantType("s"))
+            a.connect("activate", lambda _a, v, fn=fn: fn(v.get_string()))
+            tabs.add_action(a)
+        self.show_action = Gio.SimpleAction.new_stateful("show", GLib.VariantType("i"), GLib.Variant("i", -1))
+        self.show_action.connect("change-state", self._show_member)
+        tabs.add_action(self.show_action)
+        self.view.insert_action_group("tabs", tabs)
         self.menu = Gio.Menu()
         self.menu.append(_("Copy"), "term.copy")
         self.menu.append(_("Paste"), "term.paste")
@@ -225,12 +341,16 @@ class TerminalPanel:
                 return False
             tab = Editor(self, doc)
         self.files.append(tab)
+        self.order.append(tab)
+        if hasattr(tab.tab, "get_first_child"):
+            self._draggable(tab.tab.get_first_child(), tab.tab, tab)
         self.stack.add_child(tab.page)
         self.show_file(tab)
         return True
 
     def show_file(self, tab: FileTab) -> None:
         self.active_file = tab
+        self._touch(tab)
         self.current = None
         self.kind.set_from_icon_name(tab.icon)
         self.kind.set_css_classes([])
@@ -247,6 +367,7 @@ class TerminalPanel:
 
     def close_file(self, tab: FileTab) -> None:
         self.files.remove(tab)
+        self._forget(tab)
         self.stack.remove(tab.page)
         if self.active_file is not tab:
             self._fill_tabs()
@@ -345,6 +466,7 @@ class TerminalPanel:
             return
         self.recent.remove(session)
         self.recent.append(session)
+        self._touch(session)
         path = session.path
         if not paths.is_within(self.win.cwd, path):
             self.win.reveal(path)
@@ -359,42 +481,291 @@ class TerminalPanel:
             box.remove(child)
         active = self._selected(self.current)
         self.new_btn.set_visible(active is not None)
-        paths = [s.path for s in self.terms]
+        open_paths = [s.path for s in self.terms]
         page = self.active_file.page if self.active_file else None
         modes = page.stack if isinstance(page, MarkdownPage) else None
         self.mode_switch.set_stack(modes)
         self.mode_switch.set_visible(modes is not None)
         self.save_btn.set_visible(isinstance(self.active_file, Editor))
-        shown = bool(self.files) or tabs_wanted(paths, self.current)
+        shown = bool(self.files) or tabs_wanted(open_paths, self.current)
         self.tab_row.set_visible(shown)
         if not shown:
             return
-        root_name = Path(self.win.ws.cfg.root).name if self.win.ws.cfg.root else ""
-        for session in self.terms:
-            path = session.path
-            icon, classes, _tip = self._mark_info(path)
-            content = Gtk.Box(spacing=6)
-            content.append(Gtk.Image(icon_name=icon, css_classes=[c for c in classes if c != "folder-mark"]))
-            content.append(Gtk.Label(label=Path(path).name if path else root_name,
-                                     ellipsize=Pango.EllipsizeMode.END, max_width_chars=20))
-            if paths.count(path) > 1:
-                content.append(Gtk.Label(label=str(session.number)))
-            tab = Gtk.Box(css_classes=["termtab", "current"] if session is active else ["termtab"])
-            btn = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=self.win.display_path(path))
-            btn.connect("clicked", lambda *_a, p=session: self._switch(p))
-            close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
-                               css_classes=["flat", "circular", "termtab-close"],
-                               tooltip_text=_("Close Terminal"))
-            close.connect("clicked", lambda *_a, p=session: self._ask_close(p))
-            tab.append(btn)
-            tab.append(close)
-            box.append(tab)
-        for file in self.files:
-            if file is self.active_file:
-                file.tab.add_css_class("current")
+        current = self.active_file or active
+        keys = {item: self._group(item) for item in self.order}
+        units = tab_units(self.order, keys.get)
+        self.collapsed &= {keys[u[0]] for u in units if len(u) > 1}
+        for unit in units:
+            if len(unit) == 1:
+                box.append(self._tab(unit[0], current, None, open_paths))
+                continue
+            key = keys[unit[0]]
+            if key in self.collapsed:
+                box.append(self._folded(key, unit, current, open_paths))
+                continue
+            classes = ["termgroup", "current"] if current in unit else ["termgroup"]
+            group = Gtk.Box(spacing=2, css_classes=classes)
+            group.append(self._group_head(key, unit))
+            for item in unit:
+                group.append(self._tab(item, current, key, open_paths))
+            self._menu_on(group, key, unit, open_paths)
+            box.append(group)
+
+    def _root_name(self) -> str:
+        return Path(self.win.ws.cfg.root).name if self.win.ws.cfg.root else ""
+
+    def _group(self, item) -> str:
+        """The project a tab belongs to (D109): the tree repo containing it,
+        else the git work tree, else the terminal's folder or the file's."""
+        ws = self.win.ws
+        path = item.path
+        entry = ws.tree.entry_containing(path) if path else None
+        if entry is not None:
+            return entry.path
+        top = browse.git_top(ws.root, path)
+        if top is not None:
+            return top
+        return path if isinstance(item, Session) else paths.parent(path)
+
+    def _group_head(self, key: str, unit: list) -> Gtk.Widget:
+        icon, classes, _tip = self._mark_info(key)
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=icon, css_classes=[c for c in classes if c != "folder-mark"]))
+        content.append(tab_label(Path(key).name if key else self._root_name(), 20))
+        head = Gtk.Button(child=content, css_classes=["flat", "termgroup-head"],
+                          tooltip_text=self.win.display_path(key))
+        head.connect("clicked", lambda *_a: self._pick(max(unit, key=self._last_used)))
+        self._draggable(head, head, unit[0], whole=True)
+        return head
+
+    def _tab(self, item, current, key: str | None, open_paths: list[str]) -> Gtk.Widget:
+        """One tab; *key* is its group's project, None for a tab alone."""
+        if not isinstance(item, Session):
+            tab = item.tab
+            if (parent := tab.get_parent()) is not None:
+                parent.remove(tab)
+            if item is current:
+                tab.add_css_class("current")
             else:
-                file.tab.remove_css_class("current")
-            box.append(file.tab)
+                tab.remove_css_class("current")
+            return tab
+        session = item
+        icon, classes, label = self._look(session, key, open_paths)
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=icon, css_classes=classes))
+        content.append(tab_label(label, 20))
+        tip = self._tip(session)
+        tab = Gtk.Box(css_classes=["termtab", "current"] if session is current else ["termtab"])
+        btn = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=tip)
+        btn.connect("clicked", lambda *_a: self._switch(session))
+        close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                           css_classes=["flat", "circular", "termtab-close"],
+                           tooltip_text=_("Close Terminal"))
+        close.connect("clicked", lambda *_a: self._ask_close(session))
+        tab.append(btn)
+        tab.append(close)
+        self._draggable(btn, tab, session)
+        return tab
+
+    def _look(self, item, key: str | None, open_paths: list[str]) -> tuple[str, list[str], str]:
+        """Icon, its classes and label of a tab; *key* as in `_tab`."""
+        if not isinstance(item, Session):
+            return item.icon, [], Path(item.path).name
+        path = item.path
+        agent = self.agents.get(item)
+        number = str(item.number) if open_paths.count(path) > 1 else ""
+        if key is None:
+            icon, classes, _tip = self._mark_info(path)
+            classes = [c for c in classes if c != "folder-mark"]
+            label = " ".join(x for x in (Path(path).name if path else self._root_name(), number) if x)
+        else:
+            icon, classes = "utilities-terminal-symbolic", []
+            rel = path[len(key):].lstrip("/") if key else path
+            label = " ".join(x for x in (rel, number or ("" if rel else str(item.number))) if x)
+        if agent:
+            icon, classes = AGENT_ICONS[agent], []
+        return icon, classes, label
+
+    def _tip(self, item) -> str:
+        tip = self.win.display_path(item.path)
+        agent = self.agents.get(item) if isinstance(item, Session) else None
+        if agent:
+            tip += "\n" + _("{program} is running").format(program=AGENT_NAMES[agent])
+        return tip
+
+    # ---- folded groups (D109) -------------------------------------------
+
+    def _folded(self, key: str, unit: list, current, open_paths: list[str]) -> Gtk.Widget:
+        """A group folded into one tab: the project, then the member shown
+        on clicking, which is the one on screen or else the last used. The
+        right-click menu picks another member."""
+        shown = current if current in unit else max(unit, key=self._last_used)
+        mark, mark_classes, _tip = self._mark_info(key)
+        icon, classes, label = self._look(shown, key, open_paths)
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=mark, css_classes=[c for c in mark_classes if c != "folder-mark"]))
+        content.append(tab_label(Path(key).name if key else self._root_name(), 20))
+        content.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        content.append(Gtk.Image(icon_name=icon, css_classes=classes))
+        content.append(tab_label(label, 16))
+        content.append(Gtk.Label(label=str(len(unit)), css_classes=["caption", "termgroup-count"],
+                                 tooltip_text=_("Tabs in this group")))
+        classes = ["termtab", "termgroup", "folded"] + (["current"] if current in unit else [])
+        tab = Gtk.Box(css_classes=classes)
+        btn = Gtk.Button(child=content, css_classes=["flat"],
+                         tooltip_text=self._tip(shown) + "\n" + _("Right-click to pick a tab or unfold"))
+        btn.connect("clicked", lambda *_a: self._pick(shown))
+        tab.append(btn)
+        self._draggable(btn, tab, unit[0], whole=True)
+        self._menu_on(tab, key, unit, open_paths, shown)
+        return tab
+
+    def _menu_on(self, widget: Gtk.Widget, key: str, unit: list, open_paths: list[str], shown=None) -> None:
+        """Right-click on a group: fold it; on a folded group: pick the tab
+        it shows, or unfold it."""
+        click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        click.connect("pressed", self._open_menu, widget, key, unit, open_paths, shown)
+        widget.add_controller(click)
+
+    def _open_menu(self, gesture, _n, x, y, widget, key, unit, open_paths, shown) -> None:
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        menu = Gio.Menu()
+        if key in self.collapsed:
+            members = Gio.Menu()
+            for item in unit:
+                icon, _classes, label = self._look(item, key, open_paths)
+                if isinstance(item, Session):
+                    agent = self.agents.get(item)
+                    label = f"{AGENT_NAMES[agent] if agent else _('Terminal')} {label}"
+                entry = Gio.MenuItem.new(label, None)
+                entry.set_action_and_target_value("tabs.show", GLib.Variant("i", self.order.index(item)))
+                entry.set_icon(Gio.ThemedIcon.new(icon))
+                members.append_item(entry)
+            menu.append_section(None, members)
+            index = self.order.index(shown) if shown in self.order else -1
+            self.show_action.set_state(GLib.Variant("i", index))
+            menu.append(_("Unfold Group"), f"tabs.expand::{key}")
+        else:
+            menu.append(_("Fold Group Into One Tab"), f"tabs.collapse::{key}")
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_has_arrow(False)
+        popover.set_parent(widget)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(rect)
+        popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
+        popover.popup()
+
+    def _collapse(self, key: str) -> None:
+        self.collapsed.add(key)
+        self._fill_tabs()
+
+    def _expand(self, key: str) -> None:
+        self.collapsed.discard(key)
+        self._fill_tabs()
+
+    def _show_member(self, action, value) -> None:
+        action.set_state(value)
+        index = value.get_int32()
+        if 0 <= index < len(self.order):
+            self._pick(self.order[index])
+
+    def _pick(self, item) -> None:
+        if isinstance(item, Session):
+            self._switch(item)
+        else:
+            self.show_file(item)
+
+    def _touch(self, item) -> None:
+        if item in self.used:
+            self.used.remove(item)
+        self.used.append(item)
+
+    def _forget(self, item) -> None:
+        for seq in (self.order, self.used):
+            if item in seq:
+                seq.remove(item)
+
+    def _last_used(self, item) -> int:
+        return self.used.index(item) if item in self.used else -1
+
+    # ---- dragging tabs (D109) -------------------------------------------
+
+    def _draggable(self, handle: Gtk.Widget, area: Gtk.Widget, item, whole: bool = False) -> None:
+        """*handle* starts a drag of *item* (or its whole group); a drop on
+        *area* puts the dragged tab before or after it."""
+        source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+        source.connect("prepare", lambda *_a: Gdk.ContentProvider.new_for_value(TabRef(item, whole)))
+        source.connect("drag-begin", self._drag_begin, area)
+        source.connect("drag-end", self._drag_end)
+        handle.add_controller(source)
+        target = Gtk.DropTarget.new(TabRef, Gdk.DragAction.MOVE)
+        target.connect("motion", self._drag_motion, area)
+        target.connect("leave", lambda *_a: self._drop_mark(area, None))
+        target.connect("drop", self._dropped_tab, area, item, whole)
+        area.add_controller(target)
+
+    def _drag_begin(self, source, _drag, area) -> None:
+        self.dragging = True
+        source.set_icon(Gtk.WidgetPaintable.new(area), 0, 0)
+
+    def _drag_end(self, *_a) -> None:
+        self.dragging = False
+        GLib.idle_add(lambda: self._fill_tabs() and False)
+
+    def _drag_motion(self, _target, x, _y, area):
+        self._drop_mark(area, x > area.get_width() / 2)
+        return Gdk.DragAction.MOVE
+
+    @staticmethod
+    def _drop_mark(area: Gtk.Widget, after: bool | None) -> None:
+        area.remove_css_class("drop-before")
+        area.remove_css_class("drop-after")
+        if after is not None:
+            area.add_css_class("drop-after" if after else "drop-before")
+
+    def _dropped_tab(self, _target, ref, x, _y, area, dst, whole_dst) -> bool:
+        self._drop_mark(area, None)
+        if not isinstance(ref, TabRef):
+            return False
+        keys = {item: self._group(item) for item in self.order}
+        self.order = move_tab(self.order, keys.get, ref.item, dst, x > area.get_width() / 2,
+                              whole_src=ref.whole, whole_dst=whole_dst)
+        # Rebuilt once the drag has ended: its source widget is in the row.
+        return True
+
+    # ---- the program in front (D109) ------------------------------------
+
+    def _agent(self, session: Session) -> str | None:
+        term, pid = self.terms.get(session), self.pids.get(session)
+        pty = term.get_pty() if term is not None else None
+        if pty is None or pid is None:
+            return None
+        try:
+            group = os.tcgetpgrp(pty.get_fd())
+        except OSError:
+            return None
+        if group == pid:
+            return None
+        command = system.process_command(group)
+        return agent_of(*command) if command else None
+
+    def _poll(self) -> bool:
+        """VTE tells nothing when a program starts in the shell, so the
+        foreground of each terminal is read every so often; cheap: two
+        small /proc reads per terminal."""
+        if not self.terms:
+            self._poll_id = None
+            return False
+        changed = False
+        for session in list(self.terms):
+            agent = self._agent(session)
+            if self.agents.get(session) != agent:
+                self.agents[session] = agent
+                changed = True
+        if changed and not self.dragging:
+            self._fill_tabs()
+        return True
 
     def _busy(self, session: Session) -> bool:
         """A program other than the shell runs in the foreground."""
@@ -488,6 +859,10 @@ class TerminalPanel:
         self.stack.add_named(box, self._page(session))
         self.terms[session] = term
         self.recent.append(session)
+        self.order.append(session)
+        self._touch(session)
+        if self._poll_id is None:
+            self._poll_id = GLib.timeout_add(1500, self._poll)
         # The app's own environment, as any terminal: the git token the app
         # uses (D40) lives only in the env of git processes it starts itself.
         term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), [user_shell()], None,
@@ -545,6 +920,8 @@ class TerminalPanel:
         if term is None:
             return
         self.recent.remove(session)
+        self._forget(session)
+        self.agents.pop(session, None)
         if pid is not None:
             hang_up(pid, term.get_pty())
         page = self.stack.get_child_by_name(self._page(session))

@@ -44,7 +44,10 @@ class FileTab:
         self.tab = Gtk.Box(css_classes=["termtab"])
         content = Gtk.Box(spacing=6)
         content.append(Gtk.Image(icon_name=icon))
-        content.append(Gtk.Label(label=Path(path).name, ellipsize=Pango.EllipsizeMode.MIDDLE,
+        name = Path(path).name
+        # Cut only past 12 letters, as terminal tabs (D109).
+        content.append(Gtk.Label(label=name) if len(name) <= 12 else
+                       Gtk.Label(label=name, ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=12,
                                  max_width_chars=22))
         self.dot = Gtk.Label(label="●", visible=False, tooltip_text=_("Unsaved changes"))
         content.append(self.dot)

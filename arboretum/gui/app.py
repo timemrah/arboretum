@@ -90,6 +90,15 @@ row.missing { opacity: 0.5; }
 .termtab.current { background: alpha(currentColor, 0.15); }
 .termtab.current button { font-weight: 700; }
 .termtab-close { min-width: 24px; min-height: 24px; padding: 0; }
+/* A project's tabs together in one outline (D109); a dragged tab shows
+   where it lands by an accent edge. */
+.termgroup { border: 1px solid alpha(currentColor, 0.15); border-radius: 10px; padding: 1px; }
+.termgroup.current { border-color: alpha(currentColor, 0.35); }
+.termgroup-head { font-weight: normal; padding-left: 6px; padding-right: 6px; }
+.termgroup.current > .termgroup-head { font-weight: 700; }
+.termgroup-count { padding: 0 5px; border-radius: 99px; background: alpha(currentColor, 0.12); }
+.drop-before { box-shadow: inset 3px 0 var(--accent-color); }
+.drop-after { box-shadow: inset -3px 0 var(--accent-color); }
 
 /* Automatic sync on: the button in the action colour (D75). */
 dropdown.auto-on > button { background: var(--accent-bg-color); color: var(--accent-fg-color); }

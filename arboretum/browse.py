@@ -96,16 +96,22 @@ def reveal_target(path: str) -> tuple[str, str | None]:
 def git_folder(root: Path, rel: str) -> bool:
     """*rel* is a git work tree or lies inside one, below *root*. Shown on
     the terminal panel: green repo or red plain folder (D53)."""
+    return git_top(root, rel) is not None
+
+
+def git_top(root: Path, rel: str) -> str | None:
+    """The work tree *rel* lies in, relative to *root*, or None: groups the
+    panel's tabs of a git repo outside the tree (D109)."""
     try:
         p = disk.safe_path(root, rel)
     except disk.UnsafePath:
-        return False
+        return None
     for d in (p, *p.parents):
         if (d / ".git").exists():
-            return True
+            return d.relative_to(root).as_posix() if d != root else ""
         if d == root:
-            return False
-    return False
+            return None
+    return None
 
 
 def _has_files(path: str) -> bool:

@@ -196,6 +196,45 @@ def test_terminal_tabs_show_when_there_is_somewhere_else_to_go():
     assert terminal.tabs_wanted(["WEB/a", ""], "WEB/a")
 
 
+@pytest.mark.parametrize(("comm", "argv", "agent"), [
+    ("claude", ["claude", "--resume"], "claude"),
+    ("codex", ["/home/u/.codex/bin/codex", "exec"], "codex"),
+    ("node", ["node", "/usr/lib/node_modules/@openai/codex/bin/codex.js"], "codex"),
+    ("node", ["node", "--no-warnings", "/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js"], "claude"),
+    ("opencode", ["/home/u/.opencode/bin/opencode"], "opencode"),
+    ("bun", ["bun", "/home/u/opencode/opencode.js"], "opencode"),
+    ("vim", ["vim", "codex.md"], None),
+    ("less", ["less", "/home/u/claude-code/cli.js"], None),
+    ("bash", ["bash"], None),
+    ("node", ["node", "server.js"], None),
+])
+def test_terminal_tab_names_the_coding_agent_in_front(comm, argv, agent):
+    # D109: the tab shows the agent's icon while it runs in the shell.
+    terminal = pytest.importorskip("arboretum.gui.terminal")
+    assert terminal.agent_of(comm, argv) == agent
+
+
+def test_tabs_of_one_project_stay_together_and_move_by_drag():
+    # D109: tabs grouped by project at the first tab's place; dragging
+    # reorders inside a group or moves a whole group.
+    terminal = pytest.importorskip("arboretum.gui.terminal")
+    group = {"a1": "A", "b1": "B", "a2": "A", "f": "F", "b2": "B"}.get
+    order = ["a1", "b1", "a2", "f", "b2"]
+    assert terminal.tab_units(order, group) == [["a1", "a2"], ["b1", "b2"], ["f"]]
+    move = terminal.move_tab
+    assert move(order, group, "a2", "a1", after=False) == ["a2", "a1", "b1", "b2", "f"]
+    assert move(order, group, "a1", "a2", after=True) == ["a2", "a1", "b1", "b2", "f"]
+    # Across projects the whole group goes.
+    assert move(order, group, "a1", "f", after=True) == ["b1", "b2", "f", "a1", "a2"]
+    assert move(order, group, "f", "a2", after=False) == ["f", "a1", "a2", "b1", "b2"]
+    assert move(order, group, "b1", "a1", after=False, whole_src=True) == ["b1", "b2", "a1", "a2", "f"]
+    # Onto its own group's header: first or last; a header onto its own group: nothing.
+    assert move(order, group, "b2", "b1", after=False, whole_dst=True) == ["a1", "a2", "b2", "b1", "f"]
+    assert move(order, group, "a1", "a2", after=True, whole_src=True) == ["a1", "a2", "b1", "b2", "f"]
+    assert move(order, group, "a1", "a1", after=True) == ["a1", "a2", "b1", "b2", "f"]
+    assert move(order, group, "gone", "a1", after=True) == ["a1", "a2", "b1", "b2", "f"]
+
+
 def test_same_folder_sessions_survive_switch_close_and_late_exit():
     from unittest.mock import Mock
 
@@ -205,6 +244,7 @@ def test_same_folder_sessions_survive_switch_close_and_late_exit():
     panel.win = Mock()
     panel.stack = Mock()
     panel.terms, panel.pids, panel.recent = {}, {}, []
+    panel.order, panel.used, panel.agents = [], [], {}
     panel.current = ""
     panel._show = Mock()
     panel._fill_tabs = Mock()
@@ -266,7 +306,7 @@ def test_media_reopens_existing_tab_without_reading_it_as_text(tmp_path, monkeyp
     from arboretum.gui import terminal
 
     panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
-    panel.files = []
+    panel.files, panel.order = [], []
     panel.win = Mock()
     panel.stack = Mock()
     panel.show_file = Mock()
@@ -304,6 +344,7 @@ def test_terminal_tab_keeps_browsing_position_inside_folder(cwd, folder, reveal)
     session = Session(folder, 1)
     panel.terms = {session: object()}
     panel.recent = [session]
+    panel.used = []
     panel._switch(session)
     if reveal:
         panel.win.reveal.assert_called_once_with(folder)

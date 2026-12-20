@@ -541,13 +541,25 @@ msgstr ""
 msgid "No terminal here yet"
 msgstr ""
 
+msgid "Close Terminal"
+msgstr ""
+
+msgid "Unfold Group"
+msgstr ""
+
+msgid "Fold Group Into One Tab"
+msgstr ""
+
 msgid "No folder selected"
 msgstr ""
 
 msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
 msgstr ""
 
-msgid "Close Terminal"
+msgid "Tabs in this group"
+msgstr ""
+
+msgid "Right-click to pick a tab or unfold"
 msgstr ""
 
 msgid "A program is still running in it ({path}). Closing the terminal ends the program."
@@ -560,6 +572,9 @@ msgid "Folder"
 msgstr ""
 
 msgid "The terminal could not start"
+msgstr ""
+
+msgid "{program} is running"
 msgstr ""
 
 msgid "Arboretum uses git to download and sync your repositories. Install Git for Windows, then start Arboretum again."
