@@ -96,8 +96,14 @@ row.missing { opacity: 0.5; }
 .termgroup.current { border-color: alpha(currentColor, 0.35); }
 .termgroup-head { font-weight: normal; padding-left: 6px; padding-right: 6px; }
 .termgroup.current > .termgroup-head { font-weight: 700; }
-.termgroup-count { padding: 0 5px; border-radius: 99px; background: alpha(currentColor, 0.12); }
 .drop-before { box-shadow: inset 3px 0 var(--accent-color); }
+/* Open Together (D111): each offer row joined to it by a line; a lit line
+   is linked. */
+.link { padding: 0; min-width: 36px; background: none; box-shadow: none; border-radius: 0; }
+.link .link-line { min-height: 3px; background: alpha(currentColor, 0.15); }
+.link:hover .link-line { background: alpha(currentColor, 0.35); }
+.link:checked .link-line { background: var(--accent-color); min-height: 4px; }
+.together { border-radius: 18px; padding: 12px 14px; }
 .drop-after { box-shadow: inset -3px 0 var(--accent-color); }
 
 /* Automatic sync on: the button in the action colour (D75). */

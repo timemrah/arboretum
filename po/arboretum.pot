@@ -520,6 +520,12 @@ msgstr ""
 msgid "Double-click to fold the group"
 msgstr ""
 
+msgid "Close Group"
+msgstr ""
+
+msgid "Close this group?"
+msgstr ""
+
 msgid "Close this terminal?"
 msgstr ""
 
@@ -556,22 +562,31 @@ msgstr ""
 msgid "Click a folder in the list, or open one, then Open Terminal. Each folder keeps its own terminal."
 msgstr ""
 
-msgid "Tabs in this group"
+msgid "Open together: on or off"
+msgstr ""
+
+msgid "Turn on a line to choose what opens together"
 msgstr ""
 
 msgid "Double-click to unfold the group"
 msgstr ""
 
-msgid "A program is still running in it ({path}). Closing the terminal ends the program."
+msgid "A program is still running in {count} of its terminals ({path}). Closing the group ends them."
 msgstr ""
 
 msgid "Close"
+msgstr ""
+
+msgid "A program is still running in it ({path}). Closing the terminal ends the program."
 msgstr ""
 
 msgid "Folder"
 msgstr ""
 
 msgid "The terminal could not start"
+msgstr ""
+
+msgid "Open Together"
 msgstr ""
 
 msgid "{program} is running"

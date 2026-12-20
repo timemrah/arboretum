@@ -3,6 +3,25 @@
 Last update: 2026-12-21.
 
 ## Done
+- 2026-12-21: D112 agent icons from the starting button, /proc polling
+  removed. The folded group's drop-down no longer closes by itself: the
+  row waits while a popover from it is open. Verified in broadway: three
+  status refreshes with the list open kept it open, the row caught up
+  after it closed.
+- 2026-12-21: D111 Open Together: offer rows linked to it by toggle lines,
+  choice kept in ui.json for every project, also at the end of the +
+  list. Verified in broadway: linking Terminal and unlinking Claude was
+  saved, came back after a restart, and Open Together opened Terminal,
+  Codex and OpenCode with the shell shown.
+- 2026-12-21: The header + offers Terminal, Claude Code, Codex, OpenCode
+  (D110). Verified in broadway: popover, Codex opens a second shell in
+  the folder with `codex --yolo`.
+- 2026-12-21: Fixed folding by double-click (the first click rebuilt the
+  row, so the second press counted as a single click; presses are now
+  matched by group). Close Group on right-click. No numbers on tabs,
+  in the folded group's list or as a tab count. Verified in broadway with two separate
+  presses 150 ms apart across a rebuild, the busy-terminal question and
+  the group closing after it.
 - 2026-12-21: D110 Claude Code, Codex and OpenCode buttons under Open
   Terminal. Verified in broadway: the shell starts in the folder, the
   command is typed once after the prompt, the tab takes the agent's icon;

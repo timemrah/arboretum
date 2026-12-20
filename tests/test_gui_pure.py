@@ -196,22 +196,12 @@ def test_terminal_tabs_show_when_there_is_somewhere_else_to_go():
     assert terminal.tabs_wanted(["WEB/a", ""], "WEB/a")
 
 
-@pytest.mark.parametrize(("comm", "argv", "agent"), [
-    ("claude", ["claude", "--resume"], "claude"),
-    ("codex", ["/home/u/.codex/bin/codex", "exec"], "codex"),
-    ("node", ["node", "/usr/lib/node_modules/@openai/codex/bin/codex.js"], "codex"),
-    ("node", ["node", "--no-warnings", "/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js"], "claude"),
-    ("opencode", ["/home/u/.opencode/bin/opencode"], "opencode"),
-    ("bun", ["bun", "/home/u/opencode/opencode.js"], "opencode"),
-    ("vim", ["vim", "codex.md"], None),
-    ("less", ["less", "/home/u/claude-code/cli.js"], None),
-    ("bash", ["bash"], None),
-    ("node", ["node", "server.js"], None),
-])
-def test_terminal_tab_names_the_coding_agent_in_front(comm, argv, agent):
-    # D109: the tab shows the agent's icon while it runs in the shell.
+def test_terminal_tab_icon_comes_from_the_button_that_started_it():
+    # D112: no process polling; the agent is the one the button typed.
     terminal = pytest.importorskip("arboretum.gui.terminal")
-    assert terminal.agent_of(comm, argv) == agent
+    for agent, command in terminal.AGENT_COMMANDS.items():
+        assert terminal.Session("WEB/app", 1, command).agent == agent
+    assert terminal.Session("WEB/app", 1).agent is None
 
 
 def test_tabs_of_one_project_stay_together_and_move_by_drag():
@@ -271,6 +261,80 @@ def test_agent_button_types_its_command_once_the_shell_runs():
     assert terminal.AGENT_COMMANDS["opencode"] == "opencode --yolo"
 
 
+def test_double_click_counts_presses_on_rebuilt_widgets():
+    # The first click rebuilds the tab row; the second press, on a new
+    # widget, still completes the double-click (maintainer).
+    terminal = pytest.importorskip("arboretum.gui.terminal")
+    dc = terminal.double_click
+    fold = ("fold", "WEB/app")
+    assert dc(None, fold, 2, 0, 400)
+    assert not dc(None, fold, 1, 0, 400)
+    assert dc((fold, 1000), fold, 1, 1300, 400)
+    assert not dc((fold, 1000), fold, 1, 1500, 400)
+    assert not dc((("fold", "WEB/other"), 1000), fold, 1, 1100, 400)
+    assert not dc((("unfold", "WEB/app"), 1000), fold, 1, 1100, 400)
+
+
+def test_close_group_asks_once_for_running_programs_then_each_unsaved_file(monkeypatch):
+    from unittest.mock import Mock
+
+    from arboretum.gui import terminal
+
+    panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
+    panel.win = Mock()
+    a1, a2 = terminal.Session("WEB/app", 1), terminal.Session("WEB/app", 2)
+    other = terminal.Session("notes", 1)
+    readme = Mock(path="WEB/app/README.md")
+    readme.before_close.side_effect = lambda go: go()
+    panel.order = [a1, other, a2, readme]
+    panel._group = lambda i: "notes" if i is other else "WEB/app"
+    panel._busy = lambda s: s is a2
+    panel._end, panel.close_file = Mock(), Mock()
+    confirm = Mock()
+    monkeypatch.setattr(terminal.dialogs, "confirm", confirm)
+    panel._close_group("WEB/app")
+    panel._end.assert_not_called()                  # asked first
+    confirm.call_args.args[-1]("close")
+    assert [c.args[0] for c in panel._end.call_args_list] == [a1, a2]
+    panel.close_file.assert_called_once_with(readme)
+    panel._busy = lambda s: False
+    panel._end.reset_mock()
+    panel._close_group("notes")
+    panel._end.assert_called_once_with(other)
+    assert confirm.call_count == 1
+
+
+def test_open_together_opens_the_linked_kinds_in_order_and_shows_the_first():
+    # D111: the lines picked on the offer page, remembered in ui.json.
+    from unittest.mock import Mock
+
+    from arboretum.gui import terminal
+
+    assert terminal.together_kinds(None) == ["claude", "codex", "opencode"]
+    assert terminal.together_kinds([]) == []
+    assert terminal.together_kinds(["opencode", "bogus", "terminal"]) == ["terminal", "opencode"]
+    assert terminal.together_kinds("claude") == ["claude", "codex", "opencode"]
+
+    panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
+    panel.current = "WEB/app"
+    panel.terms, panel.recent, panel.used = {}, [], []
+    panel._show = Mock()
+    on = {"terminal": True, "claude": False, "codex": True, "opencode": True}
+    panel.links = {k: Mock(get_active=Mock(return_value=v)) for k, v in on.items()}
+
+    def start(session):
+        panel.terms[session] = Mock()
+        panel.recent.append(session)
+        return panel.terms[session]
+
+    panel._start = start
+    panel._open_together("WEB/app")
+    assert [s.command for s in panel.terms] == [None, "codex --yolo", "opencode --yolo"]
+    assert panel._selected("WEB/app").command is None     # the first linked is shown
+    panel._open_together("WEB/other")            # not the folder shown: nothing
+    assert len(panel.terms) == 3
+
+
 def test_same_folder_sessions_survive_switch_close_and_late_exit():
     from unittest.mock import Mock
 
@@ -280,7 +344,7 @@ def test_same_folder_sessions_survive_switch_close_and_late_exit():
     panel.win = Mock()
     panel.stack = Mock()
     panel.terms, panel.pids, panel.recent = {}, {}, []
-    panel.order, panel.used, panel.agents = [], [], {}
+    panel.order, panel.used = [], []
     panel.current = ""
     panel._show = Mock()
     panel._fill_tabs = Mock()

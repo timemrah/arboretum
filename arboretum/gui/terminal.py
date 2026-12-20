@@ -11,11 +11,11 @@ import os
 import shlex
 import signal
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
-from arboretum import browse, disk, paths, system
+from arboretum import browse, disk, paths
 from arboretum.gui import dialogs, labels
 from arboretum.gui.editor import Editor, FileTab, apply_scheme
 from arboretum.gui.i18n import _
@@ -86,14 +86,11 @@ def tabs_wanted(open_paths: list[str], current: str | None) -> bool:
     return len(open_paths) > 1 or (len(open_paths) == 1 and current not in open_paths)
 
 
-# Programs whose own icon a terminal tab shows while they run (D109), by the
-# names their processes go by: the command itself, or the script a node or
-# bun launcher runs (codex.js; claude-code/cli.js in older installs).
-AGENTS = {"claude": "claude", "codex": "codex", "opencode": "opencode"}
-AGENT_PACKAGES = {"claude-code": "claude"}
+# The coding agents the panel starts (D110). A tab started for one shows
+# its icon (D109); it is taken from the button, not read from the running
+# processes, so nothing polls (maintainer, D112).
 AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
 AGENT_ICONS = {a: f"arboretum-{a}" for a in AGENT_NAMES}
-INTERPRETERS = {"node", "nodejs", "bun", "deno"}
 # What the offer page's agent buttons type into a new shell (maintainer,
 # D110): each agent with its own "ask nothing" switch, as the maintainer
 # runs them. Typed rather than spawned, so quitting the agent leaves the
@@ -103,31 +100,6 @@ AGENT_COMMANDS = {
     "codex": "codex --yolo",
     "opencode": "opencode --yolo",
 }
-
-
-def _stem(arg: str) -> str:
-    name = PurePosixPath(arg).name
-    for ext in (".js", ".mjs", ".cjs", ".exe"):
-        name = name.removesuffix(ext)
-    return name
-
-
-def agent_of(comm: str, argv: list[str]) -> str | None:
-    """Which coding agent a process is, from its short name and argv. A
-    script's name counts only under an interpreter, so `vim codex.md` stays
-    a vim."""
-    words = [comm]
-    if argv:
-        words.append(_stem(argv[0]))
-        if comm in INTERPRETERS or _stem(argv[0]) in INTERPRETERS:
-            script = next((a for a in argv[1:] if not a.startswith("-")), None)
-            if script:
-                words.append(_stem(script))
-                words += [AGENT_PACKAGES[p] for p in PurePosixPath(script).parts if p in AGENT_PACKAGES]
-    for word in words:
-        if word in AGENTS:
-            return AGENTS[word]
-    return None
 
 
 def tab_units(order: list, group_of) -> list[list]:
@@ -184,8 +156,33 @@ def tab_label(text: str, most: int):
     """A tab's name: cut only past 12 letters, so a crowded tab row
     scrolls rather than turn short names into dots."""
     if len(text) <= 12:
-        return Gtk.Label(label=text)
+        return Gtk.Label(label=text, visible=bool(text))      # no gap beside a bare icon
     return Gtk.Label(label=text, ellipsize=Pango.EllipsizeMode.END, width_chars=12, max_width_chars=most)
+
+
+def double_click(last: tuple | None, token: tuple, n: int, now: int, limit: int) -> bool:
+    """A press is the second of a double-click: GTK counted it so, or the
+    previous press was on the same thing (*token*) within *limit* ms."""
+    if n >= 2:
+        return True
+    return last is not None and last[0] == token and 0 <= now - last[1] <= limit
+
+
+# What Open Together can start, in the order it opens them; "terminal" is
+# a plain shell (maintainer, D111).
+KINDS = ("terminal", *AGENT_COMMANDS)
+
+
+def kind_command(kind: str) -> str | None:
+    return AGENT_COMMANDS.get(kind)
+
+
+def together_kinds(saved) -> list[str]:
+    """The kinds linked to Open Together, from ui.json: known ones only, in
+    opening order; the three agents until the user picks (D111)."""
+    if not isinstance(saved, list):
+        return list(AGENT_COMMANDS)
+    return [k for k in KINDS if k in saved]
 
 
 @dataclass(eq=False)
@@ -194,6 +191,11 @@ class Session:
     path: str
     number: int
     command: str | None = None      # typed in once the shell has started (D110)
+
+    @property
+    def agent(self) -> str | None:
+        """The agent this terminal was started for: its tab's icon (D112)."""
+        return next((a for a, c in AGENT_COMMANDS.items() if c == self.command), None)
 
 
 class TerminalPanel:
@@ -219,11 +221,14 @@ class TerminalPanel:
         # them by dragging (D109); `used` is the same tabs, last used last.
         self.order: list = []
         self.used: list = []
-        self.agents: dict[Session, str | None] = {}     # coding agent in front
         self.dragging = False
-        self._poll_id = None
         self.drag_ref: TabRef | None = None
         self._marked: Gtk.Widget | None = None
+        self._last_press: tuple | None = None   # (token, ms) of the last group click
+        # Popovers opened from the tab row; while one is open the row is not
+        # rebuilt, which would destroy it under the pointer (maintainer).
+        self._row_popovers: list[Gtk.Popover] = []
+        self._row_stale = False
         # Per drop target widget: (tab, its group's widget, a group member);
         # and each tab's group as drawn. Both rebuilt with the row.
         self._ctx: dict = {}
@@ -247,9 +252,26 @@ class TerminalPanel:
         for w in (self.kind, self.title, self.badges):
             title_box.append(w)
         header.pack_start(title_box)
-        self.new_btn = Gtk.Button(icon_name="list-add-symbolic", visible=False,
-                                  tooltip_text=_("New Terminal in This Folder"))
-        self.new_btn.connect("clicked", lambda *_a: self._open(self.current))
+        # + asks what to start in this folder: a shell or an agent (D110).
+        choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        new_menu = Gtk.Popover(child=choices, has_arrow=True)
+        kinds = [("utilities-terminal-symbolic", _("Terminal"), None),
+                 *((AGENT_ICONS[a], AGENT_NAMES[a], c) for a, c in AGENT_COMMANDS.items())]
+        for icon, name, command in kinds:
+            content = Gtk.Box(spacing=8)
+            content.append(Gtk.Image(icon_name=icon))
+            content.append(Gtk.Label(label=name, xalign=0))
+            btn = Gtk.Button(child=content, css_classes=["flat"], tooltip_text=command)
+            btn.connect("clicked", lambda *_a, c=command: (new_menu.popdown(), self._open(self.current, c)))
+            choices.append(btn)
+        # The same Open Together as the offer page, with its linked kinds.
+        self.menu_together = Gtk.Button(css_classes=["flat"])
+        self.menu_together.connect("clicked",
+                                   lambda *_a: (new_menu.popdown(), self._open_together(self.current)))
+        choices.append(Gtk.Separator())
+        choices.append(self.menu_together)
+        self.new_btn = Gtk.MenuButton(icon_name="list-add-symbolic", visible=False, popover=new_menu,
+                                      tooltip_text=_("New Terminal in This Folder"))
         header.pack_end(self.new_btn)
         self.save_btn = Gtk.Button(label=_("Save"), visible=False, tooltip_text=_("Save (Ctrl+S)"))
         self.save_btn.connect("clicked",
@@ -277,19 +299,34 @@ class TerminalPanel:
         self.open_btn = Gtk.Button(label=_("Open Terminal"),
                                    css_classes=["pill", "suggested-action"])
         self.open_btn.connect("clicked", lambda *_a: self._open(self.current))
-        # Starting a coding agent in the folder is one click (D110).
-        # A column of equal buttons: fits the narrowest panel unchanged.
-        agents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, homogeneous=True)
-        for agent, command in AGENT_COMMANDS.items():
-            content = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-            content.append(Gtk.Image(icon_name=AGENT_ICONS[agent]))
-            content.append(Gtk.Label(label=AGENT_NAMES[agent]))
-            btn = Gtk.Button(child=content, tooltip_text=command, css_classes=["pill"])
-            btn.connect("clicked", lambda *_a, c=command: self._open(self.current, c))
-            agents.append(btn)
-        offer_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER)
-        offer_box.append(self.open_btn)
-        offer_box.append(agents)
+        # Starting a coding agent in the folder is one click (D110). Each
+        # row is linked by a line to Open Together at the right; a click on
+        # a line links or unlinks that row, remembered for every project
+        # (maintainer, D111).
+        offer_box = Gtk.Grid(row_spacing=6, row_homogeneous=True, halign=Gtk.Align.CENTER)
+        self.links: dict[str, Gtk.ToggleButton] = {}
+        linked = together_kinds(self.win._ui.get("open_together"))
+        for row, kind in enumerate(KINDS):
+            if kind == "terminal":
+                btn = self.open_btn
+            else:
+                content = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+                content.append(Gtk.Image(icon_name=AGENT_ICONS[kind]))
+                content.append(Gtk.Label(label=AGENT_NAMES[kind]))
+                btn = Gtk.Button(child=content, tooltip_text=kind_command(kind), css_classes=["pill"])
+                btn.connect("clicked", lambda *_a, k=kind: self._open(self.current, kind_command(k)))
+            offer_box.attach(btn, 0, row, 1, 1)
+            link = Gtk.ToggleButton(child=Gtk.Box(css_classes=["link-line"], valign=Gtk.Align.CENTER,
+                                                  hexpand=True),
+                                    active=kind in linked, css_classes=["link"],
+                                    tooltip_text=_("Open together: on or off"))
+            link.connect("toggled", self._link_toggled)
+            self.links[kind] = link
+            offer_box.attach(link, 1, row, 1, 1)
+        self.together = Gtk.Button(css_classes=["together"])
+        self.together.connect("clicked", lambda *_a: self._open_together(self.current))
+        offer_box.attach(self.together, 2, 0, 1, len(KINDS))
+        self._fill_together()
         self.offer = Adw.StatusPage(icon_name="utilities-terminal-symbolic", child=offer_box,
                                     css_classes=["compact"])
         self.stack.add_named(self.offer, "offer")
@@ -311,6 +348,9 @@ class TerminalPanel:
         self.show_action = Gio.SimpleAction.new_stateful("show", GLib.VariantType("i"), GLib.Variant("i", -1))
         self.show_action.connect("change-state", self._show_member)
         tabs.add_action(self.show_action)
+        close_group = Gio.SimpleAction.new("close-group", GLib.VariantType("s"))
+        close_group.connect("activate", lambda _a, v: self._close_group(v.get_string()))
+        tabs.add_action(close_group)
         self.view.insert_action_group("tabs", tabs)
         self.menu = Gio.Menu()
         self.menu.append(_("Copy"), "term.copy")
@@ -467,15 +507,54 @@ class TerminalPanel:
         if focus:
             self.terms[session].grab_focus()
 
-    def _open(self, path: str | None, command: str | None = None) -> None:
+    def _open(self, path: str | None, command: str | None = None) -> Session | None:
         """Open Terminal (D66): start the folder's shell and go to it, with
         *command* typed in once it runs (D110)."""
         if path is None or path != self.current:
-            return
+            return None
         number = 1 + max((s.number for s in self.terms if s.path == path), default=0)
-        if self._start(Session(path, number, command)) is None:
-            return
+        session = Session(path, number, command)
+        if self._start(session) is None:
+            return None
         self._show(path, focus=True)
+        return session
+
+    def _linked(self) -> list[str]:
+        return [k for k in KINDS if self.links[k].get_active()]
+
+    def _link_toggled(self, _btn) -> None:
+        self.win._ui["open_together"] = self._linked()
+        self.win._save_ui()
+        self._fill_together()
+
+    def _fill_together(self) -> None:
+        """Open Together shows what it opens: the linked kinds' icons."""
+        kinds = self._linked()
+        for btn, vertical in ((self.together, True), (self.menu_together, False)):
+            way = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+            content = Gtk.Box(orientation=way, spacing=6 if vertical else 8, valign=Gtk.Align.CENTER,
+                              halign=Gtk.Align.CENTER if vertical else Gtk.Align.START)
+            icons = Gtk.Box(orientation=way, spacing=4 if vertical else 2, halign=Gtk.Align.CENTER)
+            for kind in kinds:
+                icons.append(Gtk.Image(icon_name=AGENT_ICONS.get(kind, "utilities-terminal-symbolic")))
+            icons.set_visible(bool(kinds))
+            content.append(icons)
+            content.append(Gtk.Label(label=_("Open Together"), justify=Gtk.Justification.CENTER,
+                                     wrap=vertical, max_width_chars=8 if vertical else -1))
+            btn.set_child(content)
+            btn.set_sensitive(bool(kinds))
+            btn.set_tooltip_text("\n".join(kind_command(k) or _("Terminal") for k in kinds) or
+                                 _("Turn on a line to choose what opens together"))
+
+    def _open_together(self, path: str | None) -> None:
+        """Every linked kind at once, each in its own shell, tabs in the
+        usual order; the first is the one shown (maintainer, D111)."""
+        opened = [s for k in self._linked() if (s := self._open(path, kind_command(k))) is not None]
+        if opened and opened[0] in self.recent:
+            self.recent.remove(opened[0])
+            self.recent.append(opened[0])
+            self._touch(opened[0])
+            self._show(path, focus=True)
 
     def refresh_mark(self) -> None:
         """The window read new git statuses: recolour the marks."""
@@ -499,6 +578,13 @@ class TerminalPanel:
         self._show(path, focus=True)
 
     def _fill_tabs(self) -> None:
+        # Status refreshes and the agent poll rebuild the row every few
+        # seconds; a drop-down open on it would close by itself (found by the
+        # maintainer). Wait until it closes.
+        self._row_popovers = [p for p in self._row_popovers if p.get_parent() is not None]
+        if any(p.get_visible() for p in self._row_popovers):
+            self._row_stale = True
+            return
         box = self.tabs
         while (child := box.get_first_child()) is not None:
             box.remove(child)
@@ -544,6 +630,7 @@ class TerminalPanel:
                 tab = self._tab(item, current, key, open_paths)
                 self._ctx[tab] = (item, group, True)
                 group.append(tab)
+            self._group_menu(group, key)
             box.append(group)
 
     def _root_name(self) -> str:
@@ -570,7 +657,7 @@ class TerminalPanel:
         tip = self.win.display_path(key) + "\n" + _("Double-click to fold the group")
         head = Gtk.Button(child=content, css_classes=["flat", "termgroup-head"], tooltip_text=tip)
         head.connect("clicked", lambda *_a: self._pick(max(unit, key=self._last_used)))
-        self._on_double_click(head, lambda: self._collapse(key))
+        self._on_double_click(head, ("fold", key), lambda: self._collapse(key))
         self._drag_source(head, unit[0], whole=True)
         self._drop_target(head)
         return head
@@ -606,27 +693,27 @@ class TerminalPanel:
         return tab
 
     def _look(self, item, key: str | None, open_paths: list[str]) -> tuple[str, list[str], str]:
-        """Icon, its classes and label of a tab; *key* as in `_tab`."""
+        """Icon, its classes and label of a tab; *key* as in `_tab`. No
+        numbers (maintainer): in a group a terminal is its icon, plus its
+        subfolder when it runs below the project's top."""
         if not isinstance(item, Session):
             return item.icon, [], Path(item.path).name
         path = item.path
-        agent = self.agents.get(item)
-        number = str(item.number) if open_paths.count(path) > 1 else ""
+        agent = item.agent
         if key is None:
             icon, classes, _tip = self._mark_info(path)
             classes = [c for c in classes if c != "folder-mark"]
-            label = " ".join(x for x in (Path(path).name if path else self._root_name(), number) if x)
+            label = Path(path).name if path else self._root_name()
         else:
             icon, classes = "utilities-terminal-symbolic", []
-            rel = path[len(key):].lstrip("/") if key else path
-            label = " ".join(x for x in (rel, number or ("" if rel else str(item.number))) if x)
+            label = path[len(key):].lstrip("/") if key else path
         if agent:
             icon, classes = AGENT_ICONS[agent], []
         return icon, classes, label
 
     def _tip(self, item) -> str:
         tip = self.win.display_path(item.path)
-        agent = self.agents.get(item) if isinstance(item, Session) else None
+        agent = item.agent if isinstance(item, Session) else None
         if agent:
             tip += "\n" + _("{program} is running").format(program=AGENT_NAMES[agent])
         return tip
@@ -647,16 +734,15 @@ class TerminalPanel:
         content.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         content.append(Gtk.Image(icon_name=icon, css_classes=classes))
         content.append(tab_label(label, 16))
-        content.append(Gtk.Label(label=str(len(unit)), css_classes=["caption", "termgroup-count"],
-                                 tooltip_text=_("Tabs in this group")))
         classes = ["termtab", "termgroup", "folded"] + (["current"] if current in unit else [])
         tab = Gtk.Box(css_classes=classes)
         btn = Gtk.Button(child=content, css_classes=["flat"],
                          tooltip_text=self._tip(shown) + "\n" + _("Double-click to unfold the group"))
         btn.connect("clicked", lambda *_a: self._pick(shown))
-        self._on_double_click(btn, lambda: self._expand(key))
+        self._on_double_click(btn, ("unfold", key), lambda: self._expand(key))
         tab.append(btn)
         tab.append(self._members_button(key, unit, shown, open_paths))
+        self._group_menu(tab, key)
         self._drag_source(btn, unit[0], whole=True)
         self._drop_target(tab)
         return tab
@@ -666,8 +752,8 @@ class TerminalPanel:
         for item in unit:
             icon, _classes, label = self._look(item, key, open_paths)
             if isinstance(item, Session):
-                agent = self.agents.get(item)
-                label = f"{AGENT_NAMES[agent] if agent else _('Terminal')} {label}"
+                agent = item.agent
+                label = " ".join(x for x in (AGENT_NAMES[agent] if agent else _("Terminal"), label) if x)
             entry = Gio.MenuItem.new(label, None)
             entry.set_action_and_target_value("tabs.show", GLib.Variant("i", self.order.index(item)))
             entry.set_icon(Gio.ThemedIcon.new(icon))
@@ -679,15 +765,87 @@ class TerminalPanel:
         # shared by every folded group, so it is set as the list opens.
         index = self.order.index(shown) if shown in self.order else -1
         arrow.get_popover().connect("show", lambda *_a: self.show_action.set_state(GLib.Variant("i", index)))
+        self._hold_row(arrow.get_popover())
         return arrow
 
-    @staticmethod
-    def _on_double_click(widget: Gtk.Widget, fn) -> None:
-        """*fn* on a double-click, after the click itself has been handled:
-        it rebuilds the tab row, the clicked widget included."""
+    def _hold_row(self, popover: Gtk.Popover) -> None:
+        """Keep the tab row as it is while *popover* is open; catch up after."""
+        self._row_popovers.append(popover)
+        popover.connect("closed", self._row_popover_closed)
+
+    def _row_popover_closed(self, _popover) -> None:
+        if self._row_stale:
+            self._row_stale = False
+            GLib.idle_add(lambda: self._fill_tabs() and False)
+
+    def _on_double_click(self, widget: Gtk.Widget, token: tuple, fn) -> None:
+        """*fn* on a double-click of what *token* names. The first click
+        shows a tab and so rebuilds the tab row: the second press lands on
+        a new widget whose gesture counts it as a single click (found by
+        the maintainer). So presses are matched by *token*, not by widget,
+        within the desktop's double-click time."""
         click = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        click.connect("pressed", lambda _g, n, _x, _y: n == 2 and GLib.idle_add(lambda: fn() and False))
+        click.connect("pressed", lambda _g, n, _x, _y: self._pressed(token, n, fn))
         widget.add_controller(click)
+
+    def _pressed(self, token: tuple, n: int, fn) -> None:
+        now = GLib.get_monotonic_time() // 1000
+        limit = Gtk.Settings.get_default().get_property("gtk-double-click-time")
+        if double_click(self._last_press, token, n, now, limit):
+            self._last_press = None
+            # After the click itself: it rebuilds the row, this widget included.
+            GLib.idle_add(lambda: fn() and False)
+        else:
+            self._last_press = (token, now)
+
+    def _group_menu(self, widget: Gtk.Widget, key: str) -> None:
+        """Right-click on a group, open or folded: Close Group (maintainer)."""
+        click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        click.connect("pressed", self._open_group_menu, widget, key)
+        widget.add_controller(click)
+
+    def _open_group_menu(self, gesture, _n, x, y, widget, key) -> None:
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        menu = Gio.Menu()
+        item = Gio.MenuItem.new(_("Close Group"), None)
+        item.set_action_and_target_value("tabs.close-group", GLib.Variant("s", key))
+        menu.append_item(item)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_has_arrow(False)
+        popover.set_parent(widget)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(rect)
+        popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
+        self._hold_row(popover)
+        popover.popup()
+
+    def _close_group(self, key: str) -> None:
+        """Every tab of the project, with the usual care: one question if a
+        program still runs in any of its terminals, then each unsaved file
+        asks as its own close does."""
+        unit = [i for i in self.order if self._group(i) == key]
+        sessions = [i for i in unit if isinstance(i, Session)]
+        files = [i for i in unit if not isinstance(i, Session)]
+
+        def files_next():
+            if files:
+                tab = files.pop(0)
+                tab.before_close(lambda: (self.close_file(tab), files_next()))
+
+        def proceed(*_a):
+            for session in sessions:
+                self._end(session)
+            files_next()
+
+        busy = [s for s in sessions if self._busy(s)]
+        if not busy:
+            proceed()
+            return
+        dialogs.confirm(self.win, _("Close this group?"),
+                        _("A program is still running in {count} of its terminals ({path}). Closing "
+                          "the group ends them.").format(count=len(busy), path=self.win.display_path(key)),
+                        [("close", _("Close"), "destructive")], proceed)
 
     def _collapse(self, key: str) -> None:
         self.collapsed.add(key)
@@ -811,39 +969,6 @@ class TerminalPanel:
         # Rebuilt once the drag has ended: its source widget is in the row.
         return True
 
-    # ---- the program in front (D109) ------------------------------------
-
-    def _agent(self, session: Session) -> str | None:
-        term, pid = self.terms.get(session), self.pids.get(session)
-        pty = term.get_pty() if term is not None else None
-        if pty is None or pid is None:
-            return None
-        try:
-            group = os.tcgetpgrp(pty.get_fd())
-        except OSError:
-            return None
-        if group == pid:
-            return None
-        command = system.process_command(group)
-        return agent_of(*command) if command else None
-
-    def _poll(self) -> bool:
-        """VTE tells nothing when a program starts in the shell, so the
-        foreground of each terminal is read every so often; cheap: two
-        small /proc reads per terminal."""
-        if not self.terms:
-            self._poll_id = None
-            return False
-        changed = False
-        for session in list(self.terms):
-            agent = self._agent(session)
-            if self.agents.get(session) != agent:
-                self.agents[session] = agent
-                changed = True
-        if changed and not self.dragging:
-            self._fill_tabs()
-        return True
-
     def _busy(self, session: Session) -> bool:
         """A program other than the shell runs in the foreground."""
         term, pid = self.terms.get(session), self.pids.get(session)
@@ -938,8 +1063,6 @@ class TerminalPanel:
         self.recent.append(session)
         self.order.append(session)
         self._touch(session)
-        if self._poll_id is None:
-            self._poll_id = GLib.timeout_add(1500, self._poll)
         # The app's own environment, as any terminal: the git token the app
         # uses (D40) lives only in the env of git processes it starts itself.
         term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), [user_shell()], None,
@@ -1010,7 +1133,6 @@ class TerminalPanel:
             return
         self.recent.remove(session)
         self._forget(session)
-        self.agents.pop(session, None)
         if pid is not None:
             hang_up(pid, term.get_pty())
         page = self.stack.get_child_by_name(self._page(session))

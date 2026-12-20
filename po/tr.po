@@ -1063,9 +1063,6 @@ msgstr "Uygulama başlatıcısı oluşturulurken kurulum durdu."
 msgid "Arboretum could not be removed completely."
 msgstr "Arboretum tamamen kaldırılamadı."
 
-msgid "Tabs in this group"
-msgstr "Bu gruptaki sekmeler"
-
 msgid "{program} is running"
 msgstr "{program} çalışıyor"
 
@@ -1077,3 +1074,25 @@ msgstr "Grubu açmak için çift tıklayın"
 
 msgid "Show a tab of this group"
 msgstr "Bu gruptan bir sekme göster"
+
+msgid "Close Group"
+msgstr "Grubu Kapat"
+
+msgid "Close this group?"
+msgstr "Bu grup kapatılsın mı?"
+
+msgid ""
+"A program is still running in {count} of its terminals ({path}). Closing "
+"the group ends them."
+msgstr ""
+"Grubun {count} terminalinde hâlâ bir program çalışıyor ({path}). Grubu "
+"kapatmak bu programları sonlandırır."
+
+msgid "Open together: on or off"
+msgstr "Birlikte aç: açık ya da kapalı"
+
+msgid "Turn on a line to choose what opens together"
+msgstr "Birlikte açılacakları seçmek için çizgileri açın"
+
+msgid "Open Together"
+msgstr "Birlikte Aç"

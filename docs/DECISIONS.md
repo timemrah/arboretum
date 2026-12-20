@@ -1137,17 +1137,24 @@ the whole group's edge, never between its inner tabs (maintainer,
 2026-12-21).
 A double-click on a group's header folds it into one tab showing the tab
 on screen, or the last used, with a drop-down arrow listing its tabs to
-pick the one shown; a double-click on the folded tab unfolds it. No
-right-click menu (maintainer, 2026-12-21). A terminal running Claude Code, Codex or OpenCode in its
-foreground shows that program's icon (Claude's own drawings, not the
-vendors' logos); VTE reports nothing when a program starts, so the
-foreground process group is read from /proc every 1.5 s. Order and folding
-live only as long as the shells do.
+pick the one shown; a double-click on the folded tab unfolds it. The
+first click of a double-click shows a tab and rebuilds the row, so the
+two presses are matched by group, not by widget. Right-click on a group
+offers only Close Group: one question if a program runs in any of its
+terminals, then each unsaved file asks as usual (maintainer, 2026-12-21).
+Tabs carry no numbers anywhere (maintainer, 2026-12-21): inside a group a
+terminal is its icon (the agent's or a terminal's) plus its subfolder
+below the project's top, the folded group's list reads "Terminal",
+"Claude Code", and the folded tab has no tab count. A terminal started
+for Claude Code, Codex or OpenCode shows that program's icon (Claude's
+own drawings, not the vendors' logos); D112 says how it is known. Order
+and folding live only as long as the shells do.
 
 ## D110 — Start a coding agent from the terminal offer (maintainer, 2026-12-21)
 
 Below Open Terminal, the offer page has Claude Code, Codex and OpenCode
-buttons. Each opens a new shell in the folder and types the agent's
+buttons, and the header's + (New Terminal in This Folder) opens the same
+choice with Terminal first. Each opens a new shell in the folder and types the agent's
 command as the maintainer runs it: `claude --dangerously-skip-permissions`,
 `codex --yolo`, `opencode --yolo`. The command is typed into the shell,
 not spawned instead of it, so quitting the agent leaves a shell in the
@@ -1156,3 +1163,27 @@ earlier made the tty echo the line twice. The buttons are always shown:
 the app's PATH can lack the user's (node version managers), so a missing
 agent is reported by the shell. The commands are fixed in
 `terminal.AGENT_COMMANDS`; making them a setting waits until asked.
+
+## D111 — Open Together with linked rows (maintainer, 2026-12-21)
+
+The offer page's rows (Open Terminal, Claude Code, Codex, OpenCode) are
+each joined by a line to one tall Open Together button at their right. A
+click on a line links or unlinks its row; Open Together starts every
+linked row at once, each in its own shell, in row order, and shows the
+first. The links are one choice for all projects, kept in ui.json
+(`open_together`); until the user picks, the three agents are linked.
+The header +'s list ends with the same Open Together. Open Together shows
+the linked rows' icons and is disabled while none is linked. This
+replaces a short-lived "All Three" button below the agents.
+
+## D112 — Agent icon from the button, no polling (maintainer, 2026-12-21)
+
+Agents are now started from their own buttons (D110, D111), so a
+terminal's icon comes from the button that opened it instead of reading
+each terminal's foreground process from /proc every 1.5 s (first D109
+design). Nothing runs in the background for icons. An agent typed by hand
+into a plain terminal shows no agent icon, and the icon stays after the
+agent quits until the terminal closes; the maintainer accepted both.
+While a drop-down or menu opened from the tab row is open, the row is not
+rebuilt (status refreshes did it every few seconds and closed the list
+under the pointer); it catches up when the list closes.
