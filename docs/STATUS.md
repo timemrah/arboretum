@@ -3,6 +3,8 @@
 Last update: 2026-12-22.
 
 ## Done
+- 2026-12-22: D116 plan limits show the used share instead of what is left.
+  Verified in broadway with fake numbers: 0 to 100%, open and folded.
 - 2026-12-22: D115 the fold arrow lies on the last card's title row, so the
   cards use the full width. Verified in broadway with fake numbers: open and
   folded, wide and narrow, last agent not installed.

@@ -154,7 +154,7 @@ class Workspace:
 
     @staticmethod
     def quota(agent: str) -> quota.Quota:
-        """What is left of a coding agent's plan (D113)."""
+        """How much of a coding agent's plan is used (D113)."""
         return quota.read(agent)
 
     # ---- basics --------------------------------------------------------

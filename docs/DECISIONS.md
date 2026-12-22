@@ -1235,3 +1235,10 @@ every card. It now lies over the free right end of the last visible card's
 title row; folded, over the right end of the line. The cards get the full
 width. This replaces the arrow's place in D114: it no longer stays at the
 same height, because the cards' lower edge is covered by the bars.
+
+## D116 — Plan limits show what is used, not what is left (maintainer, 2026-12-22)
+
+The maintainer wants the used share. The percentages, the bars and the
+tooltips of D113 and D114 now count up: a bar fills as the plan is used.
+Colours change at the same points as before: amber from 75% used, red from
+90%.

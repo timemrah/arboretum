@@ -64,8 +64,8 @@ class _Card(Gtk.Box):
         for meter in quota.meters:
             self.body.append(self._meter(meter))
             self.brief_body.append(Gtk.Label(
-                label=_("{n}%").format(n=meter.left),
-                css_classes=["quota-meter", labels.quota_level(meter.left), "quota-left", "numeric"]))
+                label=_("{n}%").format(n=meter.percent),
+                css_classes=["quota-meter", labels.quota_level(meter.percent), "quota-used", "numeric"]))
         self._tip()
 
     def show_failure(self) -> None:
@@ -87,17 +87,17 @@ class _Card(Gtk.Box):
     @staticmethod
     def _meter(meter) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
-                      css_classes=["quota-meter", labels.quota_level(meter.left)])
+                      css_classes=["quota-meter", labels.quota_level(meter.percent)])
         line = Gtk.Box(spacing=6)
         line.append(Gtk.Label(label=labels.quota_window(meter.window), xalign=0, css_classes=["caption"]))
         # In a narrow window the reset time gives way first; the tooltip has it.
         line.append(Gtk.Label(label=labels.quota_reset(meter.resets_at, datetime.now()), xalign=0,
                               hexpand=True, ellipsize=Pango.EllipsizeMode.END,
                               css_classes=["caption", "dim-label", "numeric"]))
-        line.append(Gtk.Label(label=_("{n}%").format(n=meter.left), xalign=1,
-                              css_classes=["quota-left", "numeric"]))
+        line.append(Gtk.Label(label=_("{n}%").format(n=meter.percent), xalign=1,
+                              css_classes=["quota-used", "numeric"]))
         box.append(line)
-        box.append(Gtk.ProgressBar(fraction=meter.left / 100))
+        box.append(Gtk.ProgressBar(fraction=meter.percent / 100))
         return box
 
 

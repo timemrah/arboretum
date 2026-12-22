@@ -65,8 +65,8 @@ def test_opencode():
     assert quota.parse_opencode('{"data": {"budgets": []}}') == []
 
 
-def test_left_stays_in_range():
-    assert [Meter(WEEK, u, None).left for u in (0, 26.4, 100, 130)] == [100, 74, 0, 0]
+def test_percent_stays_in_range():
+    assert [Meter(WEEK, u, None).percent for u in (0, 26.4, 100, 130)] == [0, 26, 100, 100]
 
 
 @pytest.fixture
@@ -129,8 +129,8 @@ def test_words():
     now = datetime(2026, 12, 22, 9, 0)
     assert labels.quota_reset(datetime(2026, 12, 22, 13, 40).timestamp(), now) == "13:40"
     assert labels.quota_reset(datetime(2026, 12, 24, 11, 0).timestamp(), now) == "24.12 11:00"
-    assert labels.quota_tip(Meter(WEEK, 11, None), now) == "Week: 89% left"
-    assert [labels.quota_level(n) for n in (100, 26, 25, 11, 10, 0)] == [
+    assert labels.quota_tip(Meter(WEEK, 11, None), now) == "Week: 11% used"
+    assert [labels.quota_level(n) for n in (0, 74, 75, 89, 90, 100)] == [
         "plenty", "plenty", "low", "low", "out", "out"]
 
 

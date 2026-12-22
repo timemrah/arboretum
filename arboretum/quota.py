@@ -1,4 +1,4 @@
-"""How much of each coding agent's plan is left (D113).
+"""How much of each coding agent's plan is used (D113, D116).
 
 Each agent is asked through its own command, which answers from its account
 without a model call: no tokens are spent, and Arboretum never sees a
@@ -37,8 +37,9 @@ class Meter:
     resets_at: float | None     # Unix seconds
 
     @property
-    def left(self) -> int:
-        return 100 - round(min(100.0, max(0.0, self.used)))
+    def percent(self) -> int:
+        """`used` as shown: whole, and never past a full bar."""
+        return round(min(100.0, max(0.0, self.used)))
 
 
 @dataclass(frozen=True)
@@ -220,7 +221,7 @@ _ASK: dict[str, Callable[[str, str], list[Meter]]] = {
 
 
 def read(agent: str) -> Quota:
-    """What is left of *agent*'s plan now. Takes seconds: off the UI thread.
+    """How much of *agent*'s plan is used now. Takes seconds: off the UI thread.
     Raises QuotaError when it cannot be told."""
     path = _search_path()
     exe = _find(agent, path)

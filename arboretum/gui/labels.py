@@ -403,9 +403,9 @@ def quota_window(window: str) -> str:
     return {quota.SESSION: _("5 hours"), quota.WEEK: _("Week"), quota.MONTH: _("Month")}[window]
 
 
-def quota_level(left: int) -> str:
+def quota_level(used: int) -> str:
     """CSS class: plenty, low or out."""
-    return "out" if left <= 10 else "low" if left <= 25 else "plenty"
+    return "out" if used >= 90 else "low" if used >= 75 else "plenty"
 
 
 def quota_reset(at: float | None, now: datetime) -> str:
@@ -417,6 +417,6 @@ def quota_reset(at: float | None, now: datetime) -> str:
 
 
 def quota_tip(meter: quota.Meter, now: datetime) -> str:
-    text = _("{window}: {n}% left").format(window=quota_window(meter.window), n=meter.left)
+    text = _("{window}: {n}% used").format(window=quota_window(meter.window), n=meter.percent)
     reset = quota_reset(meter.resets_at, now)
     return text + " · " + _("resets {time}").format(time=reset) if reset else text

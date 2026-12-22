@@ -234,7 +234,7 @@ msgstr ""
 msgid "Month"
 msgstr ""
 
-msgid "{window}: {n}% left"
+msgid "{window}: {n}% used"
 msgstr ""
 
 msgid "{n} repo"
