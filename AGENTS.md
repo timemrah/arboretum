@@ -133,6 +133,7 @@ off-limits folders from local.md passed as `--exclude`.
 | `engine` | clone (Getir) and sync loop per repo, parallel runner |
 | `workspace` | everything the CLI and GUI do; the GUI must call this, not lower layers |
 | `system` | everything that differs between Linux, Windows and macOS (D87, D88) |
+| `quota` | what is left of Claude / Codex / OpenCode plan limits, asked through their own commands (D113) |
 | `config` | XDG paths, Config/State, atomic JSON writes |
 | `treestore` | TreeStore protocol, FileStore |
 | `trash` | Gio trash; raises instead of deleting |

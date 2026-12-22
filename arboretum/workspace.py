@@ -23,6 +23,7 @@ from arboretum import (
     levels,
     paths,
     progress,
+    quota,
     remotes,
     scanner,
     system,
@@ -150,6 +151,11 @@ class Workspace:
     @classmethod
     def load(cls) -> Workspace:
         return cls(Config.load(), config.load_tree() or Tree(), State.load())
+
+    @staticmethod
+    def quota(agent: str) -> quota.Quota:
+        """What is left of a coding agent's plan (D113)."""
+        return quota.read(agent)
 
     # ---- basics --------------------------------------------------------
 

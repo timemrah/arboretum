@@ -136,6 +136,22 @@ dropdown.auto-on > button:hover { background-image: image(alpha(currentColor, 0.
 row.placed { background-color: alpha(@success_color, 0.13); }
 row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .code { font-size: 2.2em; font-weight: 800; letter-spacing: 0.12em; }
+/* Plan limits of the coding agents (D113): cards like the list's, a bar
+   that empties as the plan is used, in the repo states' colours. */
+.quota-panel { padding: 9px 12px 12px 12px; }
+.quota-card { background: var(--card-bg-color); color: var(--card-fg-color);
+              border-radius: 12px; padding: 10px 12px;
+              box-shadow: 0 0 0 1px alpha(currentColor, 0.08); }
+.quota-card.stale .quota-meter { opacity: 0.5; }
+.quota-meter { --meter: var(--arb-clean); }
+.quota-meter.low { --meter: var(--arb-changed); }
+.quota-meter.out { --meter: var(--arb-absent); }
+.quota-meter progressbar > trough { min-height: 8px; min-width: 24px; border-radius: 99px;
+                                    background: alpha(currentColor, 0.12); }
+.quota-meter progressbar > trough > progress { min-height: 8px; min-width: 0; border-radius: 99px;
+                                               background: var(--meter); }
+.quota-left { font-weight: 700; }
+.quota-meter.low .quota-left, .quota-meter.out .quota-left { color: var(--meter); }
 .taskbar { padding: 8px 12px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }
 """

@@ -1,8 +1,12 @@
 # Status
 
-Last update: 2026-12-21.
+Last update: 2026-12-22.
 
 ## Done
+- 2026-12-22: D113 plan limits of Claude, Codex and OpenCode as cards under
+  the folder list. Verified in broadway with the real accounts (numbers
+  match each tool's own) and with fake agents: light and dark, narrow left
+  side, low and nearly empty bars, a failing and a signed-out agent.
 - 2026-12-21: D112 agent icons from the starting button, /proc polling
   removed. The folded group's drop-down no longer closes by itself: the
   row waits while a popover from it is open. Verified in broadway: three

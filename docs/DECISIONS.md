@@ -1187,3 +1187,33 @@ agent quits until the terminal closes; the maintainer accepted both.
 While a drop-down or menu opened from the tab row is open, the row is not
 rebuilt (status refreshes did it every few seconds and closed the list
 under the pointer); it catches up when the list closes.
+
+## D113 — Plan limits of the coding agents under the folder list (maintainer, 2026-12-22)
+
+The maintainer wants to see what is left of the 5-hour and weekly limits of
+Claude, Codex and OpenCode without spending tokens: at the bottom of the
+folder side, as a proper gauge in the app's look, not a thin line of text.
+One card per agent, one bar per window, showing what is left (the bar
+empties), the reset time beside it. OpenCode Go also has a monthly limit,
+shown because it can run out before the others. Bars use the repo states'
+colours: green, amber from 25% left, red from 10%.
+
+Each agent is asked through its own command (Claude's choice of source):
+`claude -p /usage` (a local command, zero turns and zero cost),
+`codex app-server` with `account/rateLimits/read`, and
+`opencode api --standalone GET /api/experimental/usage/limits`. They answer
+for the account, so use on another computer counts too, and Arboretum never
+touches a credential. Rejected: a Claude Code status line script (changes
+the user's settings, only fresh while a session runs), Codex's session files
+(only this computer's use), calling the vendors' usage addresses (needs
+their tokens). Claude's answer is text and OpenCode's address is marked
+experimental: an unknown format shows "Could not be read" or the last
+numbers dimmed, never an error dialog.
+
+OpenCode's desktop client installs `/usr/bin/opencode` too and opens a
+window whatever its arguments; the app must never start it, so the command
+inside its package (`/usr/share/opencode/opencode-cli`) is used instead.
+
+Read every 5 minutes and on coming back to the window, only while the window
+is on screen. An agent that is not installed has no card; with none
+installed the bar is hidden.

@@ -1,0 +1,146 @@
+"""Plan limits of the coding agents, one card each, under the folder list (D113)."""
+
+from __future__ import annotations
+
+import threading
+import time
+from datetime import datetime
+
+from gi.repository import GLib, Gtk, Pango
+
+from arboretum.gui import labels
+from arboretum.gui.i18n import _
+from arboretum.quota import AGENTS, Quota, QuotaError
+from arboretum.workspace import Workspace
+
+NAMES = {"claude": "Claude", "codex": "Codex", "opencode": "OpenCode"}
+REFRESH_SECONDS = 5 * 60
+FRESH_SECONDS = 60          # coming back to the window does not ask again sooner
+
+
+class _Card(Gtk.Box):
+    def __init__(self, agent: str) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True,
+                         css_classes=["quota-card"])
+        self.quota: Quota | None = None
+        self.read_at: datetime | None = None
+        head = Gtk.Box(spacing=6)
+        head.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
+        head.append(Gtk.Label(label=NAMES[agent], xalign=0, css_classes=["heading"],
+                              ellipsize=Pango.EllipsizeMode.END))
+        self.append(head)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.append(self.body)
+        self._note(_("Reading…"))
+
+    def _clear(self) -> None:
+        while (child := self.body.get_first_child()) is not None:
+            self.body.remove(child)
+
+    def _note(self, text: str) -> None:
+        self._clear()
+        self.body.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["caption", "dim-label"]))
+
+    def show_quota(self, quota: Quota) -> None:
+        self.quota, self.read_at = quota, datetime.now()
+        self.set_visible(quota.installed)
+        self.remove_css_class("stale")
+        if not quota.meters:
+            self._note(_("No plan limits: not signed in, or paid per use"))
+            self.set_tooltip_text(None)
+            return
+        self._clear()
+        for meter in quota.meters:
+            self.body.append(self._meter(meter))
+        self._tip()
+
+    def show_failure(self) -> None:
+        """Keep the last numbers, dimmed: old is more use than nothing."""
+        if self.quota is None or not self.quota.meters:
+            self._note(_("Could not be read"))
+            return
+        self.add_css_class("stale")
+        self._tip()
+
+    def _tip(self) -> None:
+        now = datetime.now()
+        lines = [labels.quota_tip(m, now) for m in self.quota.meters]
+        lines.append(_("Read at {time}").format(time=self.read_at.strftime("%H:%M")))
+        self.set_tooltip_text("\n".join(lines))
+
+    @staticmethod
+    def _meter(meter) -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                      css_classes=["quota-meter", labels.quota_level(meter.left)])
+        line = Gtk.Box(spacing=6)
+        line.append(Gtk.Label(label=labels.quota_window(meter.window), xalign=0, css_classes=["caption"]))
+        # In a narrow window the reset time gives way first; the tooltip has it.
+        line.append(Gtk.Label(label=labels.quota_reset(meter.resets_at, datetime.now()), xalign=0,
+                              hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                              css_classes=["caption", "dim-label", "numeric"]))
+        line.append(Gtk.Label(label=_("{n}%").format(n=meter.left), xalign=1,
+                              css_classes=["quota-left", "numeric"]))
+        box.append(line)
+        box.append(Gtk.ProgressBar(fraction=meter.left / 100))
+        return box
+
+
+class QuotaPanel(Gtk.Box):
+    """Asks only while its window is on screen: nobody reads it otherwise."""
+
+    def __init__(self, ws: Workspace) -> None:
+        super().__init__(spacing=8, homogeneous=True, css_classes=["quota-panel"])
+        self.ws = ws
+        self.cards = {a: _Card(a) for a in AGENTS}
+        for card in self.cards.values():
+            self.append(card)
+        self._pending: set[str] = set()
+        self._asked: float | None = None
+        self._timer = 0
+        self.connect("map", self._shown)
+        self.connect("unmap", self._hidden)
+
+    def _shown(self, *_a) -> None:
+        self.refresh(FRESH_SECONDS)
+        if not self._timer:
+            self._timer = GLib.timeout_add_seconds(REFRESH_SECONDS, self._tick)
+
+    def _hidden(self, *_a) -> None:
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+
+    def _tick(self) -> bool:
+        self.refresh()
+        return GLib.SOURCE_CONTINUE
+
+    def refresh(self, older_than: float = 0) -> None:
+        now = time.monotonic()
+        if self._pending or (self._asked is not None and now - self._asked < older_than):
+            return
+        self._asked = now
+        self._pending = set(self.cards)
+        # A thread each: a slow agent does not hold up the others' numbers.
+        for agent in self.cards:
+            threading.Thread(target=self._ask, args=(agent,), daemon=True).start()
+
+    def _ask(self, agent: str) -> None:
+        try:
+            quota = self.ws.quota(agent)
+        except QuotaError:
+            quota = None
+        except Exception:
+            GLib.idle_add(self._answered, agent, None)
+            raise
+        GLib.idle_add(self._answered, agent, quota)
+
+    def _answered(self, agent: str, quota: Quota | None) -> bool:
+        self._pending.discard(agent)
+        card = self.cards[agent]
+        if quota is None:
+            card.show_failure()
+        else:
+            card.show_quota(quota)
+        # No agent on this computer: no empty bar either.
+        self.set_visible(any(c.get_visible() for c in self.cards.values()))
+        return GLib.SOURCE_REMOVE

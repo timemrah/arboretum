@@ -1096,3 +1096,30 @@ msgstr "Birlikte açılacakları seçmek için çizgileri açın"
 
 msgid "Open Together"
 msgstr "Birlikte Aç"
+
+msgid "Reading…"
+msgstr "Okunuyor…"
+
+msgid "No plan limits: not signed in, or paid per use"
+msgstr "Plan kotası yok: giriş yapılmamış ya da kullandıkça ödeniyor"
+
+msgid "Could not be read"
+msgstr "Okunamadı"
+
+msgid "Read at {time}"
+msgstr "Okunma: {time}"
+
+msgid "5 hours"
+msgstr "5 saat"
+
+msgid "Week"
+msgstr "Hafta"
+
+msgid "Month"
+msgstr "Ay"
+
+msgid "{window}: {n}% left"
+msgstr "{window}: %{n} kaldı"
+
+msgid "resets {time}"
+msgstr "sıfırlanma: {time}"

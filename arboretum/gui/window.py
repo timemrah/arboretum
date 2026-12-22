@@ -21,6 +21,7 @@ from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
+from arboretum.gui.quota import FRESH_SECONDS, QuotaPanel  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
 from arboretum.levels import Level  # noqa: E402
 from arboretum.syncrules import Mode, due, overview, signals, tally  # noqa: E402
@@ -352,6 +353,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.list_scroll = Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
                                               hscrollbar_policy=Gtk.PolicyType.NEVER)
         view.set_content(self.list_scroll)
+        # Below the list, so it stays put while the list scrolls (D113).
+        self.quota = QuotaPanel(self.ws)
+        view.add_bottom_bar(self.quota)
         return view
 
     def _build_folder_bar(self) -> Gtk.Widget:
@@ -858,6 +862,8 @@ class MainWindow(Adw.ApplicationWindow):
         """Back from another window, where a repo may have changed: read git
         status again, so no badge or warning is about the past (D95). The
         rows stay; a running task refreshes by itself when it ends."""
+        if self.is_active():
+            self.quota.refresh(FRESH_SECONDS)
         if self.is_active() and self.ws.cfg.root and not self.busy:
             self._token += 1
             self._load_details(self._token, list(self.items.values()))

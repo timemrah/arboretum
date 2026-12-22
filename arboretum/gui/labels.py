@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from arboretum import progress
+from arboretum import progress, quota
 from arboretum.browse import Item, Kind
 from arboretum.disk import DiskState
 from arboretum.gui.i18n import _, ngettext
@@ -395,3 +395,28 @@ def checked_text(last_check: str | None, now: datetime | None = None) -> str:
     if when.date() == now.date():
         return _("Remotes checked at {time}").format(time=when.strftime("%H:%M"))
     return _("Remotes checked on {date}").format(date=when.strftime("%d.%m.%Y %H:%M"))
+
+
+# --- plan limits of the coding agents (D113) ---------------------------------
+
+def quota_window(window: str) -> str:
+    return {quota.SESSION: _("5 hours"), quota.WEEK: _("Week"), quota.MONTH: _("Month")}[window]
+
+
+def quota_level(left: int) -> str:
+    """CSS class: plenty, low or out."""
+    return "out" if left <= 10 else "low" if left <= 25 else "plenty"
+
+
+def quota_reset(at: float | None, now: datetime) -> str:
+    """When the window starts over: the time today, else with the date."""
+    if at is None:
+        return ""
+    when = datetime.fromtimestamp(at)
+    return when.strftime("%H:%M" if when.date() == now.date() else "%d.%m %H:%M")
+
+
+def quota_tip(meter: quota.Meter, now: datetime) -> str:
+    text = _("{window}: {n}% left").format(window=quota_window(meter.window), n=meter.left)
+    reset = quota_reset(meter.resets_at, now)
+    return text + " · " + _("resets {time}").format(time=reset) if reset else text

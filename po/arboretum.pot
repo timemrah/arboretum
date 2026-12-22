@@ -225,6 +225,18 @@ msgstr ""
 msgid "Remotes checked on {date}"
 msgstr ""
 
+msgid "5 hours"
+msgstr ""
+
+msgid "Week"
+msgstr ""
+
+msgid "Month"
+msgstr ""
+
+msgid "{window}: {n}% left"
+msgstr ""
+
 msgid "{n} repo"
 msgid_plural "{n} repos"
 msgstr[0] ""
@@ -352,6 +364,9 @@ msgid_plural "{n} changes not committed"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "resets {time}"
+msgstr ""
+
 msgid "Remote +{n}"
 msgstr ""
 
@@ -403,6 +418,21 @@ msgid "Preview"
 msgstr ""
 
 msgid "Could not render this Markdown file."
+msgstr ""
+
+msgid "Reading…"
+msgstr ""
+
+msgid "No plan limits: not signed in, or paid per use"
+msgstr ""
+
+msgid "Could not be read"
+msgstr ""
+
+msgid "Read at {time}"
+msgstr ""
+
+msgid "{n}%"
 msgstr ""
 
 msgid "Show Forks"
@@ -838,9 +868,6 @@ msgid "Move this repo into place?"
 msgstr ""
 
 msgid "Export Tree File"
-msgstr ""
-
-msgid "{n}%"
 msgstr ""
 
 msgid "Where are your projects?"
