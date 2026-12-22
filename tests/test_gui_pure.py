@@ -580,3 +580,16 @@ def test_folding_the_plan_limits_swaps_the_two_forms_and_reports_the_choice():
         panel.full.set_visible.assert_called_with(not folded)
         panel.line.set_visible.assert_called_with(folded)
         panel.on_fold.assert_called_with(folded)
+
+
+def test_only_the_last_visible_limit_card_makes_room_for_the_fold_button():
+    # D115
+    from unittest.mock import Mock
+
+    from arboretum.gui import quota
+
+    cards = {name: Mock() for name in ("claude", "codex", "opencode")}
+    cards["opencode"].get_visible.return_value = False
+    quota.QuotaPanel._make_room(Mock(cards=cards))
+    cards["claude"].head.set_margin_end.assert_called_once_with(0)
+    cards["codex"].head.set_margin_end.assert_called_once_with(quota.FOLD_ROOM)

@@ -31,7 +31,7 @@ class _Card(Gtk.Box):
         self.agent = agent
         self.quota: Quota | None = None
         self.read_at: datetime | None = None
-        head = Gtk.Box(spacing=6)
+        self.head = head = Gtk.Box(spacing=6)
         head.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
         head.append(Gtk.Label(label=NAMES[agent], xalign=0, css_classes=["heading"],
                               ellipsize=Pango.EllipsizeMode.END))
@@ -101,26 +101,35 @@ class _Card(Gtk.Box):
         return box
 
 
+FOLD_ROOM = 24             # what the fold button covers of the row under it
+
+
 class QuotaPanel(Gtk.Box):
     """Asks only while its window is on screen: nobody reads it otherwise.
     Folds to one line and back; `on_fold` is told the choice (D114)."""
 
     def __init__(self, ws: Workspace, folded: bool, on_fold: Callable[[bool], None]) -> None:
-        super().__init__(spacing=8, css_classes=["quota-panel"])
+        super().__init__(css_classes=["quota-panel"])
         self.ws = ws
         self.on_fold = on_fold
         self.cards = {a: _Card(a) for a in AGENTS}
         self.full = Gtk.Box(spacing=8, homogeneous=True, hexpand=True)
-        self.line = Gtk.Box(spacing=12, hexpand=True)
+        self.line = Gtk.Box(spacing=12, hexpand=True, margin_end=FOLD_ROOM, css_classes=["quota-line"])
         for card in self.cards.values():
             self.full.append(card)
             self.line.append(card.brief)
-        self.append(self.full)
-        self.append(self.line)
-        # At the bottom in both forms, so it stays under the pointer.
-        self.fold_btn = Gtk.Button(valign=Gtk.Align.END, css_classes=["flat", "circular", "quota-fold"])
+        forms = Gtk.Box(hexpand=True)
+        forms.append(self.full)
+        forms.append(self.line)
+        # Laid over the free end of the last card's title row (or of the
+        # line), so it takes no width from the limits (D115).
+        over = Gtk.Overlay(child=forms, hexpand=True)
+        self.append(over)
+        self.fold_btn = Gtk.Button(halign=Gtk.Align.END, valign=Gtk.Align.START,
+                                   css_classes=["flat", "circular", "quota-fold"])
         self.fold_btn.connect("clicked", self._fold_clicked)
-        self.append(self.fold_btn)
+        over.add_overlay(self.fold_btn)
+        self._make_room()
         self.set_folded(folded)
         self._pending: set[str] = set()
         self._asked: float | None = None
@@ -139,6 +148,12 @@ class QuotaPanel(Gtk.Box):
             self.add_css_class("folded")
         else:
             self.remove_css_class("folded")
+
+    def _make_room(self) -> None:
+        """Only the last card on screen has the button over its title."""
+        shown = [c for c in self.cards.values() if c.get_visible()]
+        for card in shown:
+            card.head.set_margin_end(FOLD_ROOM if card is shown[-1] else 0)
 
     def _fold_clicked(self, *_a) -> None:
         self.set_folded(not self.folded)
@@ -185,6 +200,7 @@ class QuotaPanel(Gtk.Box):
             card.show_failure()
         else:
             card.show_quota(quota)
+        self._make_room()
         # No agent on this computer: no empty bar either.
         self.set_visible(any(c.get_visible() for c in self.cards.values()))
         return GLib.SOURCE_REMOVE

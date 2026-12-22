@@ -1227,3 +1227,11 @@ first. The line shows each agent's icon and its percentages left, in the
 cards' order (5 hours, week, month) and colours; which is which and the
 reset times are in the tooltip. The choice is kept in ui.json, open by
 default. Folding changes only the look: the limits are still read.
+
+## D115 — The fold button takes no room from the plan limits (maintainer, 2026-12-22)
+
+Beside the cards, the arrow of D114 took a column of its own and narrowed
+every card. It now lies over the free right end of the last visible card's
+title row; folded, over the right end of the line. The cards get the full
+width. This replaces the arrow's place in D114: it no longer stays at the
+same height, because the cards' lower edge is covered by the bars.

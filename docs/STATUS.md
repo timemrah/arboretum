@@ -3,6 +3,9 @@
 Last update: 2026-12-22.
 
 ## Done
+- 2026-12-22: D115 the fold arrow lies on the last card's title row, so the
+  cards use the full width. Verified in broadway with fake numbers: open and
+  folded, wide and narrow, last agent not installed.
 - 2026-12-22: D114 plan limits fold to one line and back.
   Verified in broadway with fake numbers: folding, unfolding, the choice
   kept after a restart, colours in both themes, the narrowest window (about 390 px with every

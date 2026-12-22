@@ -141,7 +141,9 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .quota-panel { padding: 9px 12px 12px 12px; }
 /* Folded to one line (D114). */
 .quota-panel.folded { padding-top: 3px; padding-bottom: 6px; }
-.quota-fold { min-width: 28px; min-height: 28px; padding: 0; }
+.quota-line { min-height: 28px; }
+.quota-fold { min-width: 28px; min-height: 28px; padding: 0; margin: 3px 6px 0 0; }
+.folded .quota-fold { margin: 0; }
 .quota-card { background: var(--card-bg-color); color: var(--card-fg-color);
               border-radius: 12px; padding: 10px 12px;
               box-shadow: 0 0 0 1px alpha(currentColor, 0.08); }
