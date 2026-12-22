@@ -3,6 +3,10 @@
 Last update: 2026-12-22.
 
 ## Done
+- 2026-12-22: D114 plan limits fold to one line and back.
+  Verified in broadway with fake numbers: folding, unfolding, the choice
+  kept after a restart, colours in both themes, the narrowest window (about 390 px with every
+  limit shown), a failing agent.
 - 2026-12-22: D113 plan limits of Claude, Codex and OpenCode as cards under
   the folder list. Verified in broadway with the real accounts (numbers
   match each tool's own) and with fake agents: light and dark, narrow left

@@ -1217,3 +1217,13 @@ inside its package (`/usr/share/opencode/opencode-cli`) is used instead.
 Read every 5 minutes and on coming back to the window, only while the window
 is on screen. An agent that is not installed has no card; with none
 installed the bar is hidden.
+
+## D114 — Plan limits fold to one line (maintainer, 2026-12-22)
+
+The maintainer wants to shrink the plan limit cards (D113) to a single line
+at the bottom and open them again at will. A small arrow at the cards' lower
+right does both; it stays in the same place, so a second click undoes the
+first. The line shows each agent's icon and its percentages left, in the
+cards' order (5 hours, week, month) and colours; which is which and the
+reset times are in the tooltip. The choice is kept in ui.json, open by
+default. Folding changes only the look: the limits are still read.

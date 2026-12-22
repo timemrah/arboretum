@@ -139,10 +139,13 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
 /* Plan limits of the coding agents (D113): cards like the list's, a bar
    that empties as the plan is used, in the repo states' colours. */
 .quota-panel { padding: 9px 12px 12px 12px; }
+/* Folded to one line (D114). */
+.quota-panel.folded { padding-top: 3px; padding-bottom: 6px; }
+.quota-fold { min-width: 28px; min-height: 28px; padding: 0; }
 .quota-card { background: var(--card-bg-color); color: var(--card-fg-color);
               border-radius: 12px; padding: 10px 12px;
               box-shadow: 0 0 0 1px alpha(currentColor, 0.08); }
-.quota-card.stale .quota-meter { opacity: 0.5; }
+.stale .quota-meter { opacity: 0.5; }
 .quota-meter { --meter: var(--arb-clean); }
 .quota-meter.low { --meter: var(--arb-changed); }
 .quota-meter.out { --meter: var(--arb-absent); }
@@ -151,7 +154,8 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
 .quota-meter progressbar > trough > progress { min-height: 8px; min-width: 0; border-radius: 99px;
                                                background: var(--meter); }
 .quota-left { font-weight: 700; }
-.quota-meter.low .quota-left, .quota-meter.out .quota-left { color: var(--meter); }
+.quota-meter.low .quota-left, .quota-meter.out .quota-left,
+.quota-left.low, .quota-left.out { color: var(--meter); }
 .taskbar { padding: 8px 12px; border-top: 1px solid alpha(currentColor, 0.12);
            background: alpha(currentColor, 0.04); }
 """

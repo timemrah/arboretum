@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 
 from gi.repository import GLib, Gtk, Pango
@@ -22,6 +23,12 @@ class _Card(Gtk.Box):
     def __init__(self, agent: str) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True,
                          css_classes=["quota-card"])
+        # The same reading on one line, for the folded panel (D114).
+        self.brief = Gtk.Box(spacing=5)
+        self.brief.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
+        self.brief_body = Gtk.Box(spacing=5)
+        self.brief.append(self.brief_body)
+        self.agent = agent
         self.quota: Quota | None = None
         self.read_at: datetime | None = None
         head = Gtk.Box(spacing=6)
@@ -31,20 +38,24 @@ class _Card(Gtk.Box):
         self.append(head)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.append(self.body)
-        self._note(_("Reading…"))
+        self._note(_("Reading…"), "…")
 
     def _clear(self) -> None:
-        while (child := self.body.get_first_child()) is not None:
-            self.body.remove(child)
+        for body in (self.body, self.brief_body):
+            while (child := body.get_first_child()) is not None:
+                body.remove(child)
 
-    def _note(self, text: str) -> None:
+    def _note(self, text: str, short: str = "–") -> None:
         self._clear()
+        self.brief_body.append(Gtk.Label(label=short, css_classes=["dim-label"]))
+        self.brief.set_tooltip_text(f"{NAMES[self.agent]}: {text}")
         self.body.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["caption", "dim-label"]))
 
     def show_quota(self, quota: Quota) -> None:
         self.quota, self.read_at = quota, datetime.now()
-        self.set_visible(quota.installed)
-        self.remove_css_class("stale")
+        for widget in (self, self.brief):
+            widget.set_visible(quota.installed)
+            widget.remove_css_class("stale")
         if not quota.meters:
             self._note(_("No plan limits: not signed in, or paid per use"))
             self.set_tooltip_text(None)
@@ -52,6 +63,9 @@ class _Card(Gtk.Box):
         self._clear()
         for meter in quota.meters:
             self.body.append(self._meter(meter))
+            self.brief_body.append(Gtk.Label(
+                label=_("{n}%").format(n=meter.left),
+                css_classes=["quota-meter", labels.quota_level(meter.left), "quota-left", "numeric"]))
         self._tip()
 
     def show_failure(self) -> None:
@@ -59,7 +73,8 @@ class _Card(Gtk.Box):
         if self.quota is None or not self.quota.meters:
             self._note(_("Could not be read"))
             return
-        self.add_css_class("stale")
+        for widget in (self, self.brief):
+            widget.add_css_class("stale")
         self._tip()
 
     def _tip(self) -> None:
@@ -67,6 +82,7 @@ class _Card(Gtk.Box):
         lines = [labels.quota_tip(m, now) for m in self.quota.meters]
         lines.append(_("Read at {time}").format(time=self.read_at.strftime("%H:%M")))
         self.set_tooltip_text("\n".join(lines))
+        self.brief.set_tooltip_text("\n".join([NAMES[self.agent], *lines]))
 
     @staticmethod
     def _meter(meter) -> Gtk.Widget:
@@ -86,19 +102,47 @@ class _Card(Gtk.Box):
 
 
 class QuotaPanel(Gtk.Box):
-    """Asks only while its window is on screen: nobody reads it otherwise."""
+    """Asks only while its window is on screen: nobody reads it otherwise.
+    Folds to one line and back; `on_fold` is told the choice (D114)."""
 
-    def __init__(self, ws: Workspace) -> None:
-        super().__init__(spacing=8, homogeneous=True, css_classes=["quota-panel"])
+    def __init__(self, ws: Workspace, folded: bool, on_fold: Callable[[bool], None]) -> None:
+        super().__init__(spacing=8, css_classes=["quota-panel"])
         self.ws = ws
+        self.on_fold = on_fold
         self.cards = {a: _Card(a) for a in AGENTS}
+        self.full = Gtk.Box(spacing=8, homogeneous=True, hexpand=True)
+        self.line = Gtk.Box(spacing=12, hexpand=True)
         for card in self.cards.values():
-            self.append(card)
+            self.full.append(card)
+            self.line.append(card.brief)
+        self.append(self.full)
+        self.append(self.line)
+        # At the bottom in both forms, so it stays under the pointer.
+        self.fold_btn = Gtk.Button(valign=Gtk.Align.END, css_classes=["flat", "circular", "quota-fold"])
+        self.fold_btn.connect("clicked", self._fold_clicked)
+        self.append(self.fold_btn)
+        self.set_folded(folded)
         self._pending: set[str] = set()
         self._asked: float | None = None
         self._timer = 0
         self.connect("map", self._shown)
         self.connect("unmap", self._hidden)
+
+    def set_folded(self, folded: bool) -> None:
+        self.folded = folded
+        self.full.set_visible(not folded)
+        self.line.set_visible(folded)
+        self.fold_btn.set_icon_name("pan-up-symbolic" if folded else "pan-down-symbolic")
+        self.fold_btn.set_tooltip_text(_("Show Plan Limits in Full") if folded
+                                       else _("Shrink Plan Limits to One Line"))
+        if folded:
+            self.add_css_class("folded")
+        else:
+            self.remove_css_class("folded")
+
+    def _fold_clicked(self, *_a) -> None:
+        self.set_folded(not self.folded)
+        self.on_fold(self.folded)
 
     def _shown(self, *_a) -> None:
         self.refresh(FRESH_SECONDS)

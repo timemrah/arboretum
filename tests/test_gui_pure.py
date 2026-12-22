@@ -565,3 +565,18 @@ def test_selected_repo_action_tracks_selection_and_late_status_results():
     win.selected_row.return_value = SimpleNamespace(item=Item("a", "WEB/first/src/a", Kind.FILE))
     MainWindow._selection_changed(win)
     assert win._banner_action == ("WEB/first", Mode.COMMIT)
+
+
+def test_folding_the_plan_limits_swaps_the_two_forms_and_reports_the_choice():
+    # D114
+    from unittest.mock import Mock
+
+    from arboretum.gui import quota
+
+    panel = Mock(folded=False)
+    panel.set_folded = lambda folded: quota.QuotaPanel.set_folded(panel, folded)
+    for folded in (True, False):
+        quota.QuotaPanel._fold_clicked(panel)
+        panel.full.set_visible.assert_called_with(not folded)
+        panel.line.set_visible.assert_called_with(folded)
+        panel.on_fold.assert_called_with(folded)

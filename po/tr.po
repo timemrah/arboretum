@@ -1106,6 +1106,12 @@ msgstr "Plan kotası yok: giriş yapılmamış ya da kullandıkça ödeniyor"
 msgid "Could not be read"
 msgstr "Okunamadı"
 
+msgid "Show Plan Limits in Full"
+msgstr "Kotaları Tam Göster"
+
+msgid "Shrink Plan Limits to One Line"
+msgstr "Kotaları Tek Satıra Küçült"
+
 msgid "Read at {time}"
 msgstr "Okunma: {time}"
 

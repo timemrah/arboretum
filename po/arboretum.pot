@@ -429,6 +429,12 @@ msgstr ""
 msgid "Could not be read"
 msgstr ""
 
+msgid "Show Plan Limits in Full"
+msgstr ""
+
+msgid "Shrink Plan Limits to One Line"
+msgstr ""
+
 msgid "Read at {time}"
 msgstr ""
 

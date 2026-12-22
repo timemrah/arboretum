@@ -354,9 +354,13 @@ class MainWindow(Adw.ApplicationWindow):
                                               hscrollbar_policy=Gtk.PolicyType.NEVER)
         view.set_content(self.list_scroll)
         # Below the list, so it stays put while the list scrolls (D113).
-        self.quota = QuotaPanel(self.ws)
+        self.quota = QuotaPanel(self.ws, self._ui.get("quota_folded") is True, self._quota_folded)
         view.add_bottom_bar(self.quota)
         return view
+
+    def _quota_folded(self, folded: bool) -> None:
+        self._ui["quota_folded"] = folded
+        self._save_ui()
 
     def _build_folder_bar(self) -> Gtk.Widget:
         # Wrap whole groups so the action stays next to its explanation.
