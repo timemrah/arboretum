@@ -97,9 +97,9 @@ python3 tools/i18n.py compile     # build/locale (gitignored), needed for Turkis
 python3 tools/build-deb.py        # dist/arboretum_<v>_all.deb (D17)
 tools/ci-debian.sh                # CI's full check in a clean debian:trixie; run in docker, see its header
 ./setup.sh                        # per-user launcher running a copy of the checkout (pre-.deb); --remove undoes
-                                  # the maintainer's app runs that copy: re-run it only when they ask to
-                                  # try the changes, not after each one; they often ask for more first
-                                  # (maintainer, 2026-12-10)
+                                  # the maintainer's app runs that copy and they develop projects
+                                  # inside it: NEVER run it, nor restart or close the app; they
+                                  # update it themselves (maintainer, 2026-12-22)
 ```
 
 Looking at the GUI without touching the user's screen: start
