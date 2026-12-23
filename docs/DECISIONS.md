@@ -1250,3 +1250,8 @@ folder side is wide enough for every agent's bars, each limit is now a bar
 with its percentage written inside; otherwise the numbers alone, as before.
 All agents switch together. The point is measured, not fixed: it depends on
 how many limits the agents report and on the text size.
+
+## D118 — The folded plan limits are grouped per agent (maintainer, 2026-12-23)
+
+Icons and values in one even row were hard to tell apart. Each agent's icon
+and values now share a small card of their own, in both forms of D117.
