@@ -1254,4 +1254,6 @@ how many limits the agents report and on the text size.
 ## D118 — The folded plan limits are grouped per agent (maintainer, 2026-12-23)
 
 Icons and values in one even row were hard to tell apart. Each agent's icon
-and values now share a small card of their own, in both forms of D117.
+and values now share a small card of their own where only the numbers show.
+Around the bars of D117 the maintainer tried the cards and did not like them:
+the bars stand without one.

@@ -50,10 +50,10 @@ class _Card(Gtk.Box):
         # The same reading on one line, for the folded panel (D114).
         # As bars where the width allows, else as numbers alone (D117).
         self.brief_bars, self.brief_numbers = (
-            Gtk.Box(spacing=6, hexpand=True, css_classes=["quota-brief"]),
+            Gtk.Box(spacing=6, hexpand=True),
             Gtk.Box(spacing=4, css_classes=["quota-brief"]))
         self.briefs = (self.brief_bars, self.brief_numbers)
-        self.bars_body, self.numbers_body = Gtk.Box(spacing=4, hexpand=True), Gtk.Box(spacing=4)
+        self.bars_body, self.numbers_body = Gtk.Box(spacing=5, hexpand=True), Gtk.Box(spacing=4)
         for brief, body in zip(self.briefs, (self.bars_body, self.numbers_body), strict=True):
             brief.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
             brief.append(body)
@@ -161,7 +161,7 @@ class QuotaPanel(Gtk.Box):
         self.full = Gtk.Box(spacing=8, homogeneous=True, hexpand=True)
         self.line = Gtk.Box(layout_manager=_FirstThatFits(), hexpand=True, margin_end=FOLD_ROOM,
                             css_classes=["quota-line"])
-        bars, numbers = Gtk.Box(spacing=8), Gtk.Box(spacing=5)
+        bars, numbers = Gtk.Box(spacing=12), Gtk.Box(spacing=5)
         self.line.append(bars)
         self.line.append(numbers)
         for card in self.cards.values():

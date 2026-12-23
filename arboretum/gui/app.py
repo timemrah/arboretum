@@ -142,8 +142,8 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
 /* Folded to one line (D114). */
 .quota-panel.folded { padding-top: 3px; padding-bottom: 6px; }
 .quota-line { min-height: 28px; }
-/* Each agent's icon and values on a ground of their own, so the eye takes
-   them as one group (D118). */
+/* Numbers alone: each agent's icon and values on a ground of their own, so
+   the eye takes them as one group. Not around the bars (D118). */
 .quota-brief { background: var(--card-bg-color); color: var(--card-fg-color);
                border-radius: 9px; padding: 0 5px;
                box-shadow: 0 0 0 1px alpha(currentColor, 0.1); }

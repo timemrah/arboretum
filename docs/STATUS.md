@@ -3,8 +3,9 @@
 Last update: 2026-12-23.
 
 ## Done
-- 2026-12-23: D118 the folded plan limits are grouped per agent. Verified
-  in broadway with fake numbers: both themes, bars and numbers.
+- 2026-12-23: D118 the folded plan limits are grouped per agent where only
+  the numbers show, not around the bars. Verified in broadway with fake
+  numbers: both themes, bars and numbers.
 - 2026-12-23: D117 folded plan limits are bars with the percentage inside
   where they fit, else numbers alone. Verified in broadway with fake
   numbers: both themes, 400 to 1000 px, resizing across the switch both
