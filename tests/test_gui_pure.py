@@ -593,3 +593,25 @@ def test_only_the_last_visible_limit_card_makes_room_for_the_fold_button():
     quota.QuotaPanel._make_room(Mock(cards=cards))
     cards["claude"].head.set_margin_end.assert_called_once_with(0)
     cards["codex"].head.set_margin_end.assert_called_once_with(quota.FOLD_ROOM)
+
+
+def test_the_folded_limits_show_bars_only_where_they_fit():
+    # D117
+    from unittest.mock import Mock
+
+    from arboretum.gui import quota
+
+    bars, numbers = Mock(), Mock()
+    bars.measure.return_value = (300, 300, -1, -1)
+    numbers.measure.return_value = (120, 120, -1, -1)
+    layout = quota._FirstThatFits()
+    for width, shown, hidden in ((300, bars, numbers), (299, numbers, bars), (50, numbers, bars)):
+        shown.allocate.reset_mock()
+        hidden.allocate.reset_mock()
+        layout.do_allocate([bars, numbers], width, 28, -1)
+        shown.set_child_visible.assert_called_with(True)
+        hidden.set_child_visible.assert_called_with(False)
+        shown.allocate.assert_called_once_with(width, 28, -1, None)
+        hidden.allocate.assert_not_called()
+    # The narrow form decides how small the window can get.
+    assert layout.do_measure([bars, numbers], quota.Gtk.Orientation.HORIZONTAL, -1)[:2] == (120, 300)

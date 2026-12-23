@@ -155,6 +155,12 @@ row.placed:hover { background-color: alpha(@success_color, 0.19); }
                                     background: alpha(currentColor, 0.12); }
 .quota-meter progressbar > trough > progress { min-height: 8px; min-width: 0; border-radius: 99px;
                                                background: var(--meter); }
+/* On the folded line the number stands inside its bar (D117): the fill is
+   thinned so the text reads the same over it and over the empty part. */
+.quota-bar progressbar > trough { min-height: 18px; min-width: 40px; border-radius: 6px; }
+.quota-bar progressbar > trough > progress { min-height: 18px; border-radius: 6px;
+    background: color-mix(in srgb, var(--meter) 50%, transparent); }
+.quota-bar label { font-weight: 700; padding: 0 4px; }
 .quota-used { font-weight: 700; }
 .quota-meter.low .quota-used, .quota-meter.out .quota-used,
 .quota-used.low, .quota-used.out { color: var(--meter); }

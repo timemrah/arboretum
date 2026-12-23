@@ -1242,3 +1242,11 @@ The maintainer wants the used share. The percentages, the bars and the
 tooltips of D113 and D114 now count up: a bar fills as the plan is used.
 Colours change at the same points as before: amber from 75% used, red from
 90%.
+
+## D117 — The folded plan limits are bars where they fit (maintainer, 2026-12-23)
+
+The one line of D114 showed only percentages whatever the width. When the
+folder side is wide enough for every agent's bars, each limit is now a bar
+with its percentage written inside; otherwise the numbers alone, as before.
+All agents switch together. The point is measured, not fixed: it depends on
+how many limits the agents report and on the text size.

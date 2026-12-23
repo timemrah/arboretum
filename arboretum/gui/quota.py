@@ -19,15 +19,42 @@ REFRESH_SECONDS = 5 * 60
 FRESH_SECONDS = 60          # coming back to the window does not ask again sooner
 
 
+class _FirstThatFits(Gtk.LayoutManager):
+    """Shows only the first child the width has room for, else the last.
+    (Adw.Squeezer does this but is deprecated; Adw.BreakpointBin wants a fixed
+    width, and this one depends on how many limits the agents report.)"""
+
+    def do_get_request_mode(self, _widget) -> Gtk.SizeRequestMode:
+        return Gtk.SizeRequestMode.CONSTANT_SIZE
+
+    def do_measure(self, widget, orientation, _for_size) -> tuple[int, int, int, int]:
+        sizes = [child.measure(orientation, -1)[:2] for child in widget]
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return min(s[0] for s in sizes), max(s[1] for s in sizes), -1, -1
+        # The tallest form's height for all: the line keeps still on a switch.
+        return max(s[0] for s in sizes), max(s[1] for s in sizes), -1, -1
+
+    def do_allocate(self, widget, width, height, _baseline) -> None:
+        children = list(widget)
+        chosen = next((c for c in children if c.measure(Gtk.Orientation.HORIZONTAL, -1)[0] <= width),
+                      children[-1])
+        for child in children:
+            child.set_child_visible(child is chosen)
+        chosen.allocate(width, height, -1, None)
+
+
 class _Card(Gtk.Box):
     def __init__(self, agent: str) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True,
                          css_classes=["quota-card"])
         # The same reading on one line, for the folded panel (D114).
-        self.brief = Gtk.Box(spacing=5)
-        self.brief.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
-        self.brief_body = Gtk.Box(spacing=5)
-        self.brief.append(self.brief_body)
+        # As bars where the width allows, else as numbers alone (D117).
+        self.brief_bars, self.brief_numbers = Gtk.Box(spacing=6, hexpand=True), Gtk.Box(spacing=5)
+        self.briefs = (self.brief_bars, self.brief_numbers)
+        self.bars_body, self.numbers_body = Gtk.Box(spacing=5, hexpand=True), Gtk.Box(spacing=5)
+        for brief, body in zip(self.briefs, (self.bars_body, self.numbers_body), strict=True):
+            brief.append(Gtk.Image(icon_name=f"arboretum-{agent}"))
+            brief.append(body)
         self.agent = agent
         self.quota: Quota | None = None
         self.read_at: datetime | None = None
@@ -41,19 +68,21 @@ class _Card(Gtk.Box):
         self._note(_("Reading…"), "…")
 
     def _clear(self) -> None:
-        for body in (self.body, self.brief_body):
+        for body in (self.body, self.bars_body, self.numbers_body):
             while (child := body.get_first_child()) is not None:
                 body.remove(child)
 
     def _note(self, text: str, short: str = "–") -> None:
         self._clear()
-        self.brief_body.append(Gtk.Label(label=short, css_classes=["dim-label"]))
-        self.brief.set_tooltip_text(f"{NAMES[self.agent]}: {text}")
+        for body in (self.bars_body, self.numbers_body):
+            body.append(Gtk.Label(label=short, css_classes=["dim-label"]))
+        for brief in self.briefs:
+            brief.set_tooltip_text(f"{NAMES[self.agent]}: {text}")
         self.body.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["caption", "dim-label"]))
 
     def show_quota(self, quota: Quota) -> None:
         self.quota, self.read_at = quota, datetime.now()
-        for widget in (self, self.brief):
+        for widget in (self, *self.briefs):
             widget.set_visible(quota.installed)
             widget.remove_css_class("stale")
         if not quota.meters:
@@ -63,7 +92,8 @@ class _Card(Gtk.Box):
         self._clear()
         for meter in quota.meters:
             self.body.append(self._meter(meter))
-            self.brief_body.append(Gtk.Label(
+            self.bars_body.append(self._brief_bar(meter))
+            self.numbers_body.append(Gtk.Label(
                 label=_("{n}%").format(n=meter.percent),
                 css_classes=["quota-meter", labels.quota_level(meter.percent), "quota-used", "numeric"]))
         self._tip()
@@ -73,7 +103,7 @@ class _Card(Gtk.Box):
         if self.quota is None or not self.quota.meters:
             self._note(_("Could not be read"))
             return
-        for widget in (self, self.brief):
+        for widget in (self, *self.briefs):
             widget.add_css_class("stale")
         self._tip()
 
@@ -82,7 +112,20 @@ class _Card(Gtk.Box):
         lines = [labels.quota_tip(m, now) for m in self.quota.meters]
         lines.append(_("Read at {time}").format(time=self.read_at.strftime("%H:%M")))
         self.set_tooltip_text("\n".join(lines))
-        self.brief.set_tooltip_text("\n".join([NAMES[self.agent], *lines]))
+        for brief in self.briefs:
+            brief.set_tooltip_text("\n".join([NAMES[self.agent], *lines]))
+
+    @staticmethod
+    def _brief_bar(meter) -> Gtk.Widget:
+        """The percentage written inside its bar."""
+        bar = Gtk.ProgressBar(fraction=meter.percent / 100, hexpand=True)
+        over = Gtk.Overlay(child=bar, hexpand=True, valign=Gtk.Align.CENTER,
+                           css_classes=["quota-meter", "quota-bar", labels.quota_level(meter.percent)])
+        number = Gtk.Label(label=_("{n}%").format(n=meter.percent), halign=Gtk.Align.CENTER,
+                           valign=Gtk.Align.CENTER, css_classes=["caption", "numeric"])
+        over.add_overlay(number)
+        over.set_measure_overlay(number, True)      # a large text size widens the bar
+        return over
 
     @staticmethod
     def _meter(meter) -> Gtk.Widget:
@@ -114,10 +157,15 @@ class QuotaPanel(Gtk.Box):
         self.on_fold = on_fold
         self.cards = {a: _Card(a) for a in AGENTS}
         self.full = Gtk.Box(spacing=8, homogeneous=True, hexpand=True)
-        self.line = Gtk.Box(spacing=12, hexpand=True, margin_end=FOLD_ROOM, css_classes=["quota-line"])
+        self.line = Gtk.Box(layout_manager=_FirstThatFits(), hexpand=True, margin_end=FOLD_ROOM,
+                            css_classes=["quota-line"])
+        bars, numbers = Gtk.Box(spacing=12), Gtk.Box(spacing=12)
+        self.line.append(bars)
+        self.line.append(numbers)
         for card in self.cards.values():
             self.full.append(card)
-            self.line.append(card.brief)
+            bars.append(card.brief_bars)
+            numbers.append(card.brief_numbers)
         forms = Gtk.Box(hexpand=True)
         forms.append(self.full)
         forms.append(self.line)

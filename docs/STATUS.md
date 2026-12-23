@@ -1,8 +1,12 @@
 # Status
 
-Last update: 2026-12-22.
+Last update: 2026-12-23.
 
 ## Done
+- 2026-12-23: D117 folded plan limits are bars with the percentage inside
+  where they fit, else numbers alone. Verified in broadway with fake
+  numbers: both themes, 400 to 1000 px, resizing across the switch both
+  ways, no GTK criticals.
 - 2026-12-22: D116 plan limits show the used share instead of what is left.
   Verified in broadway with fake numbers: 0 to 100%, open and folded.
 - 2026-12-22: D115 the fold arrow lies on the last card's title row, so the
