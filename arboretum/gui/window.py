@@ -20,6 +20,7 @@ from arboretum import autostart, browse, config, disk, engine, paths, progress, 
 from arboretum.browse import Item, Kind  # noqa: E402
 from arboretum.disk import DiskState  # noqa: E402
 from arboretum.gui import dialogs, labels, terminal  # noqa: E402
+from arboretum.gui.agentlist import AgentList  # noqa: E402
 from arboretum.gui.i18n import _, ngettext  # noqa: E402
 from arboretum.gui.quota import FRESH_SECONDS, QuotaPanel  # noqa: E402
 from arboretum.gui.repos import ReposPanel  # noqa: E402
@@ -68,6 +69,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._placing = False
         self._unselecting = False
         self._ui = config.load_ui()
+        self.agents: AgentList | None = None
         self._ui_timer = 0
         self._told_background = False
         self._crumb_repo = None
@@ -273,6 +275,12 @@ class MainWindow(Adw.ApplicationWindow):
                                        primary=True, tooltip_text=_("Main Menu"))
         header.pack_start(self.menu_btn)
         header.pack_start(self._build_favorites())
+        # Folders or agents on the left (maintainer, D120).
+        self.agents_btn = Gtk.ToggleButton(icon_name="arboretum-agents-symbolic",
+                                           visible=self.term is not None,
+                                           tooltip_text=_("Show open agents by folder"))
+        self.agents_btn.connect("toggled", self._agents_toggled)
+        header.pack_start(self.agents_btn)
         # Icons only; the repos icon used to look like the main menu's (D52).
         self.repos_btn = Gtk.ToggleButton(icon_name="view-app-grid-symbolic",
                                           tooltip_text=_("Your GitHub repos"))
@@ -322,7 +330,12 @@ class MainWindow(Adw.ApplicationWindow):
         # Full width at any window size (maintainer, D52): no clamp.
         view.add_top_bar(_padded(frame, top=6))
 
-        view.add_top_bar(self._build_folder_bar())
+        # In a box of its own: the bar shows and hides itself with the folder.
+        folder_bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        folder_bar.append(self._build_folder_bar())
+        view.add_top_bar(folder_bar)
+        # What is about the open folder goes with the folder list (D120).
+        self.folder_parts = [frame, folder_bar, self.favorites_btn]
 
         # Repos on this computer in a list of their own above the rest (D52).
         self.lists: list[Gtk.ListBox] = []
@@ -352,7 +365,13 @@ class MainWindow(Adw.ApplicationWindow):
         # last top bar, and 3 (D82).
         self.list_scroll = Gtk.ScrolledWindow(child=_padded(box, top=3, bottom=24), vexpand=True,
                                               hscrollbar_policy=Gtk.PolicyType.NEVER)
-        view.set_content(self.list_scroll)
+        self.left = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True)
+        self.left.add_named(self.list_scroll, "folders")
+        view.set_content(self.left)
+        if self.term is not None:
+            self.agents = AgentList(self, lambda: self.agents_btn.set_active(False))
+            self.left.add_named(self.agents.view, "agents")
+            self.agents_btn.set_active(self._ui.get("agents_shown") is True)
         # Below the list, so it stays put while the list scrolls (D113).
         self.quota = QuotaPanel(self.ws, self._ui.get("quota_folded") is True, self._quota_folded)
         view.add_bottom_bar(self.quota)
@@ -361,6 +380,27 @@ class MainWindow(Adw.ApplicationWindow):
     def _quota_folded(self, folded: bool) -> None:
         self._ui["quota_folded"] = folded
         self._save_ui()
+
+    # ---- the agents view (D120) -----------------------------------------
+
+    def _agents_toggled(self, btn) -> None:
+        on = btn.get_active()
+        for part in self.folder_parts:
+            part.set_visible(not on)
+        self.left.set_visible_child_name("agents" if on else "folders")
+        self.agents_changed()
+        if self._ui.get("agents_shown", False) != on:
+            self._ui["agents_shown"] = on
+            self._save_ui()
+
+    def agents_changed(self) -> None:
+        """The terminal panel's tabs or what an agent says of itself changed."""
+        if self.agents is not None and self.agents_btn.get_active() and self.ws.cfg.root:
+            self.agents.fill()
+
+    def show_agent(self, session) -> None:
+        self.term_btn.set_active(True)
+        self.term._pick(session)
 
     def _build_folder_bar(self) -> Gtk.Widget:
         # Wrap whole groups so the action stays next to its explanation.
@@ -1358,7 +1398,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_selected(self, fn) -> None:
         row = self.selected_row()
-        if row is not None:
+        # Not on a row the agents view covers (D120).
+        if row is not None and not self.agents_btn.get_active():
             fn(row.item.path)
 
     # Two lists, one selection: selecting in one clears the other.

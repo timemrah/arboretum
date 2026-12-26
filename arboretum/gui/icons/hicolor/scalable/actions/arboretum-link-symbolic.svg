@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- From an agent's tab to the one it opened (D119): a dot, a line, an arrow. -->
+  <path fill="#2e3436" d="M2.5 5.5a2.5 2.5 0 0 1 2.37 1.7h5.63V4.5L15.5 8l-5 3.5V8.8H4.87A2.5 2.5 0 1 1 2.5 5.5z"/>
+</svg>

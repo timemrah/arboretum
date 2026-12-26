@@ -1,6 +1,30 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Working"
+msgstr ""
+
+msgid "Waiting for you"
+msgstr ""
+
+msgid "Finished"
+msgstr ""
+
+msgid "Show Folders"
+msgstr ""
+
+msgid "No agent is open"
+msgstr ""
+
+msgid "Start Claude Code, Codex or OpenCode in a folder's terminal panel; it is listed here under that folder."
+msgstr ""
+
+msgid "Close Tab (the agent keeps running)"
+msgstr ""
+
+msgid "Close Terminal"
+msgstr ""
+
 msgid "Arboretum contributors"
 msgstr ""
 
@@ -104,6 +128,12 @@ msgid "Save changes to {name}?"
 msgstr ""
 
 msgid "Discard Changes"
+msgstr ""
+
+msgid "{agent} is working in the background. You are watching; it cannot be typed to until it finishes."
+msgstr ""
+
+msgid "{agent} has finished. Press Enter to continue the conversation."
 msgstr ""
 
 msgid "Repos that are not downloaded are left alone. Nothing is ever force-pushed; where work conflicts, nothing changes and you are told."
@@ -586,9 +616,6 @@ msgstr ""
 msgid "No terminal here yet"
 msgstr ""
 
-msgid "Close Terminal"
-msgstr ""
-
 msgid "Show a tab of this group"
 msgstr ""
 
@@ -623,6 +650,9 @@ msgid "The terminal could not start"
 msgstr ""
 
 msgid "Open Together"
+msgstr ""
+
+msgid "{agent}, opened by {opener}"
 msgstr ""
 
 msgid "{program} is running"
@@ -718,6 +748,9 @@ msgid "Open a Tree File…"
 msgstr ""
 
 msgid "Main Menu"
+msgstr ""
+
+msgid "Show open agents by folder"
 msgstr ""
 
 msgid "Your GitHub repos"

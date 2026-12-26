@@ -1129,3 +1129,36 @@ msgstr "{window}: %{n} kullanıldı"
 
 msgid "resets {time}"
 msgstr "sıfırlanma: {time}"
+
+msgid "Close Tab (the agent keeps running)"
+msgstr "Sekmeyi Kapat (ajan çalışmaya devam eder)"
+
+msgid "{agent}, opened by {opener}"
+msgstr "{agent}, açan: {opener}"
+
+msgid "Working"
+msgstr "Çalışıyor"
+
+msgid "Finished"
+msgstr "Bitti"
+
+msgid "{agent} is working in the background. You are watching; it cannot be typed to until it finishes."
+msgstr "{agent} arka planda çalışıyor. İzliyorsun; bitene kadar buraya yazılamaz."
+
+msgid "{agent} has finished. Press Enter to continue the conversation."
+msgstr "{agent} bitirdi. Konuşmaya devam etmek için Enter'a bas."
+
+msgid "Waiting for you"
+msgstr "Seni bekliyor"
+
+msgid "No agent is open"
+msgstr "Açık ajan yok"
+
+msgid "Show Folders"
+msgstr "Klasörleri Göster"
+
+msgid "Show open agents by folder"
+msgstr "Açık ajanları klasörlere göre göster"
+
+msgid "Start Claude Code, Codex or OpenCode in a folder's terminal panel; it is listed here under that folder."
+msgstr "Bir klasörün terminal panelinde Claude Code, Codex ya da OpenCode başlat; burada o klasörün altında listelenir."

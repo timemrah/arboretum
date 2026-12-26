@@ -235,6 +235,7 @@ def test_agent_button_types_its_command_once_the_shell_runs():
     panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
     panel.current = "WEB/app"
     panel.terms, panel.pids = {}, {}
+    panel.kids, panel.watch = {}, Mock()
     panel._show = Mock()
     started = []
 
@@ -318,6 +319,7 @@ def test_open_together_opens_the_linked_kinds_in_order_and_shows_the_first():
     panel = terminal.TerminalPanel.__new__(terminal.TerminalPanel)
     panel.current = "WEB/app"
     panel.terms, panel.recent, panel.used = {}, [], []
+    panel.kids, panel.watch = {}, Mock()
     panel._show = Mock()
     on = {"terminal": True, "claude": False, "codex": True, "opencode": True}
     panel.links = {k: Mock(get_active=Mock(return_value=v)) for k, v in on.items()}
@@ -344,6 +346,7 @@ def test_same_folder_sessions_survive_switch_close_and_late_exit():
     panel.win = Mock()
     panel.stack = Mock()
     panel.terms, panel.pids, panel.recent = {}, {}, []
+    panel.kids, panel.watch = {}, Mock()
     panel.order, panel.used = [], []
     panel.current = ""
     panel._show = Mock()

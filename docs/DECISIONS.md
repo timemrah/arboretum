@@ -1257,3 +1257,53 @@ Icons and values in one even row were hard to tell apart. Each agent's icon
 and values now share a small card of their own where only the numbers show.
 Around the bars of D117 the maintainer tried the cards and did not like them:
 the bars stand without one.
+
+## D119 — Sessions opened by agents are tabs beside their opener (maintainer, 2026-12-26)
+
+Agents open each other without a window (`codex exec`, `claude -p`,
+`opencode run`) and the maintainer could not see what was asked or answered.
+Every such session is now a tab in the project's group, right of the agent
+that opened it, joined to it by a link drawing; a click shows the session in
+the panel. A second session of the same opener gets a branch drawing, and a
+session opened by an opened one stands after that one. The link is coloured
+and breathes while the session works, and is dim once it has finished.
+
+Who opened whom is known, not guessed (Claude's choice): each terminal has an
+id in its environment (`ARBORETUM_TAB_ID`), inherited through nohup, and
+each agent gives its commands its own session id. The session's folder says
+nothing, being a scratch folder most of the time. Codex and OpenCode windows
+may share one server whose environment is another tab's: then the tab of that
+agent in the session's folder is taken. Two such tabs in one folder cannot be
+told apart.
+
+Nothing polls (D112): a change in the agents' own folders leads to three
+looks at /proc (about 6 ms each) within some 8 seconds, only while a terminal
+is open; a pidfd tells when a session ends. The live view does read its
+session's record twice a second, but only from the click until it is closed.
+
+While a session runs, the tab prints its record as it grows, because Codex
+locks a running session and shows others a still picture. Once finished, the
+tab opens the agent's own screen (`codex resume`, `claude --resume`,
+`opencode --session`), where the conversation can go on; without the "ask
+nothing" switches, as it may have been started read-only. Closing the tab
+does not stop the agent, and the tab does not come back.
+
+Not shown: Claude's own subagents (they run inside Claude, which shows them),
+sessions running before their terminal was opened by this version, and any
+session once the app has been restarted.
+
+## D120 — Agents view: open agents by folder on the left (maintainer, 2026-12-26)
+
+A toggle beside the star replaces the folder list with every open agent under
+its folder; a click shows that agent's terminal at the right, opening the
+panel if it is closed. Groups and order are those of the tab row (D109), and
+a session opened by an agent stands indented under it with D119's link. The
+address row, folder bar and star are about the open folder, so they go with
+the folder list; the plan limits stay. The choice is kept in ui.json
+(`agents_shown`).
+
+A row says what the conversation is about, then the agent, its subfolder and
+its state: Working (with a spinner), Waiting for you, or Finished. Subject and
+state are read from the window title each agent sets, so nothing polls;
+OpenCode's title has no state and none is shown (Claude's choice). Plain
+terminals are not listed: they are not agents.

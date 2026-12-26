@@ -134,6 +134,7 @@ off-limits folders from local.md passed as `--exclude`.
 | `workspace` | everything the CLI and GUI do; the GUI must call this, not lower layers |
 | `system` | everything that differs between Linux, Windows and macOS (D87, D88) |
 | `quota` | how much of the Claude / Codex / OpenCode plan limits is used, asked through their own commands (D113) |
+| `agents` | sessions agents opened in the background: who opened them, reading their records (D119) |
 | `config` | XDG paths, Config/State, atomic JSON writes |
 | `treestore` | TreeStore protocol, FileStore |
 | `trash` | Gio trash; raises instead of deleting |

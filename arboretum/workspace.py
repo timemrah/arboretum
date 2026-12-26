@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from arboretum import (
+    agents,
     auth,
     config,
     disk,
@@ -156,6 +157,11 @@ class Workspace:
     def quota(agent: str) -> quota.Quota:
         """How much of a coding agent's plan is used (D113)."""
         return quota.read(agent)
+
+    @staticmethod
+    def opened_agents(marks: list[str]) -> list[agents.Child]:
+        """Sessions that agents in the marked terminals opened (D119)."""
+        return agents.scan(marks)
 
     # ---- basics --------------------------------------------------------
 

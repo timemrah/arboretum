@@ -1,8 +1,17 @@
 # Status
 
-Last update: 2026-12-23.
+Last update: 2026-12-26.
 
 ## Done
+- 2026-12-26: D120 agents view, open agents by folder on the left. Verified in
+  broadway with stand-in agents (titles recorded from the real ones): both
+  themes, 360 px, empty view, three levels, a click with the panel closed,
+  back to the folders.
+- 2026-12-26: D119 sessions opened by agents are tabs beside their opener.
+  Verified in broadway with real `codex exec` and `opencode run` started from
+  one terminal: both tabs and links, the live view, its end, Enter opening
+  Codex's own screen. `claude -p` verified through `agents.scan` only.
+  To be seen by the maintainer in daily use: the drawings, a chain of agents.
 - 2026-12-23: D118 the folded plan limits are grouped per agent where only
   the numbers show, not around the bars. Verified in broadway with fake
   numbers: both themes, bars and numbers.

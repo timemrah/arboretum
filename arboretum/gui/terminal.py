@@ -10,13 +10,16 @@ from __future__ import annotations
 import os
 import shlex
 import signal
-from dataclasses import dataclass
+import sys
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango
 
-from arboretum import browse, disk, paths
-from arboretum.gui import dialogs, labels
+from arboretum import agents, browse, disk, paths
+from arboretum.gui import dialogs, follow, labels
+from arboretum.gui.agentwatch import AgentWatch, when_gone
 from arboretum.gui.editor import Editor, FileTab, apply_scheme
 from arboretum.gui.i18n import _
 from arboretum.gui.media import MediaTab
@@ -160,6 +163,10 @@ def tab_label(text: str, most: int):
     return Gtk.Label(label=text, ellipsize=Pango.EllipsizeMode.END, width_chars=12, max_width_chars=most)
 
 
+def short(text: str, most: int) -> str:
+    return text if len(text) <= most else text[:most - 1].rstrip() + "…"
+
+
 def double_click(last: tuple | None, token: tuple, n: int, now: int, limit: int) -> bool:
     """A press is the second of a double-click: GTK counted it so, or the
     previous press was on the same thing (*token*) within *limit* ms."""
@@ -191,10 +198,22 @@ class Session:
     path: str
     number: int
     command: str | None = None      # typed in once the shell has started (D110)
+    # A session some agent opened (D119): its tab is there before anything
+    # is shown in it, and a terminal starts only when the user picks it.
+    child: agents.Child | None = None
+    opener: Session | None = None
+    running: bool = False
+    # From the window title the agent sets (D120).
+    topic: str = ""
+    working: bool | None = None
+    # In the shell's environment, so what is opened in it can be traced back.
+    mark: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     @property
     def agent(self) -> str | None:
         """The agent this terminal was started for: its tab's icon (D112)."""
+        if self.child is not None:
+            return self.child.agent
         return next((a for a, c in AGENT_COMMANDS.items() if c == self.command), None)
 
 
@@ -235,6 +254,14 @@ class TerminalPanel:
         self._unit_of: dict = {}
         # Groups the user folded into one tab, by project (D109).
         self.collapsed: set[str] = set()
+        # Sessions opened by agents, by the agent's session id; None once
+        # the user closed the tab, so it does not come back (D119).
+        self.kids: dict[str, Session | None] = {}
+        # Should the app itself have been started by an agent, its shells
+        # must not look opened by that one.
+        for name in agents.OPENER_IDS.values():
+            os.environ.pop(name, None)
+        self.watch = AgentWatch(self._scan_agents, self._agents_found)
 
         # The header reads like the folder's row in the list: mark, name and
         # badges side by side at the left (D53, D67), so the badges no longer
@@ -381,6 +408,7 @@ class TerminalPanel:
 
     def set_shown(self, shown: bool, focus: bool = False) -> None:
         self.shown = shown
+        self.win.agents_changed()
         if shown:
             if self.active_file:
                 self.show_file(self.active_file)
@@ -461,7 +489,7 @@ class TerminalPanel:
         computer, renamed, moved): a shell left in a trashed folder would let
         the user work in the trash without noticing."""
         root = self.win.ws.root if self.win.ws.cfg.root else None
-        for session in list(self.terms):
+        for session in [i for i in self.order if isinstance(i, Session)]:
             if root is None or not (root / session.path).is_dir():
                 self._close(session)
         if self.followed is not None and (root is None or not (root / self.followed).is_dir()):
@@ -512,8 +540,7 @@ class TerminalPanel:
         *command* typed in once it runs (D110)."""
         if path is None or path != self.current:
             return None
-        number = 1 + max((s.number for s in self.terms if s.path == path), default=0)
-        session = Session(path, number, command)
+        session = Session(path, self._free_number(path), command)
         if self._start(session) is None:
             return None
         self._show(path, focus=True)
@@ -564,6 +591,8 @@ class TerminalPanel:
 
     def _switch(self, session: Session) -> None:
         """Reveal the terminal folder only when browsing outside it (D104)."""
+        if session.child is not None and session not in self.terms and not self._view(session):
+            return
         if session not in self.terms:
             return
         self.recent.remove(session)
@@ -577,7 +606,28 @@ class TerminalPanel:
         self.target = path
         self._show(path, focus=True)
 
+    def shown_item(self):
+        """The tab on screen: a terminal, a file, or None."""
+        return (self.active_file or self._selected(self.current)) if self.shown else None
+
+    def agent_units(self) -> list[tuple[str, list[Session]]]:
+        """The agents of each tab group, in the tab row's order (D120)."""
+        units = tab_units(self.order, self._group)
+        return [(self._group(u[0]), [i for i in agents.nest(u, lambda i: getattr(i, "opener", None))
+                                     if isinstance(i, Session) and i.agent]) for u in units]
+
+    def _titled(self, term, _name, session: Session) -> None:
+        """Agents turn a sign in their title several times a second: only a
+        new subject or state is news."""
+        if session.agent is None:
+            return
+        news = agents.read_title(session.agent, term.dup_termprop_string(Vte.TERMPROP_XTERM_TITLE)[0] or "")
+        if news != (session.topic, session.working):
+            session.topic, session.working = news
+            self.win.agents_changed()
+
     def _fill_tabs(self) -> None:
+        self.win.agents_changed()
         # Status refreshes and the agent poll rebuild the row every few
         # seconds; a drop-down open on it would close by itself (found by the
         # maintainer). Wait until it closes.
@@ -596,13 +646,15 @@ class TerminalPanel:
         self.mode_switch.set_stack(modes)
         self.mode_switch.set_visible(modes is not None)
         self.save_btn.set_visible(isinstance(self.active_file, Editor))
-        shown = bool(self.files) or tabs_wanted(open_paths, self.current)
+        shown = (bool(self.files) or any(self.kids.values()) or
+                 tabs_wanted(open_paths, self.current))
         self.tab_row.set_visible(shown)
         if not shown:
             return
         current = self.active_file or active
         keys = {item: self._group(item) for item in self.order}
-        units = tab_units(self.order, keys.get)
+        units = [agents.nest(u, lambda i: getattr(i, "opener", None))
+                 for u in tab_units(self.order, keys.get)]
         self.collapsed &= {keys[u[0]] for u in units if len(u) > 1}
         self._ctx, self._unit_of = {}, {}
         for unit in units:
@@ -626,7 +678,9 @@ class TerminalPanel:
             head = self._group_head(key, unit)
             self._ctx[head] = (unit[0], group, False)
             group.append(head)
-            for item in unit:
+            for i, item in enumerate(unit):
+                if getattr(item, "opener", None) in unit:
+                    group.append(self._link(item, direct=unit[i - 1] is item.opener))
                 tab = self._tab(item, current, key, open_paths)
                 self._ctx[tab] = (item, group, True)
                 group.append(tab)
@@ -684,13 +738,21 @@ class TerminalPanel:
         btn.connect("clicked", lambda *_a: self._switch(session))
         close = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
                            css_classes=["flat", "circular", "termtab-close"],
-                           tooltip_text=_("Close Terminal"))
+                           tooltip_text=_("Close Tab (the agent keeps running)") if session.running
+                           else _("Close Terminal"))
         close.connect("clicked", lambda *_a: self._ask_close(session))
         tab.append(btn)
         tab.append(close)
         self._drag_source(btn, session)
         self._drop_target(tab)
         return tab
+
+    def _link(self, session: Session, direct: bool) -> Gtk.Widget:
+        """The line from the agent that opened *session* to its tab (D119):
+        straight from the tab before it, or coming from further left."""
+        return Gtk.Image(icon_name="arboretum-link-symbolic" if direct else "arboretum-branch-symbolic",
+                         css_classes=["agent-link", "running"] if session.running else ["agent-link"],
+                         tooltip_text=self._tip(session))
 
     def _look(self, item, key: str | None, open_paths: list[str]) -> tuple[str, list[str], str]:
         """Icon, its classes and label of a tab; *key* as in `_tab`. No
@@ -707,6 +769,8 @@ class TerminalPanel:
         else:
             icon, classes = "utilities-terminal-symbolic", []
             label = path[len(key):].lstrip("/") if key else path
+            if item.child is not None:
+                label = ""      # it stands beside its opener, in the same folder
         if agent:
             icon, classes = AGENT_ICONS[agent], []
         return icon, classes, label
@@ -714,6 +778,14 @@ class TerminalPanel:
     def _tip(self, item) -> str:
         tip = self.win.display_path(item.path)
         agent = item.agent if isinstance(item, Session) else None
+        if agent and item.child is not None:
+            opener = item.opener.agent if item.opener else None
+            lines = [_("{agent}, opened by {opener}").format(
+                agent=AGENT_NAMES[agent], opener=AGENT_NAMES.get(opener, _("Terminal"))),
+                _("Working") if item.running else _("Finished")]
+            if item.child.title:
+                lines.insert(1, short(item.child.title, 100))
+            return "\n".join(lines)
         if agent:
             tip += "\n" + _("{program} is running").format(program=AGENT_NAMES[agent])
         return tip
@@ -753,6 +825,9 @@ class TerminalPanel:
             icon, _classes, label = self._look(item, key, open_paths)
             if isinstance(item, Session):
                 agent = item.agent
+                if item.child is not None:
+                    label = "↳ " + short(item.child.title, 40)
+                    icon = AGENT_ICONS[agent]
                 label = " ".join(x for x in (AGENT_NAMES[agent] if agent else _("Terminal"), label) if x)
             entry = Gio.MenuItem.new(label, None)
             entry.set_action_and_target_value("tabs.show", GLib.Variant("i", self.order.index(item)))
@@ -1029,6 +1104,66 @@ class TerminalPanel:
                                  tooltip_text=tip or None))
         box.set_visible(bool(badges))
 
+    # ---- sessions opened by agents (D119) --------------------------------
+
+    def _sessions(self) -> list[Session]:
+        return [i for i in self.order if isinstance(i, Session)]
+
+    def _scan_agents(self) -> list[agents.Child]:
+        # In a thread: a copy, as the panel may change the list meanwhile.
+        return self.win.ws.opened_agents([s.mark for s in list(self.terms) if s.child is None])
+
+    def _agents_found(self, found: list[agents.Child]) -> None:
+        changed = False
+        for child in sorted(found, key=lambda c: c.started):
+            if child.id in self.kids:
+                known = self.kids[child.id]
+                if known is not None and child.title and not known.child.title:
+                    known.child = child
+                    changed = True
+                continue
+            tabs = [agents.Tab(s.mark, s.agent, str(self.win.ws.root / s.path))
+                    for s in self._sessions() if s.child is None]
+            by = agents.opener(child, [s.child for s in self.kids.values() if s], tabs, agents.session_folder)
+            opener = self.kids.get(by) or next((s for s in self._sessions() if s.mark == by), None)
+            if opener is None:
+                continue        # its terminal was closed meanwhile
+            session = Session(opener.path, self._free_number(opener.path), child=child, opener=opener,
+                              running=True)
+            self.kids[child.id] = session
+            self.order.append(session)
+            when_gone(child.pid, lambda s=session: self._agent_ended(s))
+            changed = True
+        if changed:
+            self._fill_tabs()
+
+    def _agent_ended(self, session: Session) -> None:
+        session.running = False
+        if session in self.order:
+            self._fill_tabs()
+
+    def _free_number(self, path: str) -> int:
+        taken = [*self.terms, *filter(None, self.kids.values())]
+        return 1 + max((s.number for s in taken if s.path == path), default=0)
+
+    def _view(self, session: Session) -> bool:
+        """Start what shows an opened session: its record as it grows while
+        it runs, the agent's own screen once it has finished."""
+        child = session.child
+        session.command = None if session.running else agents.resume_command(child.agent, child.id, child.cwd)
+        return self._start(session) is not None
+
+    @staticmethod
+    def _argv(session: Session) -> list[str]:
+        if session.child is None or session.command:
+            return [user_shell()]
+        child = session.child
+        # Not `-m`: the package is on no search path when installed as .deb.
+        code = ("import sys; sys.path.insert(0, sys.argv.pop(1)); from arboretum.gui import follow; "
+                "sys.exit(follow.main(sys.argv[1:]))")
+        return [sys.executable, "-c", code, str(Path(agents.__file__).resolve().parents[1]),
+                child.agent, child.log, child.id, str(child.pid), AGENT_NAMES[child.agent]]
+
     @staticmethod
     def _page(session: Session) -> str:
         return f"t:{session.number}:{session.path}"
@@ -1057,15 +1192,20 @@ class TerminalPanel:
         drop.connect("drop", self._dropped, term)
         term.add_controller(drop)
         term.connect("child-exited", self._exited, session)
+        if session.child is None:
+            term.connect(f"termprop-changed::{Vte.TERMPROP_XTERM_TITLE}", self._titled, session)
         box = Gtk.ScrolledWindow(child=term, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.stack.add_named(box, self._page(session))
         self.terms[session] = term
         self.recent.append(session)
-        self.order.append(session)
+        if session not in self.order:
+            self.order.append(session)
         self._touch(session)
+        self.watch.set_on(True)
         # The app's own environment, as any terminal: the git token the app
         # uses (D40) lives only in the env of git processes it starts itself.
-        term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), [user_shell()], None,
+        term.spawn_async(Vte.PtyFlags.DEFAULT, str(cwd), self._argv(session),
+                         [f"{agents.MARK}={session.mark}"],
                          GLib.SpawnFlags.DEFAULT, None, None, -1, None, self._spawned, session)
         return term
 
@@ -1106,13 +1246,20 @@ class TerminalPanel:
             term.feed_child((command + "\n").encode())
         handler = term.connect("contents-changed", ready)
 
-    def _exited(self, _term, _status, session) -> None:
+    def _exited(self, _term, status, session) -> None:
         self.pids.pop(session, None)
+        # Read before `_finish` leaves the session for another one.
+        watched = (session.child is not None and session.command is None and
+                   self._selected(self.current) is session and self.active_file is None)
         self._finish(session)
+        if watched and os.waitstatus_to_exitcode(status) == follow.CONTINUE:
+            session.running = False
+            self._switch(session)
 
     def _finish(self, session: Session, error=None) -> None:
         active = self._selected(self.current) is session
-        self._close(session)
+        # An opened agent's tab stays: a click shows the session again.
+        self._close(session, keep=session.child is not None)
         if active and self._selected(self.current) is None:
             self.ended.set_title(_("The terminal could not start") if error else _("Terminal closed"))
             self.ended.set_description(str(error) if error else self.win.display_path(session.path))
@@ -1123,16 +1270,25 @@ class TerminalPanel:
             if error:
                 self.win.show_error(error)
 
-    def _close(self, session: Session) -> None:
+    def _close(self, session: Session, keep: bool = False) -> None:
         """Remove the terminal and end its shell. Dropping the widget alone
         left the shell running unseen (found with D70), so it is hung up as
         closing a terminal window does."""
         term = self.terms.pop(session, None)
         pid = self.pids.pop(session, None)
-        if term is None:
+        if term is None and session not in self.order:
             return
-        self.recent.remove(session)
-        self._forget(session)
+        if session in self.recent:
+            self.recent.remove(session)
+        if not keep:
+            self._forget(session)
+            if session.child is not None:
+                self.kids[session.child.id] = None
+        if not any(s.child is None for s in self.terms):
+            self.watch.set_on(False)
+        if term is None:
+            self._fill_tabs()
+            return
         if pid is not None:
             hang_up(pid, term.get_pty())
         page = self.stack.get_child_by_name(self._page(session))
