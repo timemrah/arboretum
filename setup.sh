@@ -1,24 +1,25 @@
 #!/bin/sh
 # Make the repo checkout runnable as an installed app, for this user only, until
-# the .deb exists (M4). No root. The code is copied to a folder of its own and
-# the launcher runs that copy: the checkout may be in the middle of an edit
+# the .deb exists (M4). Root only for missing Debian packages: it asks for the
+# password and installs them itself. The code is copied to a folder of its own
+# and the launcher runs that copy: the checkout may be in the middle of an edit
 # (the maintainer once opened the app while Claude was changing it, and it
 # failed to start). Run this again after a pull or a finished change.
 #   ./setup.sh           install or refresh
 #   ./setup.sh --remove  take it away (do this once the .deb is in)
 set -e
 stage=initialization
-scratch=""
 missing=""
 
 finish_setup() {
     status=$?
     trap - EXIT
     set +e
-    if [ -n "$scratch" ]; then rm -rf "$scratch"; fi
     if [ "$status" -ne 0 ]; then
         printf '\nERROR: Arboretum setup failed during %s (exit %s).\n' "$stage" "$status" >&2
         if [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then
+            # The stage that builds translations may not have run yet.
+            python3 "$REPO/tools/i18n.py" compile >/dev/null 2>&1
             message=$(cd "$REPO" && python3 -m arboretum.gui.setup_error "$stage" "$missing" 2>/dev/null) ||
                 message="Arboretum setup failed during $stage.$missing"
             if command -v zenity >/dev/null 2>&1; then
@@ -56,79 +57,71 @@ if [ "$1" = "--remove" ]; then
     exit 0
 fi
 
+stage=dependencies
+# The same packages the .deb depends on and recommends (tools/build-deb.py; a
+# test keeps the two lists equal), so both ways of installing give the same app.
+# Runtime needs only Debian packages (D17).
+REQUIRED="python3 python3-gi gir1.2-gtk-4.0 gir1.2-gtksource-5 gir1.2-webkit-6.0
+    gir1.2-adw-1 gir1.2-secret-1 gir1.2-vte-3.91 libmd4c-html0 git"
+RECOMMENDED="gnome-shell-extension-appindicator wl-clipboard libgtk-4-media-gstreamer
+    gstreamer1.0-plugins-good gstreamer1.0-libav webp-pixbuf-loader"
+
+# Names, of those given, of the packages that are not installed.
+not_installed() {
+    for package in "$@"; do
+        state=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)
+        [ "$state" = installed ] || printf ' %s' "$package"
+    done
+}
+
+# One root shell, so one password for all of it. apt is never allowed to remove
+# a package to make room. A recommended package that cannot be installed is not
+# a reason to stop.
+INSTALL='export DEBIAN_FRONTEND=noninteractive
+apt-get update || true
+if [ -n "$1" ]; then apt-get install -y --no-remove $1 || exit 1; fi
+if [ -n "$2" ]; then apt-get install -y --no-remove $2 || true; fi'
+
+as_root() {
+    if [ "$(id -u)" = 0 ]; then
+        sh -c "$INSTALL" sh "$@"
+    elif [ -n "$DISPLAY$WAYLAND_DISPLAY" ] && command -v pkexec >/dev/null 2>&1; then
+        pkexec sh -c "$INSTALL" sh "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo sh -c "$INSTALL" sh "$@"
+    else
+        return 1
+    fi
+}
+
+required=$(not_installed $REQUIRED)
+recommended=$(not_installed $RECOMMENDED)
+if [ -n "$required$recommended" ]; then
+    echo "Installing missing packages (asks for your password):$required$recommended"
+    # A refused password is judged below, by what is still missing.
+    as_root "$required" "$recommended" || true
+    missing=$(not_installed $REQUIRED)
+    if [ -n "$missing" ]; then
+        echo "Missing packages. Install them with:" >&2
+        echo "  sudo apt install$missing" >&2
+        exit 1
+    fi
+    recommended=$(not_installed $RECOMMENDED)
+    if [ -n "$recommended" ]; then
+        echo "Recommended packages still missing; the app runs without them:" >&2
+        echo "  sudo apt install$recommended" >&2
+    fi
+fi
+
 stage=translations
 # Translations are built, not committed; without them the GUI is English only.
 python3 "$REPO/tools/i18n.py" compile >/dev/null
-
-stage=dependencies
-# Runtime needs only Debian packages (D17); say which ones are missing
-# instead of failing later with a Python traceback.
-# Desktop libraries may be present without their introspection data.
-# Use only matching Debian typelibs, never package scripts or native code.
-scratch=$(mktemp -d)
-mkdir "$scratch/typelib"
-prepare_typelib() {
-    namespace=$1
-    api=$2
-    library=$3
-    package=$4
-    check="import gi; gi.require_version('$namespace', '$api'); from gi.repository import $namespace"
-    if python3 -c "$check" 2>/dev/null; then return 0; fi
-    version=$(dpkg-query -W -f='${Version}' "$library" 2>/dev/null || true)
-    file="$namespace-$api.typelib"
-    cache="$APPDIR/typelib"
-    if [ -n "$version" ] && [ -f "$cache/$file" ] &&
-        [ "$(cat "$cache/$file.version" 2>/dev/null || true)" = "$version" ]; then
-        cp "$cache/$file" "$scratch/typelib/"
-    elif [ -n "$version" ]; then
-        mkdir "$scratch/$namespace"
-        if (cd "$scratch/$namespace" && apt-get download "$package=$version" &&
-            dpkg-deb -x ./*.deb unpacked); then
-            find "$scratch/$namespace/unpacked/usr/lib" -name "$file" -type f \
-                -exec cp '{}' "$scratch/typelib/" \;
-        fi
-    fi
-    if GI_TYPELIB_PATH="$scratch/typelib" python3 -c "$check" 2>/dev/null; then
-        echo "$version" > "$scratch/typelib/$file.version"
-    else
-        missing="$missing $package"
-    fi
-}
-prepare_typelib GtkSource 5 libgtksourceview-5-0 gir1.2-gtksource-5
-prepare_typelib JavaScriptCore 6.0 libjavascriptcoregtk-6.0-1 gir1.2-javascriptcoregtk-6.0
-prepare_typelib WebKit 6.0 libwebkitgtk-6.0-4 gir1.2-webkit-6.0
-python3 -c 'import ctypes; ctypes.CDLL("libmd4c-html.so.0")' 2>/dev/null || missing="$missing libmd4c-html0"
-command -v git >/dev/null 2>&1 || missing="$missing git"
-python3 - <<'EOF' || missing="$missing python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1"
-import sys
-if sys.version_info < (3, 13):
-    raise SystemExit(1)
-import gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-gi.require_version("Secret", "1")
-from gi.repository import Adw, Gtk, Secret  # noqa: F401
-EOF
-if [ -n "$missing" ]; then
-    echo "Missing packages. Install them with:" >&2
-    echo "  sudo apt install$missing" >&2
-    exit 1
-fi
-
-# What the .deb only recommends: the app runs without it, so a note, not a stop.
-# Without wl-clipboard, text copied in programs in the terminal panel never
-# reaches other apps (D91).
-command -v wl-copy >/dev/null 2>&1 || {
-    echo "Recommended package missing (copying out of the terminal panel, D91):" >&2
-    echo "  sudo apt install wl-clipboard" >&2
-}
 
 stage=copy
 # The copy keeps the checkout's layout (build/locale next to the package), so
 # the app finds its translations the same way. Swapped in whole.
 rm -rf "$APPDIR.new"
 mkdir -p "$APPDIR.new/build"
-cp -r "$scratch/typelib" "$APPDIR.new/"
 cp -r "$REPO/arboretum" "$APPDIR.new/"
 cp -r "$REPO/build/locale" "$APPDIR.new/build/"
 find "$APPDIR.new" -name __pycache__ -prune -exec rm -rf {} +
@@ -140,9 +133,6 @@ mkdir -p "$(dirname "$BIN")" "$(dirname "$DESKTOP")"
 cat > "$BIN" <<EOF
 #!/bin/sh
 # arboretum local launcher (setup.sh); runs a copy of $REPO
-if [ -d "$APPDIR/typelib" ]; then
-    export GI_TYPELIB_PATH="$APPDIR/typelib\${GI_TYPELIB_PATH:+:\$GI_TYPELIB_PATH}"
-fi
 export PYTHONPATH="$APPDIR\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m arboretum "\$@"
 EOF

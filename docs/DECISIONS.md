@@ -1307,3 +1307,14 @@ its state: Working (with a spinner), Waiting for you, or Finished. Subject and
 state are read from the window title each agent sets, so nothing polls;
 OpenCode's title has no state and none is shown (Claude's choice). Plain
 terminals are not listed: they are not agents.
+
+## D121 — setup.sh installs the missing packages itself (maintainer, 2026-12-26)
+
+It stopped at a missing package and printed the `apt install` line to run. The
+maintainer wants it to check the packages one by one, ask for the password and
+install what is missing, then carry on. The list is the `.deb`'s Depends and
+Recommends (a test keeps them equal). One root shell, so one password:
+`pkexec` on a desktop, `sudo` without one. `apt-get --no-remove`, so nothing is
+ever removed to make room; only a missing required package stops the setup.
+This replaces unpacking downloaded typelibs into the app's folder, which only
+existed to avoid root (Claude's choice).

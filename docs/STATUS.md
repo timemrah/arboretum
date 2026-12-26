@@ -3,6 +3,9 @@
 Last update: 2026-12-26.
 
 ## Done
+- 2026-12-26: D121 `setup.sh` installs missing packages after one password
+  dialog. Tested with fake `pkexec`, `dpkg-query` and `apt-get`; a real run
+  installed the missing GtkSource and VTE packages.
 - 2026-12-26: D120 agents view, open agents by folder on the left. Verified in
   broadway with stand-in agents (titles recorded from the real ones): both
   themes, 360 px, empty view, three levels, a click with the panel closed,
